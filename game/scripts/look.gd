@@ -22,6 +22,8 @@ var materials := {}
 var faces := {}
 var solids: Array[MeshInstance3D] = []
 var gate: Array = []
+var site: Array = []
+var woods: Woods
 var world: Dictionary
 var grade: ShaderMaterial
 var mood: Dictionary = Moods.NONE
@@ -62,6 +64,7 @@ static func bind_globals() -> void:
 	set_global("volume_size", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(info.amb[0], info.amb[1], info.amb[2]))
 	set_global("sun_color", RenderingServer.GLOBAL_VAR_TYPE_VEC3, SUN_COLOR)
 	set_global("sun_direction", RenderingServer.GLOBAL_VAR_TYPE_VEC3, SUN_DIRECTION.normalized())
+	set_global("site", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(-38, -91.3, 108.4, 32))
 	set_global("focus_low", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 9999.0)
 	set_global("focus_high", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 9999.0)
 	set_global("ps1", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0 if mode == "ps1" else 0.0)
@@ -78,6 +81,8 @@ func _ready() -> void:
 	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/slots.json"))
 	slots = map.parts
 	gate = map.gate
+	site = map.site
+	RenderingServer.global_shader_parameter_set("site", Vector4(site[0], -site[3], site[2], -site[1]))
 	for part: String in slots:
 		var r: Variant = slots[part].room
 		if r != null and not rooms.has(r):
@@ -265,6 +270,14 @@ func surface_kind(part: String, face: int) -> String:
 	return ""
 
 
+func edge() -> Rect2:
+	return Rect2(site[0], -site[3], site[2] - site[0], site[3] - site[1]).grow(62.0)
+
+
+func deep(p: Vector3) -> float:
+	return smoothstep(2.0, 20.0, maxf(maxf(site[0] - p.x, p.x - site[2]), maxf(-site[3] - p.z, p.z + site[1])))
+
+
 func indoors(p: Vector3) -> bool:
 	for r: Array in rooms:
 		if p.x > r[0] and p.x < r[2] and -p.z > r[1] and -p.z < r[3] and p.y < r[4]:
@@ -287,8 +300,12 @@ func eyes(eye: Vector3, ahead: Vector3) -> float:
 	return clampf(pow(USUAL / exp(sum / 4.0), 0.38), 0.9, 2.1)
 
 
+func fitting(eye: Vector3, ahead: Vector3) -> float:
+	return INSIDE * eyes(eye, ahead) if indoors(eye) else lerpf(OUTSIDE, 1.75, deep(eye))
+
+
 func adapt(eye: Vector3, ahead: Vector3, delta: float) -> void:
-	var target := INSIDE * eyes(eye, ahead) if indoors(eye) else OUTSIDE
+	var target := fitting(eye, ahead)
 	exposure = lerpf(exposure, target, 1.0 - exp(-delta * 1.6))
 	if world and grade:
 		mood = Moods.blend(mood, Moods.at(world, eye), 1.0 - exp(-delta * 2.2))
