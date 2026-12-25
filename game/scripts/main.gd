@@ -12,7 +12,8 @@ var player: Player
 var hud: Hud
 var grade: ShaderMaterial
 var opened := {}
-var post_all := false
+var crew: Crew
+var since_told := 0.0
 
 
 func argument(key: String, fallback := "") -> String:
@@ -29,6 +30,7 @@ func _ready() -> void:
 	add_child(look)
 	hunt = Hunt.new()
 	add_child(hunt)
+	hunt.asked.connect(on_asked)
 	hunt.worked.connect(on_worked)
 	player = Player.new()
 	player.position = Vector3(7.5, 0.1, 0.4)
@@ -40,16 +42,25 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.resumed.connect(func() -> void: open_menu(false))
-	hud.posting_chosen.connect(func(on: bool) -> void: post_all = on)
+	hud.posting_chosen.connect(func(on: bool) -> void:
+		if link:
+			link.send({"t": "post_all", "on": on}))
+	hud.name_chosen.connect(func(called: String) -> void:
+		if link:
+			link.send({"t": "name", "name": called}))
 	hud.ps1_chosen.connect(set_ps1)
 	hud.said.connect(on_said)
+	crew = Crew.new()
+	add_child(crew)
+	crew.joined.connect(func(who: String) -> void: hud.add_line("", "%s is in the factory" % who))
+	crew.departed.connect(func(who: String) -> void: hud.add_line("", "%s left" % who))
 	if argument("port"):
 		link = Link.new(argument("port").to_int())
 		link.closed.connect(get_tree().quit)
 		link.received.connect(on_message)
 		add_child(link)
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill"]:
+	if helper in ["studio", "drill", "meet", "work"]:
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
 		node.main = self
 		add_child(node)
@@ -105,13 +116,16 @@ func inspect(on: bool) -> void:
 		hud.show_thing(opened, 0.0)
 
 
-func on_worked(thing: Dictionary, result: String, treasure: bool) -> void:
+func on_asked(thing: Dictionary) -> void:
+	if link:
+		link.send({"t": "inspect", "item": thing.hash})
+
+
+func on_worked(thing: Dictionary, treasure: bool) -> void:
 	if treasure:
 		hud.announce("This is it. The treasure of the glassworks.")
 	else:
 		hud.announce("%s: worked, and empty." % thing.name)
-	if link and post_all:
-		link.send({"t": "post", "item": thing.id, "hash": thing.hash, "result": result})
 
 
 func on_said(text: String) -> void:
@@ -122,8 +136,28 @@ func on_said(text: String) -> void:
 
 func on_message(message: Dictionary) -> void:
 	match message.get("t"):
+		"welcome":
+			hunt.hear(message)
+			hud.posting.set_pressed_no_signal(bool(message.post_all))
+			hud.called.text = message.name
+			hud.network.text = network(message.link)
+		"link":
+			hud.network.text = network(message.state)
+		"work", "done":
+			hunt.hear(message)
+		"verdict":
+			if message.found:
+				hud.announce("%s found the treasure" % message.who if message.place != 1 else "%s found the treasure first" % message.who)
+			elif message.mine:
+				hud.add_line("", "Your claim no. %d is on the channel. Not the treasure." % message.place)
 		"chat":
+			if message.get("old", false):
+				return
 			hud.add_line(String(message.get("who", "?")).left(24), String(message.get("text", "")).left(240))
+		"peer":
+			crew.hear(message)
+		"left":
+			crew.leave(String(message.get("id", "")))
 		"notice":
 			hud.announce(String(message.get("text", "")).left(120))
 
@@ -154,6 +188,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func network(state: String) -> String:
+	return "Network: %s" % state
+
+
 func notes() -> String:
 	var lines: PackedStringArray = []
 	for id: String in hunt.read:
@@ -162,7 +200,18 @@ func notes() -> String:
 	return "\n\n".join(lines) if lines else "Nothing yet. Look for notes, graffiti and scrawls on the walls."
 
 
+func tell(delta: float) -> void:
+	since_told += delta
+	if not link or since_told < Crew.STEP:
+		return
+	since_told = fmod(since_told, Crew.STEP)
+	var p := player.global_position
+	link.send({"t": "pos", "at": [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), snappedf(player.body.rotation.y, 0.01),
+		Crew.STATES.find(player.shown), snappedf(Vector2(player.velocity.x, player.velocity.z).length(), 0.1)]})
+
+
 func _process(delta: float) -> void:
+	tell(delta)
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		look.adapt(camera.global_position, delta)
@@ -174,8 +223,8 @@ func _process(delta: float) -> void:
 		var share := hunt.progress(opened.id)
 		hud.bar.value = share
 		if share < 1.0:
-			hud.verdict.text = "Working it on one core. You can walk away; it keeps going."
-		elif hunt.is_treasure(hunt.results.get(opened.id, "")):
+			hud.verdict.text = "Working it on one core. You can walk away; it keeps going." if link else "Start the game from Basecamp to work items."
+		elif hunt.results.get(opened.id, false):
 			hud.verdict.text = "This is the treasure."
 		else:
 			hud.verdict.text = "Worked. Nothing hidden here."
