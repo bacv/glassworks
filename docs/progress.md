@@ -10,8 +10,8 @@ Work is on `master`. `world` is the same commit.
   Basecamp build (`tools/basecamp.sh test`).
 - After report 2: a palette for every room, an eye that adapts to the light, a hand lamp, settings that are kept, quality
   levels, notes moved to clear wall, stuck games are closed, a test with real key presses and mouse moves.
-- One module for work, claims, chat and presence: `module/rust-lib/core`, with the relay rules.
-- Organiser relay from the claims topic to the channel and back as signed verdicts: `chain/`, `docs/logos.md`.
+- One module for work, claims, chat and presence: `module/rust-lib/core`, with the rules of the judge.
+- Organiser judge: claims read from the chain, signed verdicts over messaging: `chain/`, `docs/logos.md`.
 - Requests from the user during the evening: `reports/playtest.md`. Stones and breaking windows, an AI agent as a player and
   guide over MCP, an old forest with a creek and two camps. The user wants features first and polish later.
 
@@ -25,8 +25,8 @@ Work is on `master`. `world` is the same commit.
   in the game and the Rust core.
 - Decision of the user: every player posts and pays through `blockchain_module`. A claim was
   posted and paid that way from the game on a local chain with `tools/pay.sh`. Design in `docs/design.md`.
-- The organiser's program (`chain/`) reads claims from the chain and signs verdicts. It is not tested yet with claims that
-  the game has paid for.
+- The judge (`chain/`) read claims made by `tools/claim.py`, which uses the same code as the game, and sent the right
+  verdicts. A run with the game paying, the judge answering and the game showing it, all in one, is still missing.
 - Frame times with the forest on an Intel HD 4600.
 
 ## Next
