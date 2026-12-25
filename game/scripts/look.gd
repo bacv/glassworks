@@ -127,6 +127,8 @@ func make_material(part: String, kind: String) -> ShaderMaterial:
 	var texture: Texture2D = load("res://textures/%s.png" % kind)
 	if kind == "panes":
 		material.shader = load("res://shaders/pane.gdshader")
+	elif kind == "glass":
+		material.shader = load("res://shaders/glass.gdshader")
 	elif kind in LEAVES:
 		material.shader = load("res://shaders/leaf.gdshader")
 		material.set_shader_parameter("translucency", 0.65 if kind in SWAY else 0.0)
@@ -162,6 +164,27 @@ func realtime_material(kind: String) -> StandardMaterial3D:
 		material.backlight_enabled = true
 		material.backlight = Color(0.8, 0.8, 0.7)
 	return material
+
+
+func add_motes() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 7
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_custom_data = true
+	many.mesh = QuadMesh.new()
+	many.instance_count = 900
+	for i in many.instance_count:
+		many.set_instance_transform(i, Transform3D())
+		many.set_instance_custom_data(i, Color(random.randf(), random.randf(), random.randf(), random.randf()))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = many
+	node.custom_aabb = AABB(Vector3(-500, -500, -500), Vector3(1000, 1000, 1000))
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material := ShaderMaterial.new()
+	material.shader = load("res://shaders/mote.gdshader")
+	node.material_override = material
+	add_child(node)
 
 
 func add_sun() -> void:
@@ -229,6 +252,7 @@ func add_air() -> void:
 	material.render_priority = 100
 	material.set_shader_parameter("blue_noise", load("res://textures/bluenoise.png"))
 	air = material
+	add_motes()
 	quad.material_override = material
 	add_child(quad)
 
