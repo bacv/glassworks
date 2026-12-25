@@ -109,7 +109,6 @@ fn f1_a_bot_that_worked_every_item_cannot_overtake_a_claim_it_saw_in_the_mempool
 }
 
 #[test]
-#[ignore = "open review finding"]
 fn f2_claims_that_took_no_work_cannot_hold_back_the_verdict_of_the_winner() {
     let answer = answer(7, "5a");
     let mut relay = judge(&answer);
@@ -140,7 +139,6 @@ fn f2_claims_that_took_no_work_cannot_hold_back_the_verdict_of_the_winner() {
 }
 
 #[test]
-#[ignore = "open review finding"]
 fn f3_a_restart_of_the_judge_whose_saved_count_is_ahead_of_the_chain_still_announces_the_winner() {
     let answer = answer(7, "5a");
     let hunt = hunt_of(&answer);
@@ -218,7 +216,6 @@ fn f5_a_verdict_of_an_earlier_hunt_cannot_be_replayed_to_hide_the_treasure_of_th
 }
 
 #[test]
-#[ignore = "open review finding"]
 fn f6_the_judge_and_the_public_read_command_name_the_same_winner() {
     let answer = answer(7, "5a");
     let hunt = hunt_of(&answer);
@@ -249,7 +246,6 @@ fn f6_the_judge_and_the_public_read_command_name_the_same_winner() {
 }
 
 #[test]
-#[ignore = "open review finding"]
 fn f7_a_claim_has_exactly_one_spelling() {
     let answer = answer(7, "5a");
     let mut relay = judge(&answer);
