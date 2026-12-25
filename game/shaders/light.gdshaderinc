@@ -5,6 +5,7 @@ global uniform vec3 volume_origin;
 global uniform vec3 volume_size;
 global uniform float ps1;
 global uniform float time_of_play;
+global uniform float fill;
 global uniform vec3 focus_low;
 global uniform vec3 focus_high;
 
@@ -81,6 +82,10 @@ float sunbeam(vec3 p) {
 	return smoothstep(0.58, 0.74, gap);
 }
 
+vec3 lifted(vec3 light) {
+	return light * (1.0 + fill / (1.0 + 14.0 * dot(light, vec3(0.3, 0.6, 0.1))));
+}
+
 vec3 volume_uv(vec3 p) {
 	vec3 q = vec3(p.x, -p.z, p.y);
 	return (q - volume_origin) / volume_size;
@@ -88,7 +93,7 @@ vec3 volume_uv(vec3 p) {
 
 float sun_at(vec3 p) {
 	vec3 u = volume_uv(p);
-	float inside = step(max(max(abs(u.x - 0.5), abs(u.y - 0.5)), abs(u.z - 0.5)), 0.5);
+	float inside = step(max(max(abs(u.x - 0.5), abs(u.y - 0.5)), u.z - 0.5), 0.5);
 	float sun = mix(1.0, textureLod(sun_volume, u, 0.0).r, inside);
 	float shade = canopy(p) * (1.0 - smoothstep(13.0, 24.0, p.y));
 	return shade > 0.0 ? sun * mix(1.0, sunbeam(p), shade) : sun;
@@ -112,7 +117,7 @@ vec3 ambient_towards(vec3 p, vec3 n) {
 	vec3 u = volume_uv(p + n * 0.35);
 	vec3 a = under_trees(textureLod(amb_volume, u, 0.0).rgb, p);
 	vec3 d = textureLod(dir_volume, u, 0.0).rgb;
-	return a * max(1.0 + 1.6 * dot(d, n), 0.15);
+	return lifted(a * max(1.0 + 1.6 * dot(d, n), 0.15));
 }
 
 vec4 snap(vec4 clip, vec2 viewport) {

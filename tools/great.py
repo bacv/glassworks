@@ -125,6 +125,11 @@ def roof(b):
         y = b.r.choice((TEETH[3] + 2.2, 73.6))
         z = TOP + RISE - .6 if y < 73 else TOP + .3
         b.k.tube(R, (x, y, z), (x + b.r.uniform(-.7, .7), y + b.r.uniform(-.8, .8), z - b.r.uniform(-.3, 1.6)), .016, "rust", 4)
+    lo, hi = TEETH[3] + 1.5, TEETH[3] + 6.25
+    for x in (GAP[0] - .3, GAP[1] + .3):
+        b.rail(R, (x, lo - .1), (x, hi), TOP + RISE + .1, "rust", TOP + .15)
+    b.rail(R, (GAP[0] - .3, hi + .12), (GAP[1] + .3, hi + .12), TOP, "rust")
+    b.rail(R, (GAP[0] - .3, lo - .1), (GAP[1] + .3, lo - .1), TOP + RISE + .1, "rust")
     for c in [t + .75 for t in TEETH] + [74.6]:
         truss(b, c, 18.7, 20.85)
     for a in (-27.0, -20.0, -13.0):
@@ -229,8 +234,8 @@ def roof_life(b):
         b.weeds(L, SPAN[0] + 1, c + .5, SPAN[1] - 1, c + 1.3, z, 16)
     b.hut(R, L, -13.0, 74.3, -9.6, 76.6, z, 2.3, "x-", "board")
     b.nook("pigeon shed", -11.0, 75.4, z + .05)
-    b.crate(R, -26.0, 75.6, z, 1.0, 1.0, .9, .2)
-    b.crate(R, -24.7, 75.9, z, .9, .8, .6, -.3)
+    b.crate(R, -26.0, 75.2, z, 1.0, 1.0, .9, .2)
+    b.crate(R, -24.7, 75.3, z, .9, .8, .6, -.3)
     b.nook("behind the north crates", -25.4, 76.3, z + .05)
     b.k.tube(R, (-7.4, 75.6, z), (-7.4, 75.6, z + 7.5), .06, "steel", 6, 1.0)
     for h in (4.5, 5.6, 6.7):
@@ -286,7 +291,8 @@ def galleries(b):
     b.rail(P, (-31.25, 74.15), (-28.6, 74.15), 13.6)
     b.rail(P, (-28.64, 74.15), (-28.64, 76.4), 13.6)
     b.ladder(P, (-31.0, 75.6), (1, 0), 13.6, TOP, 1.2)
-    b.crate(P, -32.6, 72.0, 8.0, 1.0, 1.0, 1.1, .1)
+    b.crate(P, -33.08, 72.0, 8.0, 1.0, 1.0, 1.1)
+    b.crate(P, -33.13, 72.0, 9.1, .9, .9, 1.0)
     b.nook("dark end of the west gallery", -32.6, 75.6, 8.05)
     b.nook("high platform under the hatch", -29.6, 75.2, 13.65)
 

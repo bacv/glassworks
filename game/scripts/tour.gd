@@ -141,6 +141,7 @@ func pictures(dir: String) -> void:
 		"great_crane": [Vector3(-30.5, 15.2, -51.1), Vector3(-10, 9, -62)],
 		"great_up": [Vector3(-14, 1.7, -58), Vector3(-24, 22, -68)],
 		"great_roof": [Vector3(-8, 23.0, -48), Vector3(-26, 22, -64)],
+		"great_hole": [Vector3(-31, 25.5, -76), Vector3(-24, 22.5, -71)],
 		"great_ridge": [Vector3(-18, 26.2, -70), Vector3(-19, 23, -46)],
 		"great_belfry": [Vector3(-30.2, 29.2, -47.4), Vector3(-5, 10, -30)],
 		"great_far": [Vector3(20, 7, -90), Vector3(-20, 13, -60)],
@@ -170,7 +171,8 @@ func pictures(dir: String) -> void:
 		var v: Array = views[view]
 		camera.look_at_from_position(v[0], v[1])
 		main.look.adapt(v[0], 100.0)
-		main.player.place(v[0] + Vector3(0, 60, 0), 0.0)
+		main.player.set_physics_process(false)
+		main.player.place(v[0], 0.0)
 		main.player.visible = false
 		await frames(8)
 		for i in 8:
