@@ -6,7 +6,8 @@ Somewhere in the building is one item that holds the treasure. A few of the note
 walls describe it, the others are only scribbles. When you inspect
 an item, your computer works on it with one core for about ten seconds. After that you can claim it. You choose what to
 claim: some, all or none. Every claim costs gas, and only a claim shows whether you were right, so claiming everything can
-cost more than you win. In this early version claims do not cost anything yet.
+cost more than you win. To claim, start the blockchain module in Basecamp first, with some money in its wallet. The game tells
+you if it is missing, and then sends and pays nothing.
 
 ## Play
 
@@ -49,9 +50,13 @@ The server listens on this computer only and needs the key.
 ## Talking
 
 Press T, type and press Enter. Your words appear above your head, and people near you hear them from where you stand:
-quieter with distance, muffled behind walls. Every player and agent has their own voice. The speech is made on the
-listener's own computer, with `say` on macOS and `espeak-ng` on Linux if it is installed. Without it people mumble. "Read
-chat aloud" in the menu switches it off; the words stay visible.
+quieter with distance, muffled behind walls. Every player and agent has their own voice. The voices echo
+like the room they are in. The speech is made on the listener's own computer by the Kokoro model, which comes with the
+game. On a computer too slow for it, `say` on macOS or `espeak-ng` on Linux takes over. "Read chat aloud" in the menu
+switches it off; the words stay visible.
+
+Unknown words, names and numbers are read by simple English rules in `game/scripts/phonemes.gd`. To try the natural voice
+from the source, build the package and set `GLASSWORKS_MOUTH` to its `game/voice` folder.
 
 ## Build
 

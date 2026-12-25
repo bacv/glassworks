@@ -5,6 +5,7 @@ const METAL := ["steel", "rust", "teal", "yellow", "blue", "dark", "corrugated",
 const WOOD := ["wood", "board", "crate", "timber", "parquet", "burlap"]
 const SOFT := ["ground", "dirt", "moss", "sand"]
 const CLEAR := 14000.0
+const REACH := 70.0
 
 var main: Node3D
 var beds := {}
@@ -16,6 +17,9 @@ var drip_in := 3.0
 var sounds := {}
 var crashes: Array[AudioStreamPlayer3D] = []
 var after := 0
+var knocks: Array[AudioStreamPlayer3D] = []
+var last_knock := 0
+var knocked := 0
 var walkers := {}
 var steps_of_others := 0
 
@@ -34,6 +38,8 @@ func _ready() -> void:
 		steps.append(mouth(5.0, 40.0, 3.0))
 	for i in 8:
 		crashes.append(mouth(18.0, 140.0, 9.0))
+	for i in 10:
+		knocks.append(mouth(10.0, 80.0, 6.0))
 	if AudioServer.get_bus_effect_count(0) == 0:
 		var limit := AudioEffectHardLimiter.new()
 		limit.ceiling_db = -0.5
@@ -63,9 +69,37 @@ static func behind_wall(node: Node3D, place: Vector3) -> bool:
 	return not node.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
+static func space(node: Node3D, place: Vector3) -> Dictionary:
+	var state := node.get_world_3d().direct_space_state
+	var walls: Array[float] = []
+	var rays := 0
+	for lift: float in [-0.15, 0.35, 0.9]:
+		for turn in 8:
+			var way := Vector3(cos(turn * TAU / 8.0), lift * 1.4, sin(turn * TAU / 8.0)).normalized()
+			rays += 1
+			var hit := state.intersect_ray(PhysicsRayQueryParameters3D.create(place, place + way * REACH, 1))
+			if not hit.is_empty():
+				walls.append(place.distance_to(hit.position))
+	walls.sort()
+	var far := walls.slice(walls.size() / 2)
+	var sum := 0.0
+	for one in far:
+		sum += one
+	return {"size": sum / maxi(far.size(), 1), "closed": float(walls.size()) / rays}
+
+
+func knock(kind: String, place: Vector3, speed: float) -> void:
+	last_knock = (last_knock + 1) % knocks.size()
+	knocked += 1
+	burst(knocks[last_knock], "rock_%s%d" % [kind, randi_range(0, 3)], place, clampf(linear_to_db(speed / 9.0), -20.0, 4.0))
+
+
 func crash(called: String, place: Vector3, db: float) -> void:
-	var player := crashes[after]
+	burst(crashes[after], called, place, db)
 	after = (after + 1) % crashes.size()
+
+
+func burst(player: AudioStreamPlayer3D, called: String, place: Vector3, db: float) -> void:
 	var behind := behind_wall(self, place)
 	player.global_position = place
 	player.stream = sound(called)
