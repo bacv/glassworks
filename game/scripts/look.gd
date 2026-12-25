@@ -2,15 +2,15 @@ class_name Look
 extends Node3D
 
 const SUN_DIRECTION := Vector3(0.36, -0.52, -0.74)
-const SUN_COLOR := Vector3(5.0, 4.0, 2.75)
-const LEAVES := ["leaves", "ivy", "grass", "fern", "drips", "litter", "decals", "marks"]
+const SUN_COLOR := Vector3(7.0, 5.5, 3.7)
+const LEAVES := ["leaves", "ivy", "grass", "fern", "drips", "litter", "decals", "marks", "murals"]
 const SWAY := {"leaves": 1.0, "grass": 1.2, "fern": 0.8, "ivy": 0.5}
 const GLOSS := {"floor": 0.35, "steel": 0.5, "teal": 0.4, "yellow": 0.4, "blue": 0.35, "dark": 0.4, "cement": 0.15, "tiles": 0.55, "checker": 0.6, "parquet": 0.35, "paint": 0.25}
 const WET := {"floor": 1.0, "cement": 0.8, "checker": 0.7, "tiles": 0.5, "concrete": 0.4}
 const DAMP_GROUPS := ["floor", "outside"]
 
-const INSIDE := 2.6
-const OUTSIDE := 1.0
+const INSIDE := 2.1
+const OUTSIDE := 0.8
 
 static var mode := "baked"
 static var known := {}
@@ -18,7 +18,9 @@ static var known := {}
 var slots: Dictionary
 var rooms: Array = []
 var materials := {}
-var solids: Array[MeshInstance3D] = []
+var faces := {}
+var gate: Array = []
+var air: ShaderMaterial
 var sun: DirectionalLight3D
 var environment: Environment
 var exposure := INSIDE
@@ -69,6 +71,7 @@ func _ready() -> void:
 	add_child(world)
 	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/slots.json"))
 	slots = map.parts
+	gate = map.gate
 	for part: String in slots:
 		var r: Variant = slots[part].room
 		if r != null and not rooms.has(r):
@@ -93,7 +96,12 @@ func dress(node: MeshInstance3D) -> void:
 		var kind: String = slots[part].materials[i]
 		node.set_surface_override_material(i, realtime_material(kind) if mode == "realtime" else baked_material(part, kind))
 	if solid:
-		solids.append(node)
+		var ends: PackedInt32Array = []
+		var total := 0
+		for i in node.mesh.get_surface_count():
+			total += node.mesh.surface_get_array_index_len(i) / 3
+			ends.append(total)
+		faces[part] = ends
 		node.create_trimesh_collision()
 
 
@@ -151,7 +159,7 @@ func add_sun() -> void:
 	sun = DirectionalLight3D.new()
 	sun.look_at_from_position(Vector3.ZERO, SUN_DIRECTION)
 	sun.light_color = Color(1.0, 0.8, 0.55)
-	sun.light_energy = 5.0
+	sun.light_energy = 7.0
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.0
@@ -211,8 +219,17 @@ func add_air() -> void:
 	material.shader = load("res://shaders/air.gdshader")
 	material.render_priority = 100
 	material.set_shader_parameter("blue_noise", load("res://textures/bluenoise.png"))
+	air = material
 	quad.material_override = material
 	add_child(quad)
+
+
+func surface_kind(part: String, face: int) -> String:
+	var ends: PackedInt32Array = faces.get(part, PackedInt32Array())
+	for i in ends.size():
+		if face < ends[i]:
+			return slots[part].materials[i]
+	return ""
 
 
 func indoors(p: Vector3) -> bool:
