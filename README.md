@@ -16,7 +16,7 @@ On x86_64 the CPU needs ADX (Intel Broadwell or newer, AMD Zen or newer). A modu
 Install these in Basecamp, then open Glassworks and press Play. The game opens in its own window.
 
 - `delivery_module` from the package catalog, with the modules it asks for
-- `treasure_hunt` and `glassworks` from this repository
+- `glassworks_core` and `glassworks_ui` from this repository
 
 | Key | |
 |---|---|

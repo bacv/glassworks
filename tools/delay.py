@@ -199,7 +199,7 @@ def report(folder):
     for who in ("Ada", "Bruno"):
         log = folder / who / "daemon.log"
         text = log.read_text(errors="replace") if log.exists() else ""
-        out[who + "_sends"] = {"mix": text.count("successfully sent over mix"), "plain": text.count("plain path"), "refused": text.count("treasure_hunt: send:")}
+        out[who + "_sends"] = {"mix": text.count("successfully sent over mix"), "plain": text.count("plain path"), "refused": text.count("glassworks_core: send:")}
     (folder / "result.json").write_text(json.dumps(out, indent=1) + "\n")
     return out
 

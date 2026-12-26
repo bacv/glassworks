@@ -181,6 +181,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "glassworks_core"
+version = "0.1.0"
+dependencies = [
+ "glassworks-net",
+ "logos-rust-sdk",
+ "serde_json",
+]
+
+[[package]]
 name = "hex"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -374,15 +383,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
-]
-
-[[package]]
-name = "treasure_hunt"
-version = "0.1.0"
-dependencies = [
- "glassworks-net",
- "logos-rust-sdk",
- "serde_json",
 ]
 
 [[package]]

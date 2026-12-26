@@ -14,7 +14,7 @@ Basecamp only accepts QML from an app, and limits it to QtQuick, QtQml, QtCore, 
 So the project is two packages:
 
 - `glassworks`: the app the user opens. A QML page with a Play button and a small C++ backend.
-- `treasure_hunt`: the core module, in Rust with logos-rust-sdk. It starts the game, does the work on items, and
+- `glassworks_core`: the core module, in Rust with logos-rust-sdk. It starts the game, does the work on items, and
   sends claims, chat and presence. It is the only part that talks to other Logos modules.
 
 The game is the official Godot release, shipped unmodified, plus one `.pck` with our content. The module starts it with

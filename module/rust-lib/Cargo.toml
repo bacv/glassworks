@@ -1,5 +1,5 @@
 [package]
-name = "treasure_hunt"
+name = "glassworks_core"
 version = "0.1.0"
 edition = "2021"
 

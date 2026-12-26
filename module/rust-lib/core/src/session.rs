@@ -175,6 +175,43 @@ fn pack(extra: &[(u64, Value)]) -> (String, usize) {
 }
 
 impl Session {
+    pub fn adopt(store: &Path, former: &str) -> std::io::Result<bool> {
+        if store.join("player.key").exists() {
+            return Ok(false);
+        }
+        let Some(data) = store.parent().and_then(Path::parent) else {
+            return Ok(false);
+        };
+        let Ok(folders) = std::fs::read_dir(data.join(former)) else {
+            return Ok(false);
+        };
+        let age = |folder: &PathBuf| {
+            let files = std::fs::read_dir(folder).into_iter().flatten().flatten();
+            files
+                .filter_map(|file| file.metadata().ok()?.modified().ok())
+                .max()
+        };
+        let newest = folders
+            .flatten()
+            .map(|folder| folder.path())
+            .filter(|folder| folder.join("player.key").is_file())
+            .max_by_key(age);
+        let Some(newest) = newest else {
+            return Ok(false);
+        };
+        std::fs::create_dir_all(store)?;
+        let files = std::fs::read_dir(newest)?.collect::<Result<Vec<_>, _>>()?;
+        let key = |file: &std::fs::DirEntry| file.file_name() == "player.key";
+        let (last, first): (Vec<_>, Vec<_>) = files.into_iter().partition(key);
+        for file in first.into_iter().chain(last) {
+            let to = store.join(file.file_name());
+            if file.file_type()?.is_file() && !to.exists() {
+                std::fs::copy(file.path(), to)?;
+            }
+        }
+        Ok(true)
+    }
+
     pub fn start(
         hunt: Hunt,
         organiser: String,
@@ -1250,6 +1287,31 @@ mod tests {
         assert_eq!(stats["relayed"], 0);
         a.session.detach();
         assert_eq!(wait(&b.game, "left")["id"], fast[0]["id"]);
+    }
+
+    #[test]
+    fn a_renamed_module_takes_over_the_player_and_the_work_of_the_former_one() {
+        let data = folder("adopt");
+        let (old, older) = (data.join("former/a1"), data.join("former/b2"));
+        for (at, key) in [(&older, "older"), (&old, "newer")] {
+            std::fs::create_dir_all(at).unwrap();
+            std::fs::write(at.join("player.key"), key).unwrap();
+            std::fs::write(at.join("w.json"), key).unwrap();
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        let store = data.join("now/c3");
+        assert!(!Session::adopt(&store, "nobody").unwrap());
+        assert!(Session::adopt(&store, "former").unwrap());
+        for name in ["player.key", "w.json"] {
+            assert_eq!(std::fs::read_to_string(store.join(name)).unwrap(), "newer");
+        }
+        std::fs::write(store.join("w.json"), "mine").unwrap();
+        assert!(!Session::adopt(&store, "former").unwrap());
+        assert_eq!(
+            std::fs::read_to_string(store.join("w.json")).unwrap(),
+            "mine"
+        );
+        assert!(old.join("player.key").exists());
     }
 
     #[test]

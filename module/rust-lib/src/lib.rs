@@ -9,7 +9,7 @@ use std::process::Command;
 use std::sync::mpsc::channel;
 use std::sync::Arc;
 
-pub trait TreasureHuntModule: Send + 'static {
+pub trait GlassworksCoreModule: Send + 'static {
     fn launch(&mut self) -> String;
     fn status(&mut self) -> String;
     fn quit(&mut self) -> bool;
@@ -25,7 +25,7 @@ include!(concat!(
 const SERVER: &str = "glassworks.voo.fm";
 
 #[derive(Default)]
-struct TreasureHunt {
+struct GlassworksCore {
     address: Option<String>,
     session: Option<Arc<Session>>,
     game: Option<Game>,
@@ -57,7 +57,7 @@ fn command(dir: &Path) -> Command {
     command
 }
 
-impl TreasureHunt {
+impl GlassworksCore {
     fn address(&mut self) -> String {
         if let Some(address) = &self.address {
             return address.clone();
@@ -101,13 +101,15 @@ impl TreasureHunt {
             session::open_hunt(&text).ok_or("the hunt is not signed by its organiser")?;
         let (network, packets) = channel();
         let store = Path::new(&context.instance_persistence_path);
+        Session::adopt(store, "treasure_hunt")
+            .map_err(|e| format!("cannot take over the earlier save: {e}"))?;
         let session = Session::start(hunt, organiser, "Explorer", store, network)
             .map_err(|e| format!("cannot open the save folder: {e}"))?;
         session
             .pay_with(chain::caller())
             .map_err(|e| format!("cannot read the payments: {e}"))?;
         if let Some(Err(error)) = lan::Config::from_env().map(|config| session.nearby(config)) {
-            eprintln!("treasure_hunt: no local network path: {error}");
+            eprintln!("glassworks_core: no local network path: {error}");
         }
         if std::env::var_os("GLASSWORKS_FRIENDS").is_none() {
             session.dial(&self.address());
@@ -134,7 +136,7 @@ impl TreasureHunt {
     }
 }
 
-impl TreasureHuntModule for TreasureHunt {
+impl GlassworksCoreModule for GlassworksCore {
     fn launch(&mut self) -> String {
         match self.try_launch() {
             Ok(state) => state.to_owned(),
@@ -166,5 +168,5 @@ impl TreasureHuntModule for TreasureHunt {
 
 #[no_mangle]
 pub extern "Rust" fn logos_module_install() {
-    install::<TreasureHunt>();
+    install::<GlassworksCore>();
 }

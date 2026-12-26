@@ -9,7 +9,7 @@ ctl() {
   HOME="$CHAIN/home" "$LOGOSCTL" --config-dir "$CHAIN/host" "$@"
 }
 finish() {
-  ctl call treasure_hunt quit > /dev/null 2>&1 || true
+  ctl call glassworks_core quit > /dev/null 2>&1 || true
   tools/chain.sh stop > /dev/null 2>&1 || true
   find "$CHAIN/host/modules" "$CHAIN/host/plugins" "$CHAIN/host/cache" "$CHAIN/home" "$CHAIN/node" -delete 2> /dev/null || true
 }
@@ -19,12 +19,12 @@ export GLASSWORKS_DELIVERY_CONFIG="$CHAIN/delivery.json"
 echo '{"mode": "Core", "messagingOverrides": {"clusterId": 198, "numShardsInCluster": 8, "tcp-port": 61011, "entryNodes": [], "discv5Discovery": false, "nat": "none", "rln-relay": false, "mix": false}}' > "$GLASSWORKS_DELIVERY_CONFIG"
 tools/chain.sh start
 ctl install --dir "$PACKAGES" -y > "$CHAIN/install"
-ctl module load treasure_hunt
-ctl call treasure_hunt launch
+ctl module load glassworks_core
+ctl call glassworks_core launch
 for _ in $(seq "${WAIT:-800}"); do
-  [[ $(ctl call treasure_hunt status) == *'closed'* ]] && break
+  [[ $(ctl call glassworks_core status) == *'closed'* ]] && break
   sleep 1
 done
-grep -hE "PASS|FAIL|DONE|SCRIPT ERROR|treasure_hunt:" "$CHAIN"/host/logs/daemon.log || true
+grep -hE "PASS|FAIL|DONE|SCRIPT ERROR|glassworks_core:" "$CHAIN"/host/logs/daemon.log || true
 echo "logs in $CHAIN"
 grep -q "PAY DONE" "$CHAIN"/host/logs/daemon.log && ! grep -q "FAIL " "$CHAIN"/host/logs/daemon.log

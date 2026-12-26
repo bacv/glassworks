@@ -5,16 +5,16 @@ mkdir -p "$run/home" "$run/ctl/modules"
 run=$(realpath "$run")
 ctl() { HOME="$run/home" "$kit/logosctl" --config-dir "$run/ctl" "$@"; }
 finish() {
-  ctl call treasure_hunt quit > /dev/null 2>&1 || true
+  ctl call glassworks_core quit > /dev/null 2>&1 || true
   ctl daemon stop > /dev/null 2>&1 || true
   cp "$run/ctl/logs/daemon.log" "$run/daemon.log" 2> /dev/null || true
   rm -rf "$run/ctl" "$run/home"
 }
 trap finish EXIT
 cp -al "$kit"/modules/. "$run/ctl/modules/"
-rm -rf "$run/ctl/modules/treasure_hunt"
-cp -r "$kit/${MODULE:-modules/treasure_hunt}" "$run/ctl/modules/treasure_hunt"
-game="$run/ctl/modules/treasure_hunt/game"
+rm -rf "$run/ctl/modules/glassworks_core"
+cp -r "$kit/${MODULE:-modules/glassworks_core}" "$run/ctl/modules/glassworks_core"
+game="$run/ctl/modules/glassworks_core/game"
 mkdir -p "$game"
 cp "$run/hunt.json" "$game/hunt.json"
 cat > "$game/godot" <<S
@@ -31,8 +31,8 @@ if [[ -n ${CLOCK_SHIFT:-} ]]; then
 fi
 ctl daemon start --detach > "$run/start.log" 2>&1
 sleep 2
-ctl module load treasure_hunt >> "$run/start.log" 2>&1 || true
-ctl call treasure_hunt launch >> "$run/start.log" 2>&1
+ctl module load glassworks_core >> "$run/start.log" 2>&1 || true
+ctl call glassworks_core launch >> "$run/start.log" 2>&1
 if [[ -n ${ENTRY:-} ]]; then
   for _ in $(seq 40); do
     ctl call delivery_module getNodeInfo PeerId > "$run/peer.new" 2>&1 && grep -q 16Uiu "$run/peer.new" && break

@@ -7,7 +7,7 @@ import Logos.Controls
 Rectangle {
     id: root
 
-    readonly property var backend: logos.module("glassworks")
+    readonly property var backend: logos.module("glassworks_ui")
     property bool ready: false
     property string status: ""
     property string network: ""
@@ -48,11 +48,11 @@ Rectangle {
     Connections {
         target: logos
         function onViewModuleReadyChanged(name, isReady) {
-            if (name === "glassworks")
+            if (name === "glassworks_ui")
                 root.ready = isReady && root.backend !== null;
         }
     }
-    Component.onCompleted: root.ready = root.backend !== null && logos.isViewModuleReady("glassworks")
+    Component.onCompleted: root.ready = root.backend !== null && logos.isViewModuleReady("glassworks_ui")
 
     Timer {
         interval: 1000

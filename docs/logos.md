@@ -62,7 +62,7 @@ Read off the running tool, because its help does not say it.
 - At 445493b the first inscription creates the channel with its signer as the only key. Current node master instead requires the channel to be configured first, so a node upgrade needs that extra step.
 
 ## What was run: the first messaging module
-This was `glassworks_net`, since merged into `treasure_hunt`.
+This was `glassworks_net`, since merged into `glassworks_core`.
 
 On 2026-12-25, two headless `logosctl` 1.0.0 hosts on one machine, each with its own `delivery_module` 0.4.2 Edge node and player key, `glassworks_net` 0.1.0 and the public `logos.dev` network. Driven with `logosctl call`.
 
@@ -169,6 +169,7 @@ Signed messages on a delivery content topic, not `chat_module`: the game needs a
 - The sender id is the key; names are labels and can be copied, so the UI should show a short key beside a name.
 - Bodies: `chat {world,name,seq,text}`, `move {world,name,seq,p,yaw,anim}`, `leave {world,seq}`, `claim {world,key,proof}`, `verdict {world,hunt,player,key,found,place}`, `hunt {..}`.
 - Messages over 4096 bytes are dropped. Names are cut to 24 characters and chat to 280, with control and bidi override characters removed.
+- Until 0.3.0 the module was called `treasure_hunt`. On its first start `glassworks_core` copies the newest save of that name, with key, work and claims.
 - Each player's key is 32 random bytes in `instance_persistence_path/player.key`, mode 0600.
 
 ### Presence
@@ -238,7 +239,7 @@ On 2026-12-25, one x86_64 machine without ADX, so node, chain client and the blo
 |---|---|
 | Chain inside the released `blockchain_module` 0.4.4. Claims posted by `glassworks-chain post`-style helpers from separate wallets, judge without `interim`, `kill -9` of the judge in between | verdicts to a second `delivery_module` host in chain order, two finders placed 1 and 2, salt only in their verdicts |
 | Claims paid and posted by `tools/claim.py` (`post.rs`, `wallet_fund_tx`, `submit_signed_transaction`) on a chain inside `blockchain_module` 0.4.4: one wrong, two right | the judge read all three, verdicts over messaging in chain order, places 1 and 2 for the finders, salt only for them |
-| Two `treasure_hunt` hosts with the real game, judge with `interim` on a 0.4.0 chain | both claims posted and judged; both HUDs showed the result, also after a restart of the game |
+| Two `glassworks_core` hosts with the real game, judge with `interim` on a 0.4.0 chain | both claims posted and judged; both HUDs showed the result, also after a restart of the game |
 | The full hunt paid by the game (master `5b94ee6`): real game with `--run=pay`, `pay.rs`, `blockchain_module` 0.4.4, judge without `interim`; then a stand-in for the game for a second claim of the same item, a wrong claim, `kill -9` of the module with a claim in flight, a stopped node, and a node whose wallet is empty | the winner paid 1708 and was judged found, place 1; claiming it again cost nothing; wrong claims cost one fee each and were judged not the treasure; after the kill no second payment; three claims on the chain; without a node or money nothing was sent |
 | The interim poster before the merge of the sealed answer: 37 claims in 3 s on a 0.4.0 node, one script alone | all final and announced after 1976 s, each once on the channel, the other host got all 37 verdicts, the treasure claim second |
 
@@ -281,7 +282,7 @@ until the crew asks for more with `feed` and uses `times`.
 - Release builds must use the `lgx-portable` output. Basecamp needs `delivery_module` and its RLN chain installed.
 
 ## Integration
-- One module, `treasure_hunt`. `core/src/session.rs` connects the game to the network, saves finished work and sends the claims the player chooses. `core/src/game.rs` starts the game.
+- One module, `glassworks_core`. `core/src/session.rs` connects the game to the network, saves finished work and sends the claims the player chooses. `core/src/game.rs` starts the game.
 - Differences from the design above: a `move` carries a path of up to 16 samples `[x, y, z, yaw, state, speed]`, 0.2 s apart, sent every 1.4 s. The organiser signs `verdict {world,hunt,player,key,found,place}`, where `hunt` is the `treasure` value, on the topic `board-<world>`. For a treasure claim `place` is the rank among finders, so the first finder has place 1; for any other claim it is its number among all claims in the channel.
 - The module lists `delivery_module` 0.4.2 in `dependencies`. Basecamp needs it and its RLN modules installed. They are in the public catalog.
 - The delivery config is `logos.dev`, or the file named in `GLASSWORKS_DELIVERY_CONFIG`.

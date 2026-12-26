@@ -12,7 +12,7 @@ ctl() {
 }
 finish() {
   for who in "${players[@]}"; do
-    ctl "$who" call treasure_hunt quit > /dev/null 2>&1 || true
+    ctl "$who" call glassworks_core quit > /dev/null 2>&1 || true
     ctl "$who" daemon stop > /dev/null 2>&1 || true
     find "$run/$who/modules" "$run/$who/plugins" "$run/$who/cache" "$run/home-$who" -delete 2> /dev/null || true
   done
@@ -41,10 +41,10 @@ for i in 0 1; do
   export GLASSWORKS_GAME_ARGS="--run=meet --role=$who --out=$run"
   ctl "$who" daemon start --detach
   ctl "$who" install --dir "$PACKAGES" -y > "$run/$who.install"
-  ctl "$who" module load treasure_hunt
-  ctl "$who" call treasure_hunt launch
+  ctl "$who" module load glassworks_core
+  ctl "$who" call glassworks_core launch
   for _ in $(seq 60); do
-    state=$(ctl "$who" call treasure_hunt status | field)
+    state=$(ctl "$who" call glassworks_core status | field)
     [[ $state == *'"link":"online"'* || $state == *'"link":"waiting'* ]] && break
     sleep 1
   done
@@ -56,13 +56,13 @@ for i in 0 1; do
   fi
 done
 for _ in $(seq "${WAIT:-240}"); do
-  a=$(ctl Ada call treasure_hunt status | field)
-  b=$(ctl Bruno call treasure_hunt status | field)
+  a=$(ctl Ada call glassworks_core status | field)
+  b=$(ctl Bruno call glassworks_core status | field)
   [[ $a == *'"game":"closed"'* && $b == *'"game":"closed"'* ]] && break
   sleep 1
 done
 echo "Ada $a"
 echo "Bruno $b"
-grep -hE "PASS|FAIL|DONE|treasure_hunt:" "$run"/*/logs/daemon.log || true
+grep -hE "PASS|FAIL|DONE|glassworks_core:" "$run"/*/logs/daemon.log || true
 echo "logs in $run"
 ! grep -qhE "FAIL " "$run"/*/logs/daemon.log && [[ $(cat "$run"/*/logs/daemon.log | grep -cE "DONE ") -eq 2 ]]

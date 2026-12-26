@@ -49,7 +49,7 @@ Work is on `master`. `world` is the same commit.
 - An app's QML may import only QtQuick, QtQml, QtCore and two Qt.labs modules, and may not load native plugins.
   So neither QtQuick3D nor an embedded Godot can run in the view.
 - `app/` (package `glassworks`) is a small QML launcher with a C++ backend. It depends on `module/` (package
-  `treasure_hunt`), which starts Godot as its own window and talks to it over a local socket with a one-time token.
+  `glassworks_core`), which starts Godot as its own window and talks to it over a local socket with a one-time token.
 
 ## Conventions
 - Blender is Z up, Godot is Y up: Blender (x, y, z) is Godot (x, z, -y).

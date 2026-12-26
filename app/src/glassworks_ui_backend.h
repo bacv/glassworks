@@ -1,9 +1,9 @@
 #pragma once
 
 #include "logos_module_context.h"
-#include "rep_glassworks_source.h"
+#include "rep_glassworks_ui_source.h"
 
-class GlassworksBackend : public GlassworksSimpleSource, public LogosModuleContext
+class GlassworksUiBackend : public GlassworksUiSimpleSource, public LogosModuleContext
 {
 public:
     QString play() override;

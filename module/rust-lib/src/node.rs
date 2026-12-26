@@ -21,7 +21,7 @@ pub fn opened(mut envelope: Value) -> Result<Value, String> {
 }
 
 fn note(session: &Session, state: &str) {
-    eprintln!("treasure_hunt: {state}");
+    eprintln!("glassworks_core: {state}");
     session.link(state);
 }
 
@@ -102,7 +102,7 @@ pub fn connect(session: &Arc<Session>, packets: Receiver<Packet>) -> Result<(), 
                 .send_async(&topic, &bytes, move |result| match outcome(result) {
                     Ok(hash) => sender.sent_as(packet, hash.as_str().unwrap_or_default()),
                     Err(error) => {
-                        eprintln!("treasure_hunt: send: {error}");
+                        eprintln!("glassworks_core: send: {error}");
                         sender.refused(&packet);
                     }
                 });
@@ -113,7 +113,7 @@ pub fn connect(session: &Arc<Session>, packets: Receiver<Packet>) -> Result<(), 
     std::thread::spawn(move || {
         let delivery = crate::modules().delivery_module;
         if let Err(error) = outcome(delivery.create_node(&config())) {
-            eprintln!("treasure_hunt: using the delivery node that is already there: {error}");
+            eprintln!("glassworks_core: using the delivery node that is already there: {error}");
             if matches!(outcome(delivery.get_connection_status()), Ok(status) if status != "Disconnected") {
                 subscribe(&session);
                 return;

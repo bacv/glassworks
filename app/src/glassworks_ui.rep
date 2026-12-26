@@ -1,4 +1,4 @@
-class Glassworks
+class GlassworksUi
 {
     SLOT(QString play())
     SLOT(QString refresh())

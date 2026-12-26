@@ -115,7 +115,7 @@
       app = logos-module-builder.lib.mkLogosQmlModule {
         src = ./app;
         configFile = ./app/metadata.json;
-        flakeInputs = inputs // { treasure_hunt = game; };
+        flakeInputs = inputs // { glassworks_core = game; };
       };
     in
     {

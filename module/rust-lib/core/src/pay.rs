@@ -92,7 +92,7 @@ impl Payer {
         let mut damaged = false;
         let paid: BTreeMap<String, Value> = match std::fs::read(&path) {
             Ok(bytes) => serde_json::from_slice(&bytes).or_else(|error| {
-                eprintln!("treasure_hunt: the payments file is damaged: {error}");
+                eprintln!("glassworks_core: the payments file is damaged: {error}");
                 damaged = true;
                 std::fs::rename(&path, path.with_extension("damaged"))?;
                 let before = std::fs::read(path.with_extension("before")).unwrap_or_default();
@@ -167,7 +167,7 @@ impl Payer {
             .collect();
         let path = self.path.with_extension("queue");
         if let Err(error) = write_private(&path, json!(queue).to_string().as_bytes()) {
-            eprintln!("treasure_hunt: cannot save the waiting claims: {error}");
+            eprintln!("glassworks_core: cannot save the waiting claims: {error}");
         }
     }
 
@@ -296,7 +296,7 @@ impl Payer {
 
     fn submit(&self, item: &str) {
         if let Err(error) = self.ask("submit_signed_transaction", json!([self.paid[item]["tx"]])) {
-            eprintln!("treasure_hunt: the node did not take a claim: {error}");
+            eprintln!("glassworks_core: the node did not take a claim: {error}");
         }
     }
 
@@ -477,7 +477,7 @@ impl Payer {
             }
             if before != json!(self.paid) {
                 if let Err(error) = self.save() {
-                    eprintln!("treasure_hunt: cannot save the payments: {error}");
+                    eprintln!("glassworks_core: cannot save the payments: {error}");
                 }
             }
         }

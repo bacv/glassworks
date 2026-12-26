@@ -6,7 +6,7 @@ MODULES=${MODULES:?folder with the installed delivery_module and its RLN modules
 mkdir -p .work/modules/modules
 nix build --accept-flake-config .#install-portable -o .work/app
 nix build --accept-flake-config .#module-portable -o .work/module
-for module in .work/module/modules/treasure_hunt "$MODULES"/*; do
+for module in .work/module/modules/glassworks_core "$MODULES"/*; do
   ln -sfn "$(readlink -f "$module")" ".work/modules/modules/$(basename "$module")"
 done
 if [[ ${1:-} == test && -z ${GLASSWORKS_DELIVERY_CONFIG:-} ]]; then
