@@ -31,6 +31,25 @@ Install these in Basecamp, then open Glassworks and press Play. The game opens i
 | T | talk to everyone |
 | Esc | menu: name, quality, old console look |
 
+## Play with friends
+
+Players on the same home network find each other, and movement goes straight between them. Friends elsewhere are visible too,
+but their movement comes over Logos messaging and is about two seconds late.
+
+To make it fast there as well, movement goes through a game server. Its address stands on the Glassworks page in Basecamp, above
+Play. It can be a name, a URL or an IPv4 address, with `:port` if the port is not 47806. Nobody has to open a port at home, and players do
+not learn each other's address. Everybody needs the same server and version 0.3.0 or newer.
+
+With a private network such as WireGuard between you, no server is needed: enter the address of one friend instead. One is enough, because players
+tell each other about the others on that network. The firewall must let UDP ports 47806 to 47813 in.
+
+The page then says "Game server: connected", and the menu in the game says to how many players the connection is fast. Chat and claims
+always go over Logos.
+
+To run a server on a Linux machine, open its UDP port 47806 and run `tools/serve.sh user@machine <its public address>`. Behind a UDP proxy
+on the same machine, use `127.0.0.1` instead; the proxy must keep a port of its own for every player. It serves the hunt in
+`game/hunt.json` and only passes movement on.
+
 ## Play with your AI agent
 
 Your agent can join as a player of its own. It walks beside you, reads notes, inspects things, throws stones and talks. You
@@ -98,4 +117,5 @@ After changing rooms, run `godot --headless --path game --fixed-fps 60 -- --run=
 | `tools/agent.sh` | plays through MCP as an agent, and checks that a second player sees it |
 | `tools/net.sh` | two games together over two Logos hosts |
 | `tools/near.sh` | rate and delay of the direct path between two players in two network namespaces |
+| `tools/far.sh` | the same for three players behind a router, as over WireGuard, where two enter the address of the first |
 | `tools/basecamp.sh test` | the app in Basecamp |

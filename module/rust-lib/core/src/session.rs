@@ -27,6 +27,8 @@ const STILL_MS: u64 = 500;
 const NEAR_REPEAT: u8 = 3;
 const NEAR_EXTRA: usize = 800;
 const NEAR_TICK_MS: u64 = 100;
+const DIAL_MS: u64 = 300;
+const DIAL_AGAIN_MS: u64 = 15_000;
 
 enum Order {
     Quote,
@@ -66,6 +68,9 @@ struct Inner {
     fresh: VecDeque<(u64, Value, u8)>,
     shown: Option<(Sample, u64)>,
     lan: Option<(Lan, Arc<UdpSocket>)>,
+    reached: (usize, bool),
+    dial: String,
+    trouble: String,
     known: BTreeSet<String>,
     posted: BTreeMap<String, Posted>,
     hashes: VecDeque<(String, Packet)>,
@@ -224,6 +229,9 @@ impl Session {
                 fresh: VecDeque::new(),
                 shown: None,
                 lan: None,
+                reached: (0, false),
+                dial: String::new(),
+                trouble: String::new(),
                 known: BTreeSet::new(),
                 posted,
                 hashes: VecDeque::new(),
@@ -278,6 +286,7 @@ impl Session {
             inner.game = Some(game);
             inner.known.clear();
             inner.room.feed_ms = STEP_MS;
+            inner.reached = (0, false);
             if let Some((lan, _)) = &mut inner.lan {
                 lan.wake(true);
             }
@@ -341,9 +350,26 @@ impl Session {
                 u64::from_le_bytes(sid),
                 config.loopback,
             );
+            if let Ok(friends) = std::env::var("GLASSWORKS_FRIENDS") {
+                inner.dial = friends;
+            }
             lan.wake(inner.game.is_some());
             inner.lan = Some((lan, Arc::clone(&socket)));
         }
+        let caller = Arc::downgrade(self);
+        std::thread::Builder::new()
+            .name("dial".into())
+            .spawn(move || {
+                let (mut last, mut at) = (String::new(), 0);
+                while let Some(session) = caller.upgrade() {
+                    if lock(&session.work).closed {
+                        return;
+                    }
+                    session.call(&mut last, &mut at, now_ms());
+                    drop(session);
+                    std::thread::sleep(std::time::Duration::from_millis(DIAL_MS));
+                }
+            })?;
         let session = Arc::downgrade(self);
         std::thread::Builder::new()
             .name("nearby".into())
@@ -377,6 +403,49 @@ impl Session {
         Ok(())
     }
 
+    pub fn dial(&self, text: &str) {
+        text.clone_into(&mut lock(&self.inner).dial);
+    }
+
+    fn call(&self, last: &mut String, at: &mut u64, now: u64) {
+        let (text, served) = {
+            let inner = lock(&self.inner);
+            let served = inner.lan.as_ref().is_some_and(|(lan, _)| lan.served(now));
+            (inner.dial.clone(), served)
+        };
+        let list = lan::addresses(&text).unwrap_or_default();
+        let named = list.iter().any(|one| lan::is_name(one));
+        let again = named && !served && now.saturating_sub(*at) >= DIAL_AGAIN_MS;
+        if text == *last && !again {
+            return;
+        }
+        let found: Vec<(String, Option<String>)> = list
+            .into_iter()
+            .map(|one| (one.clone(), lan::look_up(&one)))
+            .collect();
+        let mut inner = lock(&self.inner);
+        if inner.dial != text {
+            return;
+        }
+        *at = now;
+        let missing = found.iter().find(|(_, addr)| addr.is_none());
+        let mut trouble = missing.map_or_else(String::new, |(one, _)| format!("cannot find {one}"));
+        let known: Vec<&str> = found
+            .iter()
+            .filter_map(|(_, addr)| addr.as_deref())
+            .collect();
+        if let Some((lan, _)) = &mut inner.lan {
+            if text != *last || !known.is_empty() {
+                let refused = lan.befriend(known);
+                if let Some(one) = refused.first() {
+                    trouble = format!("cannot use {one}");
+                }
+            }
+        }
+        inner.trouble = trouble;
+        *last = text;
+    }
+
     fn tick_nearby(&self, config: &lan::Config, now: u64) {
         let hello = {
             let mut inner = lock(&self.inner);
@@ -387,11 +456,25 @@ impl Session {
             for (to, bytes) in out {
                 let _ = socket.send_to(&bytes, to);
             }
-            hello.then(|| (lan.hello(), Arc::clone(socket)))
+            let hello = hello.then(|| (lan.hello(), Arc::clone(socket), lan.far(), lan.hub()));
+            let reached = (lan.players(now), lan.served(now));
+            if inner.reached != reached {
+                inner.reached = reached;
+                inner.tell(json!({"t": "near", "n": reached.0, "server": reached.1}));
+            }
+            hello
         };
-        let Some((bytes, socket)) = hello else {
+        let Some((bytes, socket, far, hub)) = hello else {
             return;
         };
+        if let Some(hub) = hub {
+            let _ = socket.send_to(&bytes, hub);
+        }
+        for to in far {
+            for port in config.ports() {
+                let _ = socket.send_to(&bytes, (to, port));
+            }
+        }
         for to in &config.hello {
             let first = SocketAddr::from((*to, config.bind.port()));
             let ours = lan::source(first).is_some_and(|ip| lan::near(ip, config.loopback));
@@ -448,8 +531,9 @@ impl Session {
         let mut inner = lock(&self.inner);
         let now = now_ms();
         let peers = inner.room.peers(now).len();
-        let near = inner.lan.as_ref().map_or(0, |(lan, _)| lan.reach(now));
-        json!({"link": inner.link, "peers": peers, "near": near, "samples": inner.room.stats,
+        let near = inner.lan.as_ref().map_or(0, |(lan, _)| lan.players(now));
+        let served = inner.lan.as_ref().is_some_and(|(lan, _)| lan.served(now));
+        json!({"link": inner.link, "peers": peers, "near": near, "served": served, "trouble": inner.trouble, "samples": inner.room.stats,
             "worked": done, "posted": inner.posted.len()})
     }
 
@@ -1166,6 +1250,62 @@ mod tests {
         assert_eq!(stats["relayed"], 0);
         a.session.detach();
         assert_eq!(wait(&b.game, "left")["id"], fast[0]["id"]);
+    }
+
+    #[test]
+    fn two_players_who_cannot_reach_each_other_meet_through_a_server() {
+        let (a, b) = (
+            join("Ada", &folder("hub-a")),
+            join("Bruno", &folder("hub-b")),
+        );
+        let world = lock(&a.session.inner).room.world.clone();
+        let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let hub = format!("udp://localhost:{}/", socket.local_addr().unwrap().port());
+        let key = ed25519_dalek::SigningKey::from_bytes(&[9; 32]);
+        std::thread::spawn(move || lan::serve(&socket, Lan::new(key, &world, 9, false), now_ms));
+        for player in [&a, &b] {
+            let config = lan::Config {
+                bind: ([127, 0, 0, 1], 0).into(),
+                span: 1,
+                hello: vec![],
+                loopback: false,
+            };
+            player.session.nearby(config).unwrap();
+            player.session.dial(&hub);
+            assert_eq!(wait(&player.game, "near")["server"], true);
+        }
+        b.session
+            .from_game(&json!({"t": "pos", "at": [0.0, 0.0, 0.0, 0.0, 0, 0.0], "feed": 50}));
+        walk(&a, 0, 40, &|_| vec![]);
+        let heard = peers(&b);
+        assert!(all(&heard, "times").len() >= 34, "{}", heard.len());
+        assert_eq!(heard[0]["name"], "Ada");
+        assert_eq!(b.session.summary()["near"], 1);
+        a.session.detach();
+        assert_eq!(wait(&b.game, "left")["id"], heard[0]["id"]);
+    }
+
+    #[test]
+    fn a_friend_named_in_the_game_is_found_without_any_announcement() {
+        let (a, b) = (
+            join("Ada", &folder("friend-a")),
+            join("Bruno", &folder("friend-b")),
+        );
+        let config = lan::Config {
+            bind: ([127, 0, 0, 1], free_ports()).into(),
+            span: 2,
+            hello: vec![],
+            loopback: true,
+        };
+        a.session.nearby(config.clone()).unwrap();
+        b.session.nearby(config).unwrap();
+        std::thread::sleep(Duration::from_millis(600));
+        assert_eq!(a.session.summary()["near"], 0);
+        a.session.dial("127.0.0.1, nowhere.invalid");
+        assert_eq!(wait(&a.game, "near")["n"], 1);
+        assert_eq!(wait(&b.game, "near")["n"], 1);
+        let trouble = a.session.summary()["trouble"].clone();
+        assert_eq!(trouble, "cannot find nowhere.invalid");
     }
 
     #[test]

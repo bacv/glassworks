@@ -13,6 +13,7 @@ pub trait TreasureHuntModule: Send + 'static {
     fn launch(&mut self) -> String;
     fn status(&mut self) -> String;
     fn quit(&mut self) -> bool;
+    fn dial(&mut self, address: String) -> String;
     fn on_context_ready(&mut self, _context: &RustModuleContext) {}
 }
 
@@ -21,8 +22,11 @@ include!(concat!(
     "/generated/provider_gen.rs"
 ));
 
+const SERVER: &str = "glassworks.voo.fm";
+
 #[derive(Default)]
 struct TreasureHunt {
+    address: Option<String>,
     session: Option<Arc<Session>>,
     game: Option<Game>,
 }
@@ -54,6 +58,38 @@ fn command(dir: &Path) -> Command {
 }
 
 impl TreasureHunt {
+    fn address(&mut self) -> String {
+        if let Some(address) = &self.address {
+            return address.clone();
+        }
+        let Some(context) = context() else {
+            return SERVER.to_owned();
+        };
+        let file = Path::new(&context.instance_persistence_path).join("server.txt");
+        let saved = std::fs::read_to_string(file).map(|text| text.trim().to_owned());
+        let address = saved.unwrap_or_else(|_| SERVER.to_owned());
+        self.address = Some(address.clone());
+        address
+    }
+
+    fn try_dial(&mut self, address: &str) -> Result<(), String> {
+        let address = address.trim();
+        lan::addresses(address).map_err(|one| format!("\"{one}\" is not an address"))?;
+        if self.address() == address {
+            return Ok(());
+        }
+        let context = context().ok_or("the module has no context yet")?;
+        let folder = Path::new(&context.instance_persistence_path);
+        std::fs::create_dir_all(folder)
+            .and_then(|()| std::fs::write(folder.join("server.txt"), address))
+            .map_err(|e| format!("cannot save the address: {e}"))?;
+        self.address = Some(address.to_owned());
+        if let Some(session) = &self.session {
+            session.dial(address);
+        }
+        Ok(())
+    }
+
     fn session(&mut self) -> Result<Arc<Session>, String> {
         if let Some(session) = &self.session {
             return Ok(Arc::clone(session));
@@ -72,6 +108,9 @@ impl TreasureHunt {
             .map_err(|e| format!("cannot read the payments: {e}"))?;
         if let Some(Err(error)) = lan::Config::from_env().map(|config| session.nearby(config)) {
             eprintln!("treasure_hunt: no local network path: {error}");
+        }
+        if std::env::var_os("GLASSWORKS_FRIENDS").is_none() {
+            session.dial(&self.address());
         }
         if let Err(error) = node::connect(&session, packets) {
             session.link(&format!("offline: {error}"));
@@ -113,11 +152,15 @@ impl TreasureHuntModule for TreasureHunt {
             },
         };
         let hunt = self.session.as_ref().map(|s| s.summary());
-        serde_json::json!({"game": game, "hunt": hunt}).to_string()
+        serde_json::json!({"game": game, "hunt": hunt, "address": self.address()}).to_string()
     }
 
     fn quit(&mut self) -> bool {
         self.game.take().is_some()
+    }
+
+    fn dial(&mut self, address: String) -> String {
+        self.try_dial(&address).err().unwrap_or_default()
     }
 }
 

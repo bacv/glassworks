@@ -4,7 +4,7 @@ use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
-use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4, ToSocketAddrs, UdpSocket};
 
 pub const PORT: u16 = 47_806;
 pub const PORTS: u16 = 8;
@@ -12,6 +12,8 @@ pub const GROUP: Ipv4Addr = Ipv4Addr::new(239, 255, 71, 87);
 pub const DATAGRAM_MAX: usize = 1200;
 pub const LIVE_MS: u64 = 3_000;
 pub const MATES_MAX: usize = 64;
+pub const FRIENDS_MAX: usize = 32;
+pub const HOPS: u32 = 64;
 const MAGIC: &[u8; 4] = b"GWL1";
 const DOMAIN: &[u8] = b"glassworks/lan/v1";
 const TAG: &[u8] = b"glassworks/lan/world/v1";
@@ -26,6 +28,9 @@ const GATE_PER_S: f64 = 80.0;
 const GATE_BURST: f64 = 160.0;
 const GATES_MAX: usize = 256;
 const ALL_PER_S: f64 = 2_000.0;
+const SERVED_PER_S: f64 = 400.0;
+const FRESH_MS: u64 = 120_000;
+const SEEN_MS: u64 = 10_000;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "lowercase")]
@@ -47,6 +52,10 @@ pub enum Frame {
         name: String,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         extra: Vec<(u64, Value)>,
+    },
+    Peers {
+        sid: u64,
+        at: Vec<Ipv4Addr>,
     },
     Bye {
         sid: u64,
@@ -124,7 +133,7 @@ pub fn open(config: &Config) -> std::io::Result<UdpSocket> {
         .ports()
         .find_map(|port| UdpSocket::bind((ip, port)).ok());
     let socket = taken.map_or_else(|| UdpSocket::bind((ip, 0)), Ok)?;
-    socket.set_ttl(1)?;
+    socket.set_ttl(HOPS)?;
     socket.set_multicast_ttl_v4(1)?;
     socket.set_broadcast(true)?;
     socket.set_read_timeout(Some(std::time::Duration::from_millis(100)))?;
@@ -144,6 +153,89 @@ pub fn source(to: SocketAddr) -> Option<IpAddr> {
     probe.set_broadcast(true).ok()?;
     probe.connect(to).ok()?;
     Some(probe.local_addr().ok()?.ip())
+}
+
+pub fn addresses(text: &str) -> Result<Vec<String>, String> {
+    let split = |c: char| c == ',' || c == ';' || c.is_whitespace();
+    text.split(split)
+        .filter(|one| !one.is_empty())
+        .map(|one| address(one).ok_or_else(|| one.chars().take(60).collect()))
+        .collect()
+}
+
+fn address(text: &str) -> Option<String> {
+    let text = text.split_once("://").map_or(text, |(_, rest)| rest);
+    let text = text.split(['/', '?', '#']).next()?;
+    let (host, port) = match text.rsplit_once(':') {
+        Some((host, port)) => (host, Some(port.parse::<u16>().ok().filter(|p| *p > 0)?)),
+        None => (text, None),
+    };
+    let fits = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_');
+    if host.is_empty() || host.len() > 253 || !host.chars().all(fits) {
+        return None;
+    }
+    Some(port.map_or_else(|| host.to_owned(), |port| format!("{host}:{port}")))
+}
+
+pub fn is_name(one: &str) -> bool {
+    one.parse::<Ipv4Addr>().is_err() && one.parse::<SocketAddrV4>().is_err()
+}
+
+pub fn look_up(one: &str) -> Option<String> {
+    if !is_name(one) {
+        return Some(one.to_owned());
+    }
+    let full = if one.contains(':') {
+        one.to_owned()
+    } else {
+        format!("{one}:{PORT}")
+    };
+    let mut found = full.to_socket_addrs().ok()?;
+    found.find(SocketAddr::is_ipv4).map(|addr| addr.to_string())
+}
+
+fn server(text: &str) -> Option<SocketAddr> {
+    if let Ok(addr) = text.parse::<SocketAddrV4>() {
+        return Some(addr.into());
+    }
+    let ip = text.parse::<Ipv4Addr>().ok()?;
+    let first = ip.octets()[0];
+    let public = !near(ip.into(), true) && first != 0 && first < 224;
+    public.then(|| (ip, PORT).into())
+}
+
+pub fn serve(socket: &UdpSocket, mut lan: Lan, clock: fn() -> u64) -> std::io::Result<()> {
+    socket.set_read_timeout(Some(std::time::Duration::from_millis(100)))?;
+    lan.open = true;
+    lan.wake(true);
+    let mut buffer = [0u8; 2048];
+    let (mut ticked, mut players) = (0, 0);
+    loop {
+        let got = socket.recv_from(&mut buffer);
+        let now = clock();
+        if let Ok((size, from)) = got {
+            let bytes = &buffer[..size];
+            let (out, event) = lan.hear(from, bytes, now);
+            for (to, bytes) in out {
+                let _ = socket.send_to(&bytes, to);
+            }
+            if let Some(Event::Pos { id, .. } | Event::Bye { id, .. }) = event {
+                for to in lan.others(&id, now) {
+                    let _ = socket.send_to(bytes, to);
+                }
+            }
+        }
+        if now.saturating_sub(ticked) >= 100 {
+            ticked = now;
+            for (to, bytes) in lan.tick(now).1 {
+                let _ = socket.send_to(&bytes, to);
+            }
+            if players != lan.reach(now) {
+                players = lan.reach(now);
+                println!("players: {players}");
+            }
+        }
+    }
 }
 
 fn tag(world: &str) -> [u8; 8] {
@@ -233,6 +325,11 @@ pub struct Lan {
     mates: BTreeMap<String, Mate>,
     gates: BTreeMap<IpAddr, Gate>,
     all: Gate,
+    friends: Vec<Ipv4Addr>,
+    told: BTreeMap<Ipv4Addr, u64>,
+    open: bool,
+    hub: Option<SocketAddr>,
+    through: BTreeMap<String, (u64, u64)>,
 }
 
 pub type Out = Vec<(SocketAddr, Vec<u8>)>;
@@ -257,7 +354,116 @@ impl Lan {
                 tokens: ALL_PER_S,
                 at: 0,
             },
+            friends: Vec::new(),
+            told: BTreeMap::new(),
+            open: false,
+            hub: None,
+            through: BTreeMap::new(),
         }
+    }
+
+    pub fn befriend<'a>(&mut self, list: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+        let mut refused = Vec::new();
+        self.friends.clear();
+        self.told.clear();
+        self.through.clear();
+        let before = self.hub.take();
+        for text in list {
+            if let Some(hub) = server(text.trim()) {
+                if self.hub.is_some_and(|old| old != hub) {
+                    refused.push(text.trim().chars().take(40).collect());
+                } else {
+                    self.hub = Some(hub);
+                }
+                continue;
+            }
+            match text.trim().parse::<Ipv4Addr>() {
+                Ok(ip) if self.friends.contains(&ip) => {}
+                Ok(ip) if near(ip.into(), self.loopback) && self.friends.len() < FRIENDS_MAX => {
+                    self.friends.push(ip);
+                }
+                _ => refused.push(text.trim().chars().take(40).collect()),
+            }
+        }
+        if before != self.hub {
+            self.mates.retain(|_, mate| Some(mate.addr) != before);
+        }
+        self.hellos = 0;
+        self.hello_at = 0;
+        refused
+    }
+
+    pub fn far(&self) -> Vec<Ipv4Addr> {
+        let told = self.told.keys().filter(|ip| !self.friends.contains(ip));
+        self.friends.iter().chain(told).copied().collect()
+    }
+
+    pub fn hub(&self) -> Option<SocketAddr> {
+        self.hub
+    }
+
+    pub fn served(&self, now: u64) -> bool {
+        self.live(now).any(|(_, mate)| Some(mate.addr) == self.hub)
+    }
+
+    pub fn players(&self, now: u64) -> usize {
+        let through = self
+            .through
+            .iter()
+            .filter(|(id, (_, at))| now.saturating_sub(*at) < SEEN_MS && !self.reaches(id, now))
+            .count();
+        through + self.reach(now) - usize::from(self.served(now))
+    }
+
+    fn allowed(&self, addr: SocketAddr) -> bool {
+        self.open || self.hub == Some(addr) || near(addr.ip(), self.loopback)
+    }
+
+    fn relayed(&mut self, id: &str, from: SocketAddr, seq: u64, now: u64) -> bool {
+        let full = self.through.len() >= MATES_MAX && !self.through.contains_key(id);
+        if self.hub != Some(from) || !self.served(now) || seq.abs_diff(now) > FRESH_MS || full {
+            return false;
+        }
+        let last = self.through.entry(id.to_owned()).or_insert((0, now));
+        if seq <= last.0 {
+            return false;
+        }
+        *last = (seq, now);
+        true
+    }
+
+    fn others(&self, id: &str, now: u64) -> Vec<SocketAddr> {
+        self.live(now)
+            .filter(|(other, _)| *other != id)
+            .map(|(_, mate)| mate.addr)
+            .collect()
+    }
+
+    fn introduce(&self, now: u64) -> Out {
+        if self.open {
+            return Vec::new();
+        }
+        let live: Vec<(SocketAddr, Ipv4Addr)> = self
+            .live(now)
+            .filter(|(_, mate)| Some(mate.addr) != self.hub)
+            .filter_map(|(_, mate)| match mate.addr.ip() {
+                IpAddr::V4(ip) => Some((mate.addr, ip)),
+                IpAddr::V6(_) => None,
+            })
+            .collect();
+        let same = |a: Ipv4Addr, b: Ipv4Addr| a != b && a.octets()[..2] == b.octets()[..2];
+        let mut out = Vec::new();
+        for (addr, ip) in &live {
+            let others = live.iter().map(|(_, other)| *other);
+            let mut at: Vec<Ipv4Addr> = others.filter(|other| same(*other, *ip)).collect();
+            at.sort_unstable();
+            at.dedup();
+            at.truncate(FRIENDS_MAX);
+            if !at.is_empty() {
+                out.push((*addr, self.frame(&Frame::Peers { sid: self.sid, at })));
+            }
+        }
+        out
     }
 
     pub fn wake(&mut self, active: bool) {
@@ -301,6 +507,10 @@ impl Lan {
             .retain(|_, mate| now.saturating_sub(mate.heard) < FORGET_MS);
         self.gates
             .retain(|_, gate| now.saturating_sub(gate.at) < FORGET_MS);
+        self.told
+            .retain(|_, at| now.saturating_sub(*at) < FORGET_MS);
+        self.through
+            .retain(|_, (_, at)| now.saturating_sub(*at) < FRESH_MS);
         if !self.active {
             return (false, Vec::new());
         }
@@ -320,10 +530,13 @@ impl Lan {
             .filter(|(_, mate)| now.saturating_sub(mate.greeted) >= GREET_MS)
             .map(|(id, _)| id.clone())
             .collect();
-        let out = due
+        let mut out: Out = due
             .iter()
             .filter_map(|id| self.greet(id, None, now))
             .collect();
+        if hello {
+            out.extend(self.introduce(now));
+        }
         (hello, out)
     }
 
@@ -332,7 +545,10 @@ impl Lan {
     }
 
     fn admit(&mut self, from: SocketAddr, now: u64) -> bool {
-        if !near(from.ip(), self.loopback)
+        if self.hub == Some(from) || self.open && from.ip().is_loopback() {
+            return self.all.take(now, ALL_PER_S, ALL_PER_S);
+        }
+        if !self.allowed(from)
             || !self.gates.contains_key(&from.ip()) && self.gates.len() >= GATES_MAX
         {
             return false;
@@ -341,7 +557,8 @@ impl Lan {
             tokens: GATE_BURST,
             at: now,
         });
-        gate.take(now, GATE_PER_S, GATE_BURST) && self.all.take(now, ALL_PER_S, ALL_PER_S)
+        let per_s = if self.open { SERVED_PER_S } else { GATE_PER_S };
+        gate.take(now, per_s, GATE_BURST.max(per_s)) && self.all.take(now, ALL_PER_S, ALL_PER_S)
     }
 
     fn meet(&mut self, id: &str, from: SocketAddr, sid: u64, now: u64) -> bool {
@@ -462,11 +679,12 @@ impl Lan {
                 name,
                 extra,
             } => {
-                let Some(mate) = self.known(&id, from, sid, seq) else {
+                if let Some(mate) = self.known(&id, from, sid, seq) {
+                    mate.heard = now;
+                    mate.pos_seq = seq;
+                } else if !self.relayed(&id, from, seq, now) {
                     return (out, None);
-                };
-                mate.heard = now;
-                mate.pos_seq = seq;
+                }
                 let name = name.chars().take(NAME_MAX_CHARS).collect();
                 let event = Event::Pos {
                     id,
@@ -478,11 +696,24 @@ impl Lan {
                 };
                 (out, Some(event))
             }
+            Frame::Peers { sid, at } => {
+                let proven = |mate: &Mate| mate.sure && mate.sid == sid && mate.addr == from;
+                if self.mates.get(&id).is_some_and(proven) {
+                    for ip in at.into_iter().take(FRIENDS_MAX) {
+                        let room = self.told.len() < FRIENDS_MAX || self.told.contains_key(&ip);
+                        if room && near(ip.into(), self.loopback) {
+                            self.told.insert(ip, now);
+                        }
+                    }
+                }
+                (out, None)
+            }
             Frame::Bye { sid, seq } => {
-                if self.known(&id, from, sid, seq).is_none() {
+                if self.known(&id, from, sid, seq).is_some() {
+                    self.mates.remove(&id);
+                } else if !self.relayed(&id, from, seq, now) {
                     return (out, None);
                 }
-                self.mates.remove(&id);
                 (out, Some(Event::Bye { id, seq }))
             }
         }
@@ -515,7 +746,7 @@ impl Lan {
             return Vec::new();
         }
         self.live(now)
-            .filter(|(_, mate)| near(mate.addr.ip(), self.loopback))
+            .filter(|(_, mate)| self.allowed(mate.addr))
             .map(|(_, mate)| (mate.addr, bytes.clone()))
             .collect()
     }
@@ -690,6 +921,125 @@ mod tests {
     }
 
     #[test]
+    fn friends_are_private_addresses_only() {
+        let mut a = lan(1);
+        let refused = a.befriend(["10.9.0.2", " 10.9.0.2 ", "224.0.0.1", "bruno", "127.0.0.1"]);
+        assert_eq!(refused, ["224.0.0.1", "bruno", "127.0.0.1"]);
+        assert_eq!(a.hub(), None);
+        assert_eq!(a.far(), [Ipv4Addr::new(10, 9, 0, 2)]);
+        assert!(a.befriend([]).is_empty() && a.far().is_empty());
+    }
+
+    #[test]
+    fn an_address_may_be_a_name_a_url_or_an_ip_with_or_without_a_port() {
+        let good =
+            "play.example.org, https://play.example.org:5000/x udp://10.9.0.1:47806;10.9.0.2";
+        assert_eq!(
+            addresses(good).unwrap(),
+            [
+                "play.example.org",
+                "play.example.org:5000",
+                "10.9.0.1:47806",
+                "10.9.0.2"
+            ]
+        );
+        assert!(addresses(" ").unwrap().is_empty());
+        for bad in [
+            "a:0",
+            "a:70000",
+            "a:b",
+            "::1",
+            "pl\u{e4}y.org",
+            ":47806",
+            "https://",
+        ] {
+            assert!(addresses(bad).is_err(), "{bad}");
+        }
+        assert_eq!(look_up("10.9.0.2").unwrap(), "10.9.0.2");
+        assert_eq!(look_up("localhost:5000").unwrap(), "127.0.0.1:5000");
+        assert_eq!(look_up("localhost").unwrap(), "127.0.0.1:47806");
+        assert_eq!(look_up("nowhere.invalid"), None);
+    }
+
+    #[test]
+    fn a_public_address_or_one_with_a_port_is_a_server_and_only_one_is_taken() {
+        let mut a = lan(1);
+        assert_eq!(
+            a.befriend(["203.0.113.9", "8.8.8.8", "10.9.0.2"]),
+            ["8.8.8.8"]
+        );
+        assert_eq!(a.hub(), Some("203.0.113.9:47806".parse().unwrap()));
+        assert_eq!(a.far(), [Ipv4Addr::new(10, 9, 0, 2)]);
+        assert!(a.befriend(["10.9.0.1:5000"]).is_empty());
+        assert_eq!(a.hub(), Some("10.9.0.1:5000".parse().unwrap()));
+        a.befriend([]);
+        assert_eq!(a.hub(), None);
+    }
+
+    #[test]
+    fn only_the_chosen_server_may_pass_on_positions_and_old_or_repeated_ones_are_dropped() {
+        let hub: SocketAddr = "203.0.113.9:47806".parse().unwrap();
+        let (mut a, mut server, mut c) = (lan(1), lan(2), lan(3));
+        server.open = true;
+        a.befriend(["203.0.113.9"]);
+        let pos = |seq: u64| Frame::Pos {
+            sid: 5,
+            seq,
+            time: seq,
+            at: at(1.0),
+            name: "Cleo".into(),
+            extra: vec![],
+        };
+        let bytes = seal(&c.key, "w", &pos(T));
+        assert_eq!(a.hear(hub, &bytes, T).1, None);
+        let home: SocketAddr = "198.51.100.4:50000".parse().unwrap();
+        let greet = server.hear(home, &a.hello(), T).0;
+        let answer = a.hear(hub, &greet[0].1, T).0;
+        server.hear(home, &answer[0].1, T);
+        assert!(!a.served(T));
+        let greet = server.greet(&id(&a), None, T + 1).unwrap();
+        a.hear(hub, &greet.1, T + 1);
+        assert!(a.served(T + 1) && a.players(T + 1) == 0);
+        assert!(a.hear(hub, &bytes, T + 1).1.is_some());
+        assert_eq!(a.players(T + 1), 1);
+        assert_eq!(a.hear(hub, &bytes, T + 1).1, None);
+        assert_eq!(
+            a.hear(addr(9), &seal(&c.key, "w", &pos(T + 1)), T + 1).1,
+            None
+        );
+        let late = T + 1 + FRESH_MS + 9;
+        a.mates.get_mut(&id(&server)).unwrap().heard = late;
+        assert_eq!(a.hear(hub, &seal(&c.key, "w", &pos(T + 2)), late).1, None);
+        assert!(server.introduce(T).is_empty());
+        shake(&mut c, &mut server, T);
+        assert_eq!(server.others(&id(&c), T), [home]);
+        a.befriend([]);
+        assert_eq!(a.reach(late), 0);
+    }
+
+    #[test]
+    fn a_proven_player_introduces_the_others_of_its_network_and_a_stranger_cannot() {
+        let (mut a, mut b, mut c) = (lan(1), lan(2), lan(3));
+        shake(&mut a, &mut b, T);
+        assert!(a.introduce(T).is_empty());
+        let greet = a.hear(addr(3), &c.hello(), T).0;
+        let answer = c.hear(addr(1), &greet[0].1, T).0;
+        a.hear(addr(3), &answer[0].1, T);
+        assert!(a.reaches(&id(&c), T));
+        let told = a.introduce(T);
+        assert_eq!(told.len(), 2);
+        let (_, bytes) = told.iter().find(|(to, _)| *to == addr(2)).unwrap();
+        b.hear(addr(9), bytes, T);
+        assert!(b.far().is_empty());
+        b.hear(addr(1), bytes, T);
+        assert_eq!(b.far(), [Ipv4Addr::new(192, 168, 1, 3)]);
+        b.tick(T + FORGET_MS);
+        assert!(b.far().is_empty());
+        a.mates.get_mut(&id(&c)).unwrap().addr = "10.9.0.4:47806".parse().unwrap();
+        assert!(a.introduce(T).is_empty());
+    }
+
+    #[test]
     fn a_recorded_session_opens_nothing_later() {
         let (mut a, mut b) = (lan(1), lan(2));
         let hello = a.hello();
@@ -816,6 +1166,6 @@ mod tests {
             }
         }
         assert!(a.reaches(&id(&b), T) && b.reaches(&id(&a), T));
-        assert_eq!(one.ttl().unwrap(), 1);
+        assert_eq!(one.multicast_ttl_v4().unwrap(), 1);
     }
 }

@@ -11,3 +11,8 @@ QString GlassworksBackend::refresh()
 {
     return modules().treasure_hunt.status();
 }
+
+QString GlassworksBackend::dial(QString address)
+{
+    return modules().treasure_hunt.dial(address);
+}

@@ -200,7 +200,8 @@ func list_claims(worked: Array) -> void:
 
 func build_menu() -> void:
 	menu = sheet(Color(0.07, 0.085, 0.075, 0.94))
-	var inside := column(menu, 12)
+	menu.get_theme_stylebox("panel").set_content_margin_all(22)
+	var inside := column(menu, 10)
 	var heading := label(38, PALE, inside)
 	heading.text = "Glassworks"
 	var goal := label(16, PALE, inside)
@@ -218,7 +219,7 @@ func build_menu() -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 24)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.add_theme_constant_override("v_separation", 4)
 	inside.add_child(grid)
 	var quality := OptionButton.new()
 	for each: String in ["Automatic", "Low", "Medium", "High"]:
@@ -247,6 +248,8 @@ func build_menu() -> void:
 	agent_row.add_child(copy)
 	var keys := label(15, Color(PALE, 0.75), inside)
 	keys.text = "WASD move     Shift run     Space jump and climb\nE inspect     C claim     Q pick up a stone     Left click throw     Tab notebook     F lamp     T talk     Esc menu"
+	var others := HBoxContainer.new()
+	others.add_theme_constant_override("separation", 10)
 	for pair: Array in [["Play", func() -> void: resumed.emit()], ["I am stuck", func() -> void: freed.emit()], ["Leave", func() -> void: get_tree().quit()]]:
 		var button := Button.new()
 		button.text = pair[0]
@@ -267,7 +270,9 @@ func build_menu() -> void:
 			button.add_theme_stylebox_override(state, style)
 		button.add_theme_color_override("font_color", PALE)
 		button.pressed.connect(pair[1])
-		inside.add_child(button)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		(inside if main_one else others).add_child(button)
+	inside.add_child(others)
 
 
 func setting(grid: Node, key: String, text: String, control: Control) -> void:

@@ -185,8 +185,8 @@ Code: `core/src/lan.rs` (packets, handshake, limits), `core/src/room.rs` (order,
 - Players on one local network send each other positions over UDP, one sample a packet, as often as the game tells the
   module (20 a second). Messaging goes on unchanged for chat, claims, players elsewhere, and as the fallback.
 - No address is ever put into a message. A player announces itself by multicast to `239.255.71.87` and by broadcast, on
-  the ports 47806 to 47813, with TTL 1, and only when the sending address is private or link-local. Each module takes the
-  first free port of these, so eight can run on one machine. Everything else is unicast with TTL 1 to such
+  the ports 47806 to 47813, with multicast TTL 1, and only when the sending address is private or link-local. Each module takes the
+  first free port of these, so eight can run on one machine. Everything else is unicast to such
   an address, and packets from any other address are dropped unread. IPv4 only.
 - Packet: `GWL1`, 8 bytes of world tag, the player key, a signature, a JSON frame, at most 1200 bytes. The signature covers
   the world and the frame under its own domain, so a packet is useless in another world or as a message.
@@ -196,6 +196,18 @@ Code: `core/src/lan.rs` (packets, handshake, limits), `core/src/room.rs` (order,
   and only from the address that greeting came from. A player not heard for 30 s is forgotten and asked a new question, so
   a recording opens nothing later. A restarted player is asked again at its new address before the old one is given up.
 - `pos {sid, seq, time, at, name, extra}` and `bye {sid, seq}`. `seq` must grow, so repeated and late packets are dropped.
+- Friends on another private network, such as WireGuard: `dial(address)` of the module takes the addresses from the
+  Basecamp page and keeps them in `server.txt`; `GLASSWORKS_FRIENDS` overrides it. Names are looked up again every 15 s until the server answers. `hello` then also goes to these, by unicast. Only private and link-local addresses are taken.
+  The game hears `near {n, server}` when the number of players on the direct path changes.
+- `peers {sid, at}` goes to every proven player with each announcement: the addresses of the other proven players in the same /16. The
+  receiver sends its own `hello` there for 30 s, at most 32 addresses. So one address is enough for a group. It does mean that a
+  proven player learns the private addresses of the others.
+- Game server: `glassworks-cli serve <hunt> <address:port>`. A public address in the list, or one with a port, is a server; one is
+  taken. The game does the same handshake with it as with a player. The server sends every signed `pos` and `bye` of a proven player
+  unchanged to the other proven players, so it cannot make up movement, and nobody learns the address of another player from it. A game
+  takes packets of other players only from its own server, with a growing `seq` that is at most 120 s from its own clock. The server
+  allows 400 packets a second from one address, and 2000 in all, which is the only limit for a proxy on the same machine. It keeps nothing on disk and has a new key after each start; games find it again by themselves.
+  It sees who plays from which address, and it can hold packets back.
 - Limits: 80 packets a second from one address and 2000 in all before any signature is checked, 256 addresses, 64 players.
   A player not heard for 3 s is no longer sent to; the handshake repeats every second.
 - Every sample has the sender's clock time in ms. A move message carries them as `times`, beside `path`, and the number of its

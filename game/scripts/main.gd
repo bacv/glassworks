@@ -18,6 +18,9 @@ var hud: Hud
 var grade: ShaderMaterial
 var opened := {}
 var crew: Crew
+var state := "offline"
+var direct := 0
+var served := false
 var reveal: Reveal
 var crowned := ""
 var first_place := 1 << 30
@@ -340,10 +343,16 @@ func on_message(message: Dictionary) -> void:
 				if hunt.results[id] == "treasure":
 					show_treasure(hunt.by_id[id], false)
 			hud.called.text = message.name
-			hud.network.text = network(message.link)
+			state = String(message.link)
+			hud.network.text = network()
 			link.send({"t": "wallet"})
 		"link":
-			hud.network.text = network(message.state)
+			state = String(message.state)
+			hud.network.text = network()
+		"near":
+			direct = int(message.get("n", 0))
+			served = bool(message.get("server", false))
+			hud.network.text = network()
 		"work", "done", "sent":
 			hunt.hear(message)
 		"wallet":
@@ -427,8 +436,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func network(state: String) -> String:
-	return "Network: %s" % state
+func network() -> String:
+	var fast := "" if direct == 0 else ", fast connection to %d player%s" % [direct, "" if direct == 1 else "s"]
+	return "Network: %s%s%s" % [state, ", on the game server" if served else "", fast]
 
 
 func notes() -> String:

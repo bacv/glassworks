@@ -25,6 +25,24 @@ test("the app opens and reaches its backend", async (app) => {
   }, { timeout: 60000, interval: 500, description: "Play to be enabled" });
 });
 
+test("the game server can be set and nonsense is refused", async (app) => {
+  const address = await object(app, "address");
+  await app.waitFor(async () => {
+    if (await read(app, address, "text") !== "glassworks.voo.fm") throw new Error("no address yet");
+  }, { timeout: 60000, interval: 500, description: "the address to be filled in" });
+  const complaint = await object(app, "complaint");
+  const set = async (text, wanted) => {
+    await read(app, address, `text = ${JSON.stringify(text)}`);
+    await read(app, address, "textInput.editingFinished()");
+    await app.waitFor(async () => {
+      const said = await read(app, complaint, "text");
+      if ((said !== "") !== wanted) throw new Error(`complaint is "${said}"`);
+    }, { timeout: 10000, interval: 200, description: `an answer to ${text}` });
+  };
+  await set("play.example.org:0", true);
+  await set("127.0.0.1:47999", false);
+});
+
 test("Play starts the 3D game, which reports back", async (app) => {
   await app.click("Play");
   const status = await object(app, "status");

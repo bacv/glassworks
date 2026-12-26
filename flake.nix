@@ -67,7 +67,14 @@
           kit = speech.${system};
           engine = pkgs.fetchurl { url = "${sherpa}/releases/download/v2.0.4/sherpa-onnx-v2.0.4-${kit.file}-lib.tar.bz2"; inherit (kit) sha256; };
           header = pkgs.fetchurl { url = "https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/v2.0.4/sherpa-onnx/c-api/c-api.h"; sha256 = "584fab7e0a2e5efc2655fcf181f5949bf2fb506fbec0994c042cdf57b3ed277b"; };
-          model = pkgs.fetchurl { url = "${sherpa}/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2"; sha256 = "72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653"; };
+          kokoro = "https://huggingface.co/csukuangfj/kokoro-int8-multi-lang-v1_0/resolve/57adb37fc0e8d4bd430cfc1b8f8c2294945b9af2";
+          model = {
+            "model.int8.onnx" = pkgs.fetchurl { url = "${kokoro}/model.int8.onnx"; sha256 = "75635ea3b85a32d00094dcdd61a258aba87c160f7c264c304a7b3ae9d734195e"; };
+            "tokens.txt" = pkgs.fetchurl { url = "${kokoro}/tokens.txt"; sha256 = "6ebb6bb288f20f3ae8d004d3c2ca27697da27c037d75e81a60e2a6a663f95425"; };
+            "LICENSE" = pkgs.fetchurl { url = "${kokoro}/LICENSE"; sha256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"; };
+            "lexicon-us-en.txt" = pkgs.fetchurl { url = "${kokoro}/lexicon-us-en.txt"; sha256 = "7daaab53a181be9885b853a8582bf1838186317e5dadacbcef9c426d6fa0da14"; };
+            "voices.bin" = pkgs.fetchurl { url = "${kokoro}/voices.bin"; sha256 = "1c5a5b983d3d50d8586d437a51f3faa2da7919ce76a013c081e65671a3447c29"; };
+          };
         in
         pkgs.stdenv.mkDerivation {
           name = "glassworks-voice";
@@ -77,7 +84,7 @@
           installPhase = ''
             mkdir -p engine model $out
             tar -xjf ${engine} -C engine --strip-components=1
-            tar -xjf ${model} -C model --strip-components=1
+            ${pkgs.lib.concatStringsSep "\n" (pkgs.lib.mapAttrsToList (name: file: "cp ${file} model/${name}") model)}
             cp ${header} c-api.h
             cp engine/lib/libsherpa-onnx-c-api.* engine/lib/libonnxruntime.* $out/
             cp model/model.int8.onnx model/tokens.txt model/LICENSE $out/

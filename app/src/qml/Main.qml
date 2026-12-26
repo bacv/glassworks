@@ -11,11 +11,36 @@ Rectangle {
     property bool ready: false
     property string status: ""
     property string network: ""
+    property string server: ""
+    property string complaint: ""
+    property bool filled: false
 
     function show(value) {
         const state = JSON.parse(value);
         root.status = state.game.startsWith("running on ") ? `Open in its own window, drawn by ${state.game.slice(11)}` : state.game;
+        if (!root.filled) {
+            address.text = state.address;
+            root.filled = true;
+        }
+        if (!state.hunt || state.address === "")
+            root.server = "";
+        else if (state.hunt.trouble !== "")
+            root.server = `Game server: ${state.hunt.trouble}`;
+        else if (state.hunt.served)
+            root.server = "Game server: connected";
+        else
+            root.server = state.game === "closed" ? "" : "Game server: no answer yet";
         root.network = state.hunt ? `Network: ${state.hunt.link}. Other players: ${state.hunt.peers}. Things worked: ${state.hunt.worked}.` : "";
+    }
+
+    function dial(next) {
+        if (!root.filled)
+            return next();
+        logos.watch(root.backend.dial(address.text), complaint => {
+            root.complaint = complaint;
+            if (complaint === "")
+                next();
+        }, error => root.complaint = error);
     }
 
     color: Theme.palette.background
@@ -70,18 +95,54 @@ Rectangle {
             font.pixelSize: 16
             text: "One thing in this abandoned glass factory hides a treasure. A few of the notes on its walls describe it. Search alone or with everyone else who is inside right now."
         }
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Theme.spacing.small
+
+            LogosText {
+                color: "#d8d2bf"
+                text: "Game server"
+            }
+            LogosTextField {
+                id: address
+                objectName: "address"
+                Layout.fillWidth: true
+                enabled: root.filled
+                placeholderText: "name or address, with :port if needed"
+                Connections {
+                    target: address.textInput
+                    function onEditingFinished() { root.dial(() => {}); }
+                }
+            }
+            LogosText {
+                objectName: "complaint"
+                Layout.fillWidth: true
+                visible: text !== ""
+                wrapMode: Text.WordWrap
+                color: Theme.palette.error
+                text: root.complaint
+            }
+        }
         LogosButton {
             objectName: "play"
             Layout.preferredWidth: 180
             text: "Play"
             variant: LogosButton.Variant.Primary
             enabled: root.ready
-            onClicked: logos.watch(root.backend.play(), value => root.status = value, error => root.status = error)
+            onClicked: root.dial(() => logos.watch(root.backend.play(), value => root.status = value, error => root.status = error))
         }
         LogosText {
             objectName: "status"
             color: "#d8d2bf"
             text: root.status
+        }
+        LogosText {
+            objectName: "server"
+            Layout.fillWidth: true
+            visible: text !== ""
+            wrapMode: Text.WordWrap
+            color: "#d8d2bf"
+            text: root.server
         }
         LogosText {
             objectName: "network"

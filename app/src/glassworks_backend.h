@@ -8,4 +8,5 @@ class GlassworksBackend : public GlassworksSimpleSource, public LogosModuleConte
 public:
     QString play() override;
     QString refresh() override;
+    QString dial(QString address) override;
 };
