@@ -1,0 +1,37 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/plants/shaders/solid.gdshader" id="1_oi3xb"]
+[ext_resource type="Texture2D" path="res://assets/dunes/tex/driftwood.jpg" id="2_us3n4"]
+[ext_resource type="Texture2D" path="res://maps/dunes/light/ground_ind.hdr" id="3_kajpx"]
+[ext_resource type="Texture2D" path="res://maps/dunes/light/ground_sun.png" id="4_0fhms"]
+[ext_resource type="Texture2D" path="res://maps/dunes/light/gear_ind.hdr" id="5_j1dln"]
+[ext_resource type="Texture2D" path="res://maps/dunes/light/gear_sun.png" id="6_05dcj"]
+[ext_resource type="Texture2D" path="res://maps/dunes/light/sun_volume.png" id="7_3amwj"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_oi3xb")
+shader_parameter/sun_dir = Vector3(0.94743747, 0.309017, 0.08289003)
+shader_parameter/sun_colour = Vector3(2.6, 2.0279999, 1.43)
+shader_parameter/sky_colour = Vector3(0.21780002, 0.29205, 0.4048)
+shader_parameter/ground_sun = ExtResource("4_0fhms")
+shader_parameter/ground_ind = ExtResource("3_kajpx")
+shader_parameter/ground_rect = Vector4(-150, -130, 0.0033333334, 0.004)
+shader_parameter/sun_volume = ExtResource("7_3amwj")
+shader_parameter/volume_origin = Vector3(-227.18399, -2.574394, -136.75272)
+shader_parameter/volume_size = Vector3(377.5, 25.5, 257)
+shader_parameter/volume_tiles = Vector3(8, 7, 51)
+shader_parameter/volume_inset = Vector2(0.00066225167, 0.00097276265)
+shader_parameter/haze = Vector3(0.62, 0.65, 0.68)
+shader_parameter/zenith = Vector3(0.3, 0.48, 0.76)
+shader_parameter/haze_density = 0.0018
+shader_parameter/haze_end = null
+shader_parameter/fill = 0.0
+shader_parameter/albedo_map = ExtResource("2_us3n4")
+shader_parameter/sun_map = ExtResource("6_05dcj")
+shader_parameter/ind_map = ExtResource("5_j1dln")
+shader_parameter/planar = 1.0
+shader_parameter/dirt = null
+shader_parameter/gain = 0.85
+shader_parameter/tint = null
+shader_parameter/glow = null

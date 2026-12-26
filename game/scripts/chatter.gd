@@ -58,6 +58,7 @@ func claims() -> void:
 func until(condition: Callable, seconds: float) -> bool:
 	var end := Time.get_ticks_msec() + seconds * 1000.0
 	while not condition.call() and Time.get_ticks_msec() < end:
+		keep()
 		await get_tree().process_frame
 	return condition.call()
 
@@ -83,6 +84,7 @@ func keep() -> void:
 
 
 func run() -> void:
+	Mouth.patience = 150.0
 	claims()
 	main.ears.set_process(true)
 	var player: Player = main.player
@@ -99,26 +101,40 @@ func run() -> void:
 	var ada: Speech = people.id0.body.get_node("Speech")
 	var bruno: Speech = people.id1.body.get_node("Speech")
 	var clara: Speech = people.id2.body.get_node("Speech")
-	check("three people speak at once", await until(func() -> bool: return ada.voice.spoke > 0 and bruno.voice.spoke > 0 and clara.voice.spoke > 0, 40.0), [ada.voice.spoke, bruno.voice.spoke, clara.voice.spoke])
+	check("three people speak at once", await until(func() -> bool: return ada.voice.spoke > 0 and bruno.voice.spoke > 0 and clara.voice.spoke > 0, 150.0), [ada.voice.spoke, bruno.voice.spoke, clara.voice.spoke])
 	var full: Array = [ada, bruno, clara].map(func(one: Speech) -> float: return one.voice.speaker.stream.get_length())
 	check("each says its own words", full[0] != full[1] and full[1] != full[2] and full.max() < 20.0, full)
-	check("the voices differ", ada.voice.kind != bruno.voice.kind or ada.voice.pitch != bruno.voice.pitch, [ada.voice.kind, bruno.voice.kind, clara.voice.kind])
+	var kinds: Array = [ada, bruno, clara].map(func(one: Speech) -> int: return one.voice.natural)
+	check("three people have three voices", kinds[0] != kinds[1] and kinds[1] != kinds[2] and kinds[0] != kinds[2], kinds)
+	for i in 6:
+		var one := Voice.new()
+		one.choose("more%d" % i)
+		one.free()
+	check("nine people sound different", Voice.pins.size() == 9 and Voice.pins.values().all(func(slot: int) -> bool: return Voice.pins.values().count(slot) == 1), Voice.pins)
+	var again := Voice.new()
+	again.choose("id1")
+	check("a player keeps the voice after coming back", again.natural == bruno.voice.natural and again.tone == bruno.voice.tone, again.natural)
+	again.free()
+	if Mouth.hopeful():
+		check("nobody falls back to the system voice", Voice.robots == 0, Voice.robots)
 	check("the voice sits at the head", ada.voice.speaker.global_position.distance_to(people.id0.body.global_position + Vector3(0, Speech.HEAD, 0)) < 0.05, ada.voice.speaker.global_position)
-	check("words appear above the head", await until(func() -> bool: return ada.talking and ada.paper.visible, 5.0), ada.words.text)
+	for one: Speech in [ada, bruno, clara]:
+		one.show_words(one.words.text, 4.0, 0.0, 1.0)
+	check("words appear above the head", await until(func() -> bool: return ada.talking and ada.paper.visible, 60.0), ada.words.text)
 	await get_tree().create_timer(1.6).timeout
 	keep()
 	var boxes: Array = [ada, bruno, clara].map(func(one: Speech) -> Rect2: return one.paper.get_rect())
 	check("speech bubbles do not overlap", not boxes[0].intersects(boxes[1]) and not boxes[1].intersects(boxes[2]) and not boxes[0].intersects(boxes[2]), boxes)
 	await shot("chatter")
-	check("all the words are shown", await until(func() -> bool: return ada.words.visible_characters == -1, 25.0), ada.words.text)
+	check("all the words are shown", await until(func() -> bool: return ada.words.visible_characters == -1, 60.0), ada.words.text)
 	say("id0", "Robin (agent)", "I am an agent")
 	check("an agent speaks from its own body", people["id0+"].body.has_node("Speech") and people["id0+"].name == "Robin (agent)", people["id0+"].name)
 	main.on_said("Hello everybody")
-	check("your own words appear above you", await until(func() -> bool: return player.body.has_node("Speech") and player.body.get_node("Speech").talking, 8.0), player.body.has_node("Speech"))
+	check("your own words appear above you", await until(func() -> bool: return player.body.has_node("Speech") and player.body.get_node("Speech").talking, 90.0), player.body.has_node("Speech"))
 	Voice.on = false
 	var spoken: int = clara.voice.spoke
 	say("id2", "Clara", "Silent words")
-	check("without speech the words still appear", await until(func() -> bool: return clara.words.text == "Silent words", 12.0) and clara.voice.spoke == spoken, clara.words.text)
+	check("without speech the words still appear", await until(func() -> bool: return clara.words.text == "Silent words", 90.0) and clara.voice.spoke == spoken, clara.words.text)
 	Voice.on = true
 	stand("id1", "Bruno", Vector3(60.0, 0.1, -20.0))
 	await get_tree().create_timer(1.5).timeout

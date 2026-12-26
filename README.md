@@ -38,7 +38,7 @@ but their movement comes over Logos messaging and is about two seconds late.
 
 To make it fast there as well, movement goes through a game server. Its address stands on the Glassworks page in Basecamp, above
 Play. It can be a name, a URL or an IPv4 address, with `:port` if the port is not 47806. Nobody has to open a port at home, and players do
-not learn each other's address. Everybody needs the same server and version 0.3.0 or newer.
+not learn each other's address. Everybody needs the same server and version 0.4.0 or newer.
 
 With a private network such as WireGuard between you, no server is needed: enter the address of one friend instead. One is enough, because players
 tell each other about the others on that network. The firewall must let UDP ports 47806 to 47813 in.
@@ -54,6 +54,7 @@ on the same machine, use `127.0.0.1` instead; the proxy must keep a port of its 
 
 Your agent can join as a player of its own. It walks beside you, reads notes, inspects things, throws stones and talks. You
 hear it speak, its words are in the chat, and you answer with T. Other players see and hear it too, marked "(agent)".
+It can also follow another player by name, and it hears who comes and who leaves, so it can welcome your friends.
 
 1. In the menu, switch on "Let my AI agent join me (MCP)".
 2. Press "Copy command" and run it where your agent runs. For Claude Code it looks like this:
@@ -69,7 +70,7 @@ The server listens on this computer only and needs the key.
 ## Talking
 
 Press T, type and press Enter. Your words appear above your head, and people near you hear them from where you stand:
-quieter with distance, muffled behind walls. Every player and agent has their own voice. The voices echo
+quieter with distance, muffled behind walls. Every player and agent has their own voice and keeps it while the game runs. The voices echo
 like the room they are in. The speech is made on the listener's own computer by the Kokoro model, which comes with the
 game. On a computer too slow for it, `say` on macOS or `espeak-ng` on Linux takes over. "Read chat aloud" in the menu
 switches it off; the words stay visible.
@@ -110,6 +111,10 @@ After changing rooms, run `godot --headless --path game --fixed-fps 60 -- --run=
 | `godot --headless --path game --fixed-fps 60 -- --run=walk` | every item and note can be reached |
 | `godot --headless --path game --fixed-fps 60 --script res://tests/test_slide.gd` | walking up a gentle slope or under a low lintel does not slide sideways, and a door frame edge is still slipped past |
 | `godot --headless --path game --fixed-fps 60 -- --run=climb` | the agent walks and climbs to every gallery, roof and corner, and follows there. With `--things=1`: to every item and note |
+| `godot --headless --path game --fixed-fps 60 -- --run=escort` | the agent follows another player by name, also up a ladder, and hears who comes and leaves |
+| `godot --headless --path game --fixed-fps 60 -- --run=acts` | sitting, breaking chairs, painting, talking to Lena, and what other players hear of it |
+| `godot --headless --path game --fixed-fps 60 -- --run=voyage` | the way to the dunes and back, seats and ladder there, and the agent on the same way |
+| `tools/pair.sh` | two players on one machine: chairs, paint, sitting, Lena and the dunes as the other one sees them |
 | `godot --path game -- --run=hands` | plays with real key presses and mouse moves, needs a display |
 | `cargo test` in `module/rust-lib/core` | messages, work, claims |
 | `tools/meet.sh test` | two games together, without Logos |

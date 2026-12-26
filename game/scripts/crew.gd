@@ -2,7 +2,7 @@ class_name Crew
 extends Node3D
 
 const TINTS := [Color(0.95, 0.60, 0.45), Color(0.50, 0.75, 0.95), Color(0.65, 0.90, 0.55), Color(0.95, 0.85, 0.45), Color(0.80, 0.62, 0.95), Color(0.95, 0.95, 0.95)]
-const STATES := ["ground", "air", "climb", "inspect"]
+const STATES := ["ground", "air", "climb", "inspect", "sit", "paint", "kick"]
 const LIMIT := 32
 const SILENCE := 16.0
 const STEP := 0.2
@@ -17,7 +17,7 @@ const EASE := 0.7
 
 signal joined(who: String)
 signal departed(who: String)
-signal acted(what: Variant)
+signal acted(what: Variant, id: String)
 
 var people := {}
 var clock := 0.0
@@ -30,7 +30,7 @@ func sample(raw: Variant) -> Dictionary:
 	for v: Variant in raw:
 		if not (v is float or v is int) or not is_finite(v) or absf(v) > 1000.0:
 			return {}
-	return {"at": Vector3(raw[0], raw[1], raw[2]), "yaw": float(raw[3]), "state": STATES[clampi(int(raw[4]), 0, 3)], "speed": clampf(raw[5], 0.0, 8.0), "t": -1.0}
+	return {"at": Vector3(raw[0], raw[1], raw[2]), "yaw": float(raw[3]), "state": STATES[clampi(int(raw[4]), 0, STATES.size() - 1)], "speed": clampf(raw[5], 0.0, 8.0), "t": -1.0}
 
 
 func stamp(path: Array[Dictionary], times: Variant) -> void:
@@ -135,7 +135,7 @@ func others(id: String, extra: Variant) -> void:
 		if one is Dictionary and one.get("k") == "mate":
 			hear({"id": id + "+", "name": String(one.get("name", "Agent")).trim_suffix(" (agent)").left(16) + " (agent)", "path": one.get("path"), "times": one.get("times")})
 		else:
-			acted.emit(one)
+			acted.emit(one, id)
 
 
 func welcome(id: String, called: String) -> Dictionary:
@@ -158,6 +158,17 @@ func speaker(id: String, called: String) -> Dictionary:
 	if people.has(id + "+") and (called.ends_with("(agent)") or not people.has(id)):
 		return people[id + "+"]
 	return people.get(id, {})
+
+
+func named(called: String) -> String:
+	var wanted := called.strip_edges().to_lower()
+	for id: String in people:
+		if String(people[id].name).to_lower() == wanted:
+			return id
+	for id: String in people:
+		if String(people[id].name).to_lower().trim_suffix(" (agent)") == wanted:
+			return id
+	return ""
 
 
 func leave(id: String) -> void:

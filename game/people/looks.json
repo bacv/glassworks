@@ -1,0 +1,33 @@
+{
+ "looks": {
+  "lena": {
+   "body": "f",
+   "face": "lena",
+   "hair": "HairShort",
+   "build": {
+    "heavy": -0.1,
+    "broad": 0.3,
+    "height": 1.03
+   },
+   "clothes": [
+    [
+     "trousers",
+     "#4a5238"
+    ],
+    [
+     "belt",
+     "#2a1d14"
+    ],
+    [
+     "tee",
+     "#34343a"
+    ],
+    [
+     "boots",
+     "#231a14"
+    ]
+   ]
+  }
+ },
+ "tints": {}
+}

@@ -1,0 +1,152 @@
+{
+ "bodies": {
+  "f": {
+   "tall": 1.66,
+   "joints": {
+    "Hips": [
+     0.0,
+     0.0024,
+     0.9706
+    ],
+    "Spine": [
+     0.0,
+     0.0509,
+     1.042
+    ],
+    "Chest": [
+     0.0,
+     0.0307,
+     1.1277
+    ],
+    "Neck": [
+     0.0,
+     0.0368,
+     1.417
+    ],
+    "Head": [
+     0.0,
+     0.0203,
+     1.4395
+    ],
+    "LeftShoulder": [
+     0.0189,
+     -0.0576,
+     1.3334
+    ],
+    "LeftUpperArm": [
+     0.1468,
+     0.011,
+     1.348
+    ],
+    "LeftLowerArm": [
+     0.1791,
+     0.011,
+     1.0855
+    ],
+    "LeftHand": [
+     0.208,
+     0.011,
+     0.8499
+    ],
+    "LeftUpperLeg": [
+     0.0965,
+     0.0024,
+     0.9256
+    ],
+    "LeftLowerLeg": [
+     0.0965,
+     0.0055,
+     0.4894
+    ],
+    "LeftFoot": [
+     0.0965,
+     0.0924,
+     0.078
+    ],
+    "RightShoulder": [
+     -0.0189,
+     -0.0576,
+     1.3334
+    ],
+    "RightUpperArm": [
+     -0.1468,
+     0.011,
+     1.348
+    ],
+    "RightLowerArm": [
+     -0.1791,
+     0.011,
+     1.0855
+    ],
+    "RightHand": [
+     -0.208,
+     0.011,
+     0.8499
+    ],
+    "RightUpperLeg": [
+     -0.0965,
+     0.0024,
+     0.9256
+    ],
+    "RightLowerLeg": [
+     -0.0965,
+     0.0055,
+     0.4894
+    ],
+    "RightFoot": [
+     -0.0965,
+     0.0924,
+     0.078
+    ],
+    "Bust": [
+     0.0,
+     -0.088,
+     1.225
+    ]
+   },
+   "triangles": {
+    "Body": 4636,
+    "HairShort": 56,
+    "HairFull": 56,
+    "HairBun": 156,
+    "Shoes": 320,
+    "Apron": 112
+   },
+   "clothes": [
+    "apron",
+    "belt",
+    "bib",
+    "boots",
+    "gloves",
+    "jacket",
+    "scarf",
+    "shirt",
+    "shirt_rolled",
+    "shoes",
+    "shorts",
+    "skirt",
+    "socks",
+    "tee",
+    "trousers",
+    "vest"
+   ],
+   "pieces": [
+    "HairShort",
+    "HairFull",
+    "HairBun",
+    "Shoes",
+    "Apron"
+   ]
+  }
+ },
+ "faces": {
+  "lena": {
+   "skin": "#b9836f",
+   "hair": "#54362a",
+   "body": "f"
+  }
+ },
+ "heavy": 0.08,
+ "broad": 0.03,
+ "size": 512
+}

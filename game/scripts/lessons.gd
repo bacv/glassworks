@@ -12,6 +12,11 @@ const ALL := [
 	["lamp", "Press F for the hand lamp. Some corners are dark."],
 	["pick", "Press Q beside a stone on the floor to pick it up. You can hold six."],
 	["throw", "Click the left mouse button to throw a stone. Every window pane breaks, and all players see and hear it."],
+	["sit", "Press E at a chair to sit down. Walk to stand up. You can also sit on a log or on an edge."],
+	["break", "Look at a chair and click the left mouse button to break it. A thrown stone breaks it too."],
+	["paint", "Take a spray can with E. Hold the left mouse button to paint on a wall, and press Q to put the can away."],
+	["person", "Somebody sits by the fire at the tent in the north-west. Walk up and press E to talk."],
+	["dunes", "A path leads through the gap in the fence behind the tent. Press E there to walk to the dunes and the sea."],
 	["talk", "Press T, type and press Enter to talk. You hear it, and so does everyone in the factory."],
 	["claim", "After a thing is worked, press C on its sheet, or open the notebook with Tab and tick what to claim: some, all or none. Every claim costs gas. Only a claim shows whether it was the treasure."],
 ]
@@ -27,7 +32,7 @@ THE CLAIMS. A claim says: I think this is the treasure. The player chooses which
 
 LOGOS. The game starts from Logos Basecamp, an app that runs small programs called modules on your own computer. There is no game server. Positions, chat and claims travel between the players through Logos messaging. Claims are written to a channel on the Logos blockchain, where everyone can check them. The player pays the fee for each claim from their own Logos wallet.
 
-THE PLACE. The Furnace Hall is in the west, twelve more rooms are to the east and north, and a yard with rails and a creek is to the south. Workers left a table by the creek. Someone has put up a tent in the far north-west corner. The forest beyond the fence is dark, and nothing of the hunt is hidden there."""
+THE PLACE. The Furnace Hall is in the west, twelve more rooms are to the east and north, and a yard with rails and a creek is to the south. Workers left a table by the creek. Lena has put up a tent in the far north-west corner and sits by her fire; walk up to her and talk. Behind the tent a path leads through a gap in the fence to the dunes and the sea. The forest beyond the fence is dark. Nothing of the hunt is hidden in the forest or in the dunes."""
 
 var main: Node3D
 var done := {}

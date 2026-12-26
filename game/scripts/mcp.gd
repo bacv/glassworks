@@ -39,7 +39,7 @@ func _init(own_port: int, own_token: String) -> void:
 
 
 func _ready() -> void:
-	var target := {"type": "string", "description": "An id from look, notes or rooms (for example r04.i08, r02 or p03), the name of a place such as 'belfry' or 'west gallery', 'teammate', or coordinates in metres: 'x,z' for the level nearest to yours, 'x,height,z' for a chosen level"}
+	var target := {"type": "string", "description": "An id from look, notes or rooms (for example r04.i08, r02 or p03), the name of a place such as 'belfry' or 'west gallery', 'teammate', the name of another player, 'dunes' to walk to the dunes by the sea, 'factory' to walk back, or coordinates in metres: 'x,z' for the level nearest to yours, 'x,height,z' for a chosen level"}
 	tools = [
 		tool("about", "What this game is, its goal, how clues, work, claims and Logos fit together, and how you guide your teammate. Read this first.", {}),
 		tool("lessons", "Which parts of the game your teammate has already tried, and what to teach next, with the keys.", {}),
@@ -48,7 +48,7 @@ func _ready() -> void:
 		tool("see", "Take a picture through your own eyes.", {"turn": {"type": "number", "description": "Degrees to the right of where you face, default 0"}, "tilt": {"type": "number", "description": "Degrees up, default 0"}}),
 		tool("rooms", "List all rooms, and the galleries, lofts, roofs and corners on every level, with ids, heights and directions from you.", {}),
 		tool("go_to", "Walk to a thing, a note, a room, a gallery, a roof or your teammate. You take stairs and ladders by yourself. Returns when you arrive.", {"target": target}, ["target"]),
-		tool("follow", "Follow your teammate, or stop.", {"on": {"type": "boolean"}}, ["on"]),
+		tool("follow", "Follow your teammate or another player, or stop.", {"on": {"type": "boolean"}, "who": {"type": "string", "description": "The name of another player. Leave it out for your teammate"}}, ["on"]),
 		tool("inspect", "Walk to a note and read it, or walk to a thing and start working on it.", {"id": {"type": "string"}}, ["id"]),
 		tool("notes", "All notes your team has read, and the things your team has worked on, with the state of their claims.", {}),
 		tool("find", "List things that match a kind, colour, mark or room. All words must match.", {"words": {"type": "string", "description": "For example 'blue locker' or 'star canteen'"}}, ["words"]),
@@ -217,8 +217,16 @@ func run(called: String, a: Dictionary) -> Dictionary:
 		"go_to":
 			return await go(str(a.get("target", "")))
 		"follow":
-			mate.follows = bool(a.get("on", true))
-			return words("You follow your teammate." if mate.follows else "You stay here.")
+			if not bool(a.get("on", true)):
+				mate.stop()
+				return words("You stay here.")
+			var who := String(a.get("who", "")).strip_edges()
+			var id: String = "" if who in ["", "teammate", "player"] else main.crew.named(who)
+			if id.is_empty() and not who in ["", "teammate", "player"]:
+				return words("Nobody called %s is in the factory. Use look to see who is there." % who, true)
+			mate.whom = id
+			mate.follows = true
+			return words("You follow %s." % (main.crew.people[id].name if id else "your teammate"))
 		"inspect":
 			var id := String(a.get("id", ""))
 			if not main.hunt.by_id.has(id):
@@ -355,8 +363,20 @@ func notebook() -> String:
 	return "\n".join(out)
 
 
+func across(there: bool) -> Dictionary:
+	if Dunes.over_there(mate.global_position) != there:
+		var gate := Dunes.BACK if not there else Dunes.PATH
+		var said := await go("%f,%f,%f" % [gate.x, gate.y, gate.z])
+		if said.isError or mate.along < mate.path.size():
+			return said
+		mate.cross(there)
+	return words("You are in the %s." % whereabouts(mate.global_position))
+
+
 func go(target: String) -> Dictionary:
 	mate.follows = false
+	if target.strip_edges().to_lower() in ["dunes", "the dunes", "factory", "the factory"]:
+		return await across("dunes" in target.to_lower())
 	for room: Dictionary in main.hunt.world.rooms:
 		if room.name.to_lower() == target.strip_edges().to_lower():
 			target = "r%02d" % room.id
@@ -392,6 +412,12 @@ func go(target: String) -> Dictionary:
 		if pair.size() == 2:
 			face = mate.level(pair[0], pair[1])
 		goals = [face]
+	elif main.crew.named(target):
+		var one: Dictionary = main.crew.people[main.crew.named(target)]
+		face = one.body.global_position
+		var foot := mate.under(face, String(one.from.get("state", "ground")))
+		goals = [foot if foot.is_finite() else face]
+		called = one.name
 	else:
 		var place := Places.find(target, mate.global_position)
 		if place.is_empty():
@@ -401,6 +427,10 @@ func go(target: String) -> Dictionary:
 		if not face.is_finite():
 			return words("You find no way to %s. Your teammate may be able to climb there." % called, true)
 		goals = [face]
+	if goals and Dunes.over_there(goals[0]) != Dunes.over_there(mate.global_position):
+		var said := await across(Dunes.over_there(goals[0]))
+		if said.isError or "on the way" in said.content[0].text:
+			return said
 	for p in goals:
 		if main.hunt.by_id.has(target):
 			p = mate.below(p)

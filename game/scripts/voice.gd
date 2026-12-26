@@ -15,8 +15,13 @@ const CLEAR := 12000.0
 const MAC := ["Samantha", "Daniel", "Karen", "Moira", "Tessa", "Rishi", "Fred"]
 const LINUX := ["en-gb+m1", "en-us+f2", "en-gb+m3", "en-gb+f4", "en-us+m7", "en-us+f3", "en-gb+m5"]
 
+const NATURAL := [HEART, GEORGE, EMMA]
+const TONES := [1.0, 0.93, 1.07]
+
 static var on := true
+static var pins := {}
 static var working := 0
+static var robots := 0
 static var turn := 0
 
 var speaker: AudioStreamPlayer3D
@@ -53,8 +58,26 @@ func choose(who: String) -> void:
 	var number := absi(hash(who))
 	kind = number % MAC.size()
 	pitch = 0.93 + float(number / 7 % 15) * 0.01
-	natural = [HEART, EMMA, GEORGE][number / 105 % 3]
-	tone = 0.97 + float(number / 315 % 7) * 0.01
+	if not pins.has(who):
+		pins[who] = free_slot(number)
+	natural = NATURAL[pins[who] % NATURAL.size()]
+	tone = TONES[pins[who] / NATURAL.size()]
+
+
+static func free_slot(number: int) -> int:
+	var voices := NATURAL.size()
+	var slots := voices * TONES.size()
+	var used := pins.values()
+	var best := 0
+	var least := INF
+	for i in slots:
+		var row := i / voices
+		var slot := row * voices + (number + i) % voices
+		var cost := float(used.count(slot) * slots + i)
+		if cost < least:
+			least = cost
+			best = slot
+	return best
 
 
 func find() -> String:
@@ -76,13 +99,13 @@ static func plain(text: String) -> String:
 
 
 func say(text: String, aloud := true) -> void:
-	var parts := sentences(text) if aloud and on and Mouth.ready_to_speak() else PackedStringArray([text])
+	var parts := sentences(text) if aloud and on and Mouth.hopeful() else PackedStringArray([text])
 	var from := 0
 	for part in parts:
 		var one := {"text": text, "part": part, "from": float(from) / text.length(), "aloud": aloud, "state": "plain"}
 		from += part.length()
 		one.to = float(from) / text.length()
-		if aloud and on and Mouth.ready_to_speak():
+		if aloud and on and Mouth.hopeful():
 			one.state = "asked"
 			one.path = file()
 			Mouth.one.ask(natural, plain(part), one.path, answered.bind(one))
@@ -112,7 +135,7 @@ func file() -> String:
 
 
 func answered(fine: bool, one: Dictionary) -> void:
-	one.state = "plain"
+	one.state = "silent" if Mouth.hopeful() else "plain"
 	if fine:
 		var stream := AudioStreamWAV.load_from_file(one.path)
 		if stream:
@@ -131,10 +154,11 @@ func next() -> void:
 	if line.state == "made":
 		sing(line.stream, tone)
 		return
-	if not on or not line.aloud or plain(line.part).is_empty() or working >= MANY:
+	if line.state == "silent" or not on or not line.aloud or plain(line.part).is_empty() or working >= MANY:
 		rest(clampf(line.part.length() / 14.0, 0.8, 12.0))
 		return
 	working += 1
+	robots += 1
 	thread = Thread.new()
 	thread.start(make.bind(plain(line.part), file()))
 

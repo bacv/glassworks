@@ -24,6 +24,12 @@ func swing(part: String, x: float, z := 0.0, y := 0.0) -> void:
 	pose[part] = Vector3(x, y, z)
 
 
+func give(thing: Node3D) -> void:
+	parts["ForeArmR"].add_child(thing)
+	thing.rotation.x = PI / 2.0
+	thing.position = Vector3(0, -0.29, -0.06)
+
+
 func animate(state: String, speed: float, delta: float) -> void:
 	var stride := clampf(speed / 4.6, 0.0, 1.0)
 	phase += delta * (2.0 + speed * 1.75)
@@ -78,7 +84,28 @@ func animate(state: String, speed: float, delta: float) -> void:
 			swing("Torso", 0.05 + 0.13 * stride + breathe * 0.012, 0.0, s * 0.1 * stride)
 			swing("Head", -0.05 * stride + breathe * 0.02)
 			drop = -absf(c) * 0.045 * stride
-	var blend := 1.0 - exp(-delta * 14.0)
+	match state:
+		"sit":
+			swing("ThighL", -1.5, 0.06)
+			swing("ThighR", -1.5, -0.06)
+			swing("ShinL", 1.5)
+			swing("ShinR", 1.5)
+			swing("UpperArmL", -0.55, 0.1)
+			swing("UpperArmR", -0.55, -0.1)
+			swing("ForeArmL", -0.75)
+			swing("ForeArmR", -0.75)
+			swing("Torso", 0.06 + 0.012 * sin(phase * 0.6))
+			swing("Head", 0.0)
+			drop = -0.40
+		"paint":
+			swing("UpperArmR", -1.45, -0.1 + 0.05 * s)
+			swing("ForeArmR", -0.15)
+		"kick":
+			swing("ThighR", -1.25)
+			swing("ShinR", 0.25)
+			swing("Torso", -0.18)
+			swing("UpperArmL", -0.5, 0.5)
+	var blend := 1.0 - exp(-delta * (24.0 if state == "kick" else 14.0))
 	for part: String in parts:
 		var target: Vector3 = pose.get(part, Vector3.ZERO)
 		var node: Node3D = parts[part]

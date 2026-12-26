@@ -163,6 +163,9 @@ func _physics_process(delta: float) -> void:
 				flying.erase(one)
 			continue
 		var push := absf(one.speed.dot(wall.normal))
+		var struck: String = main.wreck.of_body(wall.collider)
+		if struck and one.mine and one.speed.length() > Wreck.HARD:
+			main.wreck.smash(struck, one.speed, true)
 		if push > 0.7:
 			main.ears.knock(kind(wall), wall.position + wall.normal * 0.1, push)
 		one.at = wall.position + wall.normal * 0.03
@@ -175,15 +178,35 @@ func _physics_process(delta: float) -> void:
 
 
 func kind(hit: Dictionary) -> String:
+	if main.wreck.of_body(hit.collider):
+		return "wood"
 	var part: String = hit.collider.get_parent().name
+	if Dunes.over_there(hit.position):
+		return main.dunes.ground(part)
 	if not main.look.slots.has(part):
 		return "stone"
 	return main.ears.family(main.look.surface_kind(part, hit.face_index))
 
 
-func hear(raw: Variant) -> void:
+func hear(raw: Variant, from := "") -> void:
 	if not raw is Dictionary:
 		return
+	match raw.get("k"):
+		"wreck":
+			main.replay.note(raw)
+			main.wreck.hear(raw)
+			return
+		"paint":
+			main.replay.note(raw)
+			main.paint.keep(raw)
+			return
+		"line":
+			main.folk.hear(raw)
+			return
+		"hold":
+			if main.crew.people.has(from) and (raw.get("c") is float or raw.get("c") is int):
+				main.paint.show_held(from, main.crew.people[from], int(raw.c))
+			return
 	var at := vector(raw.get("at"))
 	var speed := vector(raw.get("speed"))
 	if not at.is_finite() or not speed.is_finite() or at.length() > 1000.0 or speed.length() > 40.0:

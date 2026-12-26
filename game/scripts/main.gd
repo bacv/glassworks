@@ -18,6 +18,12 @@ var hud: Hud
 var grade: ShaderMaterial
 var opened := {}
 var crew: Crew
+var wreck: Wreck
+var paint: Paint
+var use: Use
+var replay: Replay
+var folk: Folk
+var dunes: Dunes
 var state := "offline"
 var direct := 0
 var served := false
@@ -83,8 +89,11 @@ func _ready() -> void:
 	add_child(crew)
 	crew.joined.connect(func(who: String) -> void:
 		Mouth.wake(self)
-		hud.add_line("", "%s is in the factory" % who))
-	crew.departed.connect(func(who: String) -> void: hud.add_line("", "%s left" % who))
+		hud.add_line("", "%s is in the factory" % who)
+		remember("%s, another player, is in the factory now." % who))
+	crew.departed.connect(func(who: String) -> void:
+		hud.add_line("", "%s left" % who)
+		remember("%s, another player, left." % who))
 	if argument("port"):
 		link = Link.new(argument("port").to_int())
 		link.closed.connect(get_tree().quit)
@@ -103,6 +112,24 @@ func _ready() -> void:
 	stones.main = self
 	add_child(stones)
 	crew.acted.connect(stones.hear)
+	wreck = Wreck.new()
+	wreck.main = self
+	add_child(wreck)
+	paint = Paint.new()
+	paint.main = self
+	add_child(paint)
+	replay = Replay.new()
+	replay.main = self
+	add_child(replay)
+	use = Use.new()
+	use.main = self
+	add_child(use)
+	folk = Folk.new()
+	folk.main = self
+	add_child(folk)
+	dunes = Dunes.new()
+	dunes.main = self
+	add_child(dunes)
 	lessons = Lessons.new()
 	lessons.main = self
 	add_child(lessons)
@@ -112,7 +139,7 @@ func _ready() -> void:
 	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
 	settings.announce()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair"]:
 		if DisplayServer.get_name() == "headless":
 			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
@@ -211,6 +238,10 @@ func mark(thing: Dictionary) -> String:
 	if hunt.results.has(thing.id):
 		return "   (%s)" % STATES[hunt.results[thing.id]]
 	return "   (read)" if hunt.read.has(thing.id) else ""
+
+
+func about(thing: Dictionary) -> String:
+	return "%s%s" % [", chalk %s" % thing.chalk if thing.has("chalk") else "", mark(thing)]
 
 
 func inspect(on: bool) -> void:
@@ -414,16 +445,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("inspect"):
 		if player.inspecting:
 			inspect(false)
-		elif not player.target.is_empty():
-			inspect(true)
+		else:
+			use.use()
 	elif player.inspecting and ["forward", "back", "left", "right"].any(func(way: String) -> bool: return event.is_action_pressed(way)):
 		inspect(false)
 	elif event.is_action_pressed("pick"):
-		stones.pick_up()
-		lessons.did("pick")
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not player.inspecting:
-		stones.aim()
-		lessons.did("throw")
+		if paint.held >= 0:
+			paint.hold(-1)
+		else:
+			use.pick()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and (not event.pressed or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not player.inspecting):
+		use.click(event.pressed)
 	elif event.is_action_pressed("claim") and player.inspecting and opened.type == "item":
 		claim([opened.id])
 	elif event.is_action_pressed("lamp"):
@@ -467,13 +499,12 @@ func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		look.adapt(camera.global_position, delta)
-	player.held = hud.busy()
+	player.held = hud.busy() or dunes.moving
+	if player.held:
+		paint.spraying = false
 	hud.corner.text = "%d of %d things worked\n%d of %d notes read" % [hunt.results.size(), hunt.world.items.size(), hunt.read.size(), hunt.world.spots.size()]
 	hud.corner.text += "\n%d stones" % stones.pocket
-	if player.target.is_empty():
-		hud.prompt.text = "Q   Pick up the stone" if not stones.near.is_empty() else ""
-	else:
-		hud.prompt.text = "E   %s%s%s" % [player.target.name, ", chalk %s" % player.target.chalk if player.target.has("chalk") else "", mark(player.target)]
+	hud.prompt.text = "" if player.inspecting else use.words()
 	if hunt.active:
 		hud.corner.text += "\n%s  %d %%" % [hunt.by_id[hunt.active].name, hunt.progress(hunt.active) * 100.0]
 	if player.inspecting and opened.type == "item":
@@ -505,6 +536,8 @@ func halls() -> Array:
 
 
 func place_at(p: Vector3) -> String:
+	if Dunes.over_there(p):
+		return dunes.place(p)
 	var yard := "Yard"
 	for room: Dictionary in hunt.world.rooms:
 		var r: Array = room.rect

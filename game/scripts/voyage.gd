@@ -1,0 +1,126 @@
+extends "res://scripts/acts.gd"
+
+const AT := Vector3(700, 0, 0)
+
+
+func arrive(there: bool) -> void:
+	for i in 600:
+		await get_tree().physics_frame
+		if not main.dunes.moving and Dunes.over_there(main.player.global_position) == there:
+			break
+	await ticks(30)
+
+
+func run() -> void:
+	var player: Player = main.player
+	var dunes: Dunes = main.dunes
+	await ticks(10)
+	if main.argument("pics"):
+		await pictures(main.argument("pics"))
+		return
+	var mcp := Mcp.new(main.argument("door", "7793").to_int(), "voyage")
+	mcp.main = main
+	main.add_child(mcp)
+	mcp.enter()
+	var mate: Mate = mcp.mate
+	while not mate.ready_to_walk:
+		await get_tree().physics_frame
+	player.driven = true
+	await stand(Dunes.HOME + Vector3(0, 0.6, 0), PI / 2.0)
+	check("stands in the gap of the fence", player.grounded, player.global_position)
+	player.wish = Vector2(0, -1)
+	for i in 240:
+		await get_tree().physics_frame
+		main.use.look()
+		if main.use.now.get("text", "") == "Walk to the dunes":
+			break
+	player.wish = Vector2.ZERO
+	check("the path offers the dunes", main.use.now.get("text", "") == "Walk to the dunes", [player.global_position, main.use.words()])
+	await mcp.run("follow", {"on": true})
+	main.use.use()
+	await arrive(true)
+	check("comes out in the dunes on firm sand", player.grounded and Dunes.over_there(player.global_position) and absf(player.global_position.y - 2.7) < 0.6, player.global_position)
+	check("the factory is put away", not main.look.visible and dunes.map.visible and player.camera.environment == dunes.air, main.look.visible)
+	check("the companion comes along", Dunes.over_there(mate.global_position) and mate.global_position.distance_to(player.global_position) < 4.0, mate.global_position)
+	check("the place has a name", main.place_at(player.global_position) == "pine wood", main.place_at(player.global_position))
+	check("sand underfoot", main.ears.surface(player.global_position) == "sand", main.ears.surface(player.global_position))
+	var from := player.global_position
+	player.yaw = 0.05
+	player.wish = Vector2(0, -1)
+	player.want_run = true
+	await ticks(60 * 12)
+	player.wish = Vector2.ZERO
+	player.want_run = false
+	check("walks over the dunes", from.distance_to(player.global_position) > 30.0 and player.global_position.y > 0.0, player.global_position)
+	await ticks(60 * 6)
+	check("the companion keeps up", mate.global_position.distance_to(player.global_position) < 6.0, mate.global_position.distance_to(player.global_position))
+	var sat := 0
+	for seat: Dictionary in dunes.seats:
+		await stand(seat.at + Vector3(sin(seat.yaw), 0.1, cos(seat.yaw)) * 0.75, seat.yaw + PI, -0.5)
+		player.stood = Vector3.ZERO
+		if player.grounded and main.use.bench():
+			player.sit(main.use.bench().at, main.use.bench().yaw)
+			sat += 1 if player.state == "sit" else 0
+			player.stand_up()
+	check("the seats can be used", sat >= dunes.seats.size() - 3, "%d of %d" % [sat, dunes.seats.size()])
+	var high: Dictionary = Mate.Ladders.all().filter(func(one: Dictionary) -> bool: return one.x > 400.0)[0]
+	await stand(Vector3(high.x + high.nx * 0.9, high.base + 0.1, high.z + high.nz * 0.9), atan2(high.nx, high.nz))
+	player.wish = Vector2(0, -1)
+	player.want_climb = true
+	for i in 60 * 8:
+		await get_tree().physics_frame
+		if player.state == "ground" and player.global_position.y > high.top - 0.3:
+			break
+	player.wish = Vector2.ZERO
+	player.want_climb = false
+	await ticks(20)
+	check("climbs the beacon", player.global_position.y > high.top - 0.3 and player.grounded, player.global_position)
+	var reached := 0
+	for called: String in Dunes.PLACES:
+		var goal: Vector3 = AT + Dunes.PLACES[called]
+		var said: Dictionary = await mcp.run("go_to", {"target": "%f,%f,%f" % [goal.x, goal.y, goal.z]})
+		if not said.isError:
+			reached += 1
+		else:
+			print("no way to ", called, " ", goal)
+	check("the agent finds its way in the dunes", reached >= Dunes.PLACES.size() - 1, "%d of %d" % [reached, Dunes.PLACES.size()])
+	var back: Dictionary = await mcp.run("go_to", {"target": "factory"})
+	check("the agent walks back to the factory", not back.isError and not Dunes.over_there(mate.global_position), back.content[0].text)
+	check("cans stand in the boathouse", main.paint.cans.size() == 20, main.paint.cans.size())
+	await stand(Dunes.BACK + Vector3(0, 0.3, 0), 0.0)
+	main.use.look()
+	check("the way back is offered", main.use.now.get("text", "") == "Walk back to the factory", main.use.words())
+	main.use.use()
+	await arrive(false)
+	check("is back at the fence", player.grounded and player.global_position.distance_to(Dunes.HOME) < 1.5, player.global_position)
+	check("the factory is there again", main.look.visible and main.look.sun.visible and not dunes.map.visible and player.camera.environment == null and player.camera.far == 260.0, main.look.visible)
+	main.crew.hear({"id": "far", "name": "Mia", "path": [[AT.x + 6.0, 0.6, -60.0, 0.0, 0, 0.0]], "times": [200]})
+	await ticks(5)
+	var follow: Dictionary = await mcp.run("follow", {"on": true, "who": "Mia"})
+	for i in 600:
+		await get_tree().physics_frame
+		if i % 12 == 0:
+			main.crew.hear({"id": "far", "name": "Mia", "path": [[AT.x + 6.0, 0.6, -60.0, 0.0, 0, 0.0]], "times": [400 + i * 17]})
+	check("the agent follows a player into the dunes", not follow.isError and Dunes.over_there(mate.global_position), mate.global_position)
+	print("VOYAGE %s" % ("OK" if failures == 0 else "FAILED %d" % failures))
+	get_tree().quit(1 if failures else 0)
+
+
+func pictures(folder: String) -> void:
+	DirAccess.make_dir_recursive_absolute(folder)
+	main.open_menu(false)
+	await stand(Dunes.HOME + Vector3(1.0, 0.6, 0), PI / 2.0)
+	await shot(folder, "path", Vector3(-35.5, 1.9, -79.0), Vector3(-41.5, 1.0, -79.4))
+	main.dunes.travel(true)
+	await arrive(true)
+	for i in 6:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(folder + "/landing.png")
+	for one: Array in [["dune", Vector3(9.6, 3.0, 44.5), 0.12], ["shore", Vector3(3.0, 0.7, -57.0), 0.6], ["house", Vector3(-20.0, 1.9, -46.5), 1.0]]:
+		await stand(AT + one[1] + Vector3(0, 0.6, 0), one[2], -0.1)
+		await ticks(40)
+		for i in 6:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [folder, one[0]])
+		print("SHOT ", one[0], " ", main.player.global_position)
+	get_tree().quit()

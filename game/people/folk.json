@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lena",
+  "name": "Lena",
+  "voice": 5,
+  "at": [
+   -33.25,
+   0.0,
+   -80.59
+  ],
+  "looks_at": [
+   -32.1,
+   0.0,
+   -80.8
+  ],
+  "state": "sit",
+  "lines": [
+   "Sit down, the log takes two. I'm Lena. Mind the pot, it's hotter than it looks.",
+   "I had a flat by the river. The rent went up twice in a year. Now it's for visitors, by the night.",
+   "I wrote to the council. Eleven months. The tent was quicker.",
+   "One person with a complaint is a nuisance. Twelve with a plan and a broom is something they have to talk to.",
+   "We're a Circle. A Logos thing. There are others, other towns, other leaks. Nobody sends us orders. We swap notes on what worked.",
+   "When you talk in here, your words travel by Logos messaging. The players' own machines pass them on. No company in the middle.",
+   "You're after the treasure, aren't you? Read the walls. Only the ones that begin with the word treasure are worth your time.",
+   "And don't claim everything you find. Every claim costs gas. Think first, it's cheaper.",
+   "The chairs? Break them if you must. They're good for the fire. But leave me my log.",
+   "See the gap in the fence behind me? A path goes through there. Follow it and you come out in the dunes, by the sea."
+  ],
+  "after": [
+   "Still here? Good. The fire likes company.",
+   "Take a spray can if you want. A wall with a name on it is a wall somebody cares about."
+  ]
+ }
+]

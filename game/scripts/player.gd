@@ -52,6 +52,11 @@ var grounded := false
 var slipping := Vector3.ZERO
 var slipped := {"at": Vector3.INF, "way": Vector3.ZERO, "left": 0.0}
 var checked := 0.0
+var seat := ""
+var home := Vector3(7.5, 0.1, 0.4)
+var stood := Vector3.ZERO
+var painting := false
+var kicked := 0.0
 var sole := SphereShape3D.new()
 var lens := SphereShape3D.new()
 
@@ -132,17 +137,67 @@ func _physics_process(delta: float) -> void:
 			mantle(delta)
 		"ladder":
 			ladder()
+		"sit":
+			velocity = Vector3.ZERO
+			if wish.length() > 0.3 or want_jump:
+				stand_up()
 		_:
 			walk(delta)
 	var speed := Vector2(velocity.x, velocity.z).length()
 	shown = "climb" if state in ["mantle", "ladder"] else ("air" if not grounded and coyote > 0.12 else "ground")
-	if inspecting:
+	kicked -= delta
+	if state == "sit":
+		shown = "sit"
+	elif inspecting:
 		shown = "inspect"
+	elif shown == "ground" and kicked > 0.0:
+		shown = "kick"
+	elif shown == "ground" and painting:
+		shown = "paint"
 	if state == "ladder":
 		speed = absf(velocity.y) * 2.0
 	body.animate(shown, speed, delta)
 	look_for_items()
 	keep_safe(delta)
+
+
+func sit(at: Vector3, angle: float, on := "") -> void:
+	if state != "ground" or not grounded:
+		return
+	stood = global_position
+	seat = on
+	state = "sit"
+	velocity = Vector3.ZERO
+	global_position = at
+	body.rotation.y = angle
+
+
+func stand_up() -> void:
+	if state != "sit":
+		return
+	state = "ground"
+	seat = ""
+	velocity = Vector3.ZERO
+	global_position = stood
+
+
+func brink() -> float:
+	var ahead := body.global_basis.z
+	for out: float in [0.3, 0.5, 0.7]:
+		var at := global_position + ahead * out
+		if cast(at + Vector3(0, 0.3, 0), at - Vector3(0, 0.6, 0)).is_empty() and cast(global_position + Vector3(0, 0.9, 0), at + ahead * 0.3 + Vector3(0, 0.9, 0)).is_empty():
+			return out
+	return INF
+
+
+func sit_on_brink() -> void:
+	var out := brink()
+	if out != INF:
+		sit(global_position + body.global_basis.z * maxf(0.0, out - 0.25) - Vector3(0, 0.45, 0), body.rotation.y)
+
+
+func kick() -> void:
+	kicked = 0.38
 
 
 func keep_safe(delta: float) -> void:
@@ -205,11 +260,11 @@ func rescue() -> void:
 			place(spot + Vector3(0, 0.05, 0), yaw)
 			return
 	velocity = Vector3.ZERO
-	place(Vector3(7.5, 0.1, 0.4), yaw)
+	place(home, yaw)
 
 
 func _process(delta: float) -> void:
-	var goal := global_position + Vector3(0, 1.55 if not inspecting else 1.15, 0)
+	var goal := global_position + Vector3(0, 1.15 if inspecting or state == "sit" else 1.55, 0)
 	pivot.global_position = pivot.global_position.lerp(goal, 1.0 - exp(-delta * 16.0))
 	pivot.rotation = Vector3(pitch, yaw, 0)
 	var middle := pivot.global_position

@@ -23,6 +23,7 @@ var path := PackedVector3Array()
 var along := 0
 var rungs := {}
 var follows := false
+var whom := ""
 var goal := {}
 var speed := 0.0
 var state := "ground"
@@ -34,6 +35,7 @@ var stamps: Array = []
 var events: Array[Dictionary] = []
 var map: RID
 var region: RID
+var beyond: RID
 var links := {}
 var ready_to_walk := false
 
@@ -59,6 +61,13 @@ func _ready() -> void:
 	region = NavigationServer3D.region_create()
 	NavigationServer3D.region_set_map(region, map)
 	NavigationServer3D.region_set_navigation_mesh(region, load("res://world/nav.res"))
+	beyond = NavigationServer3D.region_create()
+	var sand: NavigationMesh = load("res://maps/dunes/nav.res")
+	sand.cell_size = 0.15
+	sand.cell_height = 0.05
+	NavigationServer3D.region_set_map(beyond, map)
+	NavigationServer3D.region_set_transform(beyond, Transform3D(Basis(), Dunes.AT))
+	NavigationServer3D.region_set_navigation_mesh(beyond, sand)
 	for ladder: Dictionary in Ladders.all():
 		join(Ladders.foot(ladder), Ladders.head(ladder), {"ladder": ladder}, 1.0, PACE / CLIMB)
 	for hop: Array in load("res://world/nav.res").get_meta("hops", []):
@@ -84,7 +93,7 @@ func settle() -> void:
 	var end := Time.get_ticks_msec() + 60000
 	while Time.get_ticks_msec() < end:
 		await get_tree().physics_frame
-		if NavigationServer3D.map_get_iteration_id(map) > 0 and floor_at(beside) != Vector3.ZERO:
+		if NavigationServer3D.map_get_iteration_id(map) > 0 and floor_at(Dunes.HOME).distance_to(Dunes.HOME) < 5.0 and floor_at(Dunes.LANDING).distance_to(Dunes.LANDING) < 5.0:
 			break
 	global_position = floor_at(beside)
 	for place in Places.all():
@@ -96,6 +105,7 @@ func _exit_tree() -> void:
 	for link: RID in links:
 		NavigationServer3D.free_rid(link)
 	NavigationServer3D.free_rid(region)
+	NavigationServer3D.free_rid(beyond)
 	NavigationServer3D.free_rid(map)
 
 
@@ -253,23 +263,60 @@ func beside(player: Player) -> Vector3:
 	return Vector3.INF if hit.is_empty() else hit.position
 
 
+func cross(there: bool) -> void:
+	halt()
+	path = PackedVector3Array()
+	rungs = {}
+	along = 0
+	global_position = floor_at((Dunes.LANDING if there else Dunes.HOME) + Vector3(1.4 if there else 0.0, 0, 0.0 if there else 1.4))
+	arrived.emit("across")
+
+
+func leader() -> Dictionary:
+	if whom.is_empty():
+		return {"at": main.player.global_position, "foot": beside(main.player)}
+	if not main.crew.people.has(whom):
+		return {}
+	var one: Dictionary = main.crew.people[whom]
+	var at: Vector3 = one.body.global_position
+	return {"at": at, "foot": under(at, String(one.from.get("state", "ground")))}
+
+
+func under(at: Vector3, manner: String) -> Vector3:
+	if manner == "climb":
+		for ladder: Dictionary in Ladders.all():
+			if Vector2(ladder.x - at.x, ladder.z - at.z).length() < 1.0 and at.y > ladder.base - 0.5 and at.y < ladder.top + 0.5:
+				return Ladders.head(ladder) if at.y > (ladder.base + ladder.top) / 2.0 else Ladders.foot(ladder)
+	if Dunes.over_there(at) and not main.dunes.map:
+		return floor_at(at)
+	var hit: Dictionary = main.player.cast(at + Vector3(0, 0.2, 0), at - Vector3(0, 2.0, 0))
+	return Vector3.INF if hit.is_empty() else hit.position
+
+
 func _physics_process(delta: float) -> void:
 	var player: Player = main.player
+	var ahead := leader() if follows else {}
+	if follows and ahead.is_empty():
+		stop()
+		whom = ""
+	if follows and Dunes.over_there(ahead.at) != Dunes.over_there(global_position):
+		cross(Dunes.over_there(ahead.at))
+	var far: float = global_position.distance_to(ahead.at) if follows else 0.0
 	again -= delta
 	if follows and again < 0.0:
 		again = 0.6
-		var to := beside(player)
-		if to.is_finite() and global_position.distance_to(player.global_position) > 2.4 and (along >= path.size() or path[-1].distance_to(to) > 1.0):
+		var to: Vector3 = ahead.foot
+		if to.is_finite() and far > 2.4 and (along >= path.size() or path[-1].distance_to(to) > 1.0):
 			var way := route(to)
 			if not way.points.is_empty():
 				take(way)
-				goal = {"face": player.global_position}
-		elif to.is_finite() and global_position.distance_to(player.global_position) <= 2.4:
+				goal = {"face": ahead.at}
+		elif to.is_finite() and far <= 2.4:
 			halt()
 	speed = 0.0
 	var manner := "ground"
 	if along < path.size():
-		var stride := HURRY if follows and global_position.distance_to(player.global_position) > 7.0 or path_left() > 14.0 else PACE
+		var stride := HURRY if far > 7.0 or path_left() > 14.0 else PACE
 		var left := delta
 		while left > 0.0 and along < path.size():
 			var step := path[along] - global_position

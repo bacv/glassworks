@@ -1,0 +1,113 @@
+class_name Use
+extends Node
+
+const SEATS := [[Vector3(-33.95, 0.0, -80.21), Vector3(-32.1, 0.0, -80.6)]]
+const NEAR := 1.8
+
+var main: Node3D
+var now := {}
+var chair := ""
+var extra: Array[Callable] = []
+
+
+func _physics_process(_delta: float) -> void:
+	look()
+
+
+func look() -> void:
+	var player: Player = main.player
+	now = {}
+	chair = ""
+	if player.inspecting or player.state in ["mantle", "ladder"]:
+		return
+	if player.state != "sit":
+		chair = main.wreck.aimed()
+	for one in extra:
+		var found: Dictionary = one.call()
+		if found:
+			now = found
+			return
+	var thing: Dictionary = player.target
+	if player.state != "sit":
+		var can: int = main.paint.aimed()
+		if can >= 0 and main.paint.cans[can].colour != main.paint.held:
+			now = {"text": "Take the %s spray can" % Paint.NAMES[main.paint.cans[can].colour], "do": main.paint.take.bind(can)}
+			return
+		if thing and main.wreck.vacant(thing.id):
+			now = {"text": "Sit on the %s%s" % [String(thing.name).to_lower(), main.about(thing)], "do": sit_on.bind(thing.id)}
+			return
+	if thing:
+		now = {"text": "%s%s" % [thing.name, main.about(thing)], "do": main.inspect.bind(true)}
+		return
+	if player.state == "sit":
+		now = {"text": "Stand up", "do": player.stand_up}
+		return
+	var seat := bench()
+	if seat:
+		now = {"text": "Sit down", "do": player.sit.bind(seat.at, seat.yaw)}
+	elif main.stones.near and main.stones.pocket < Stones.HOLD:
+		now = {"text": "Pick up the stone", "do": pick}
+	elif player.grounded and player.wish.length() < 0.1 and player.velocity.length() < 0.3:
+		var out := player.brink()
+		if out != INF:
+			now = {"text": "Sit on the edge", "do": player.sit_on_brink}
+
+
+func pick() -> void:
+	main.stones.pick_up()
+	main.lessons.did("pick")
+
+
+func sit_on(id: String) -> void:
+	var one: Dictionary = main.wreck.chairs[id]
+	main.player.sit(one.seat + Vector3(sin(one.yaw), 0, cos(one.yaw)) * 0.04, one.yaw, id)
+	main.lessons.did("sit")
+
+
+func bench() -> Dictionary:
+	var here: Vector3 = main.player.global_position
+	for seat: Array in SEATS:
+		var flat := Vector2(seat[0].x - here.x, seat[0].z - here.z)
+		if flat.length() > NEAR or main.crew.people.values().any(func(one: Dictionary) -> bool: return Vector2(one.body.global_position.x - seat[0].x, one.body.global_position.z - seat[0].z).length() < 0.45):
+			continue
+		var to: Vector3 = seat[1] - seat[0]
+		return {"at": Vector3(seat[0].x, -0.02, seat[0].z), "yaw": atan2(to.x, to.z)}
+	for seat: Dictionary in main.dunes.seats:
+		if seat.at.distance_to(here) < NEAR and not main.crew.people.values().any(func(one: Dictionary) -> bool: return one.body.global_position.distance_to(seat.at) < 0.45):
+			return seat
+	return {}
+
+
+func use() -> void:
+	look()
+	if now:
+		now.do.call()
+
+
+func click(down: bool) -> void:
+	if not down:
+		main.paint.spraying = false
+	elif main.paint.held >= 0:
+		main.paint.spraying = true
+		main.lessons.did("paint")
+	elif chair and main.player.state == "ground":
+		main.player.kick()
+		var ahead: Vector3 = -Basis(Vector3.UP, main.player.yaw).z
+		main.player.body.rotation.y = atan2(ahead.x, ahead.z)
+		get_tree().create_timer(0.16).timeout.connect(main.wreck.smash.bind(chair, ahead, true))
+		main.lessons.did("break")
+	else:
+		main.stones.aim()
+		main.lessons.did("throw")
+
+
+func words() -> String:
+	var out: PackedStringArray = []
+	if now:
+		out.append("E   " + now.text)
+	if main.paint.held >= 0:
+		out.append("Hold the mouse button to paint")
+		out.append("Q   Put the can away")
+	elif chair:
+		out.append("Click   Break the chair")
+	return "        ".join(out)

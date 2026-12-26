@@ -91,7 +91,13 @@ float dapple(vec3 p) {
 	return near * far * smoothstep(0.42, 0.78, clump);
 }
 
+const float OPEN_AIR = 400.0;
+const vec3 OPEN_SKY = vec3(0.30, 0.37, 0.46);
+
 float leaf_light(vec3 p) {
+	if (p.x > OPEN_AIR) {
+		return 1.0;
+	}
 	float cover = max(crown_cover(p), canopy(p) * (1.0 - smoothstep(13.0, 24.0, p.y)));
 	return cover > 0.0 ? mix(1.0, dapple(p), cover) : 1.0;
 }
@@ -112,6 +118,9 @@ vec3 volume_uv(vec3 p) {
 }
 
 float sun_at(vec3 p) {
+	if (p.x > OPEN_AIR) {
+		return 1.0;
+	}
 	vec3 u = volume_uv(p);
 	float inside = step(max(max(abs(u.x - 0.5), abs(u.y - 0.5)), u.z - 0.5), 0.5);
 	float sun = mix(1.0, textureLod(sun_volume, u, 0.0).r, inside);
@@ -125,6 +134,9 @@ vec3 under_trees(vec3 light, vec3 p) {
 }
 
 vec3 ambient_at(vec3 p) {
+	if (p.x > OPEN_AIR) {
+		return OPEN_SKY;
+	}
 	return under_trees(textureLod(amb_volume, volume_uv(p), 0.0).rgb, p);
 }
 
@@ -134,6 +146,9 @@ vec4 ambient_and_room(vec3 p) {
 }
 
 vec3 ambient_towards(vec3 p, vec3 n) {
+	if (p.x > OPEN_AIR) {
+		return OPEN_SKY * (0.8 + 0.35 * n.y) + vec3(0.10, 0.085, 0.06) * (0.5 - 0.5 * n.y);
+	}
 	vec3 u = volume_uv(p + n * 0.35);
 	vec3 a = under_trees(textureLod(amb_volume, u, 0.0).rgb, p);
 	vec3 d = textureLod(dir_volume, u, 0.0).rgb;

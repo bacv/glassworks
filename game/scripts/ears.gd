@@ -139,6 +139,8 @@ func surface(place: Vector3) -> String:
 	if hit.is_empty():
 		return "stone"
 	var part: String = hit.collider.get_parent().name
+	if Dunes.over_there(place):
+		return main.dunes.ground(part)
 	if not main.look.slots.has(part):
 		return "stone"
 	return family(main.look.surface_kind(part, hit.face_index))
@@ -157,7 +159,7 @@ func _process(delta: float) -> void:
 	if not camera:
 		return
 	var inside: bool = main.look.indoors(camera.global_position)
-	var goals := {"wind": -26.0 if inside else -16.0, "hall": -15.0 if inside else -60.0, "outside": -30.0 if inside else -13.0, "work": -24.0 if main.hunt.active else -70.0}
+	var goals := {"wind": -26.0 if inside else -16.0, "hall": -15.0 if inside else -60.0, "outside": -60.0 if Dunes.over_there(camera.global_position) else (-30.0 if inside else -13.0), "work": -24.0 if main.hunt.active else -70.0}
 	for kind: String in beds:
 		beds[kind].volume_db = move_toward(beds[kind].volume_db, goals[kind], delta * 22.0)
 	drip_in -= delta
