@@ -42,6 +42,9 @@ func look() -> void:
 	if player.state == "sit":
 		now = {"text": "Stand up", "do": player.stand_up}
 		return
+	if main.bottles.near >= 0:
+		now = {"text": "Pick up the %s" % called(), "do": main.bottles.take.bind(main.bottles.near), "glass": true}
+		return
 	var seat := bench()
 	if seat:
 		now = {"text": "Sit down", "do": player.sit.bind(seat.at, seat.yaw)}
@@ -51,6 +54,21 @@ func look() -> void:
 		var out := player.brink()
 		if out != INF:
 			now = {"text": "Sit on the edge", "do": player.sit_on_brink}
+
+
+func called() -> String:
+	return "bottle" if main.bottles.all[main.bottles.near].tall < 0.36 else "big bottle"
+
+
+func put_or_pick() -> void:
+	if main.bottles.held >= 0:
+		main.bottles.put_down()
+	elif main.paint.held >= 0:
+		main.paint.hold(-1)
+	elif main.bottles.near >= 0:
+		main.bottles.take(main.bottles.near)
+	else:
+		pick()
 
 
 func pick() -> void:
@@ -73,7 +91,7 @@ func bench() -> Dictionary:
 		var to: Vector3 = seat[1] - seat[0]
 		return {"at": Vector3(seat[0].x, -0.02, seat[0].z), "yaw": atan2(to.x, to.z)}
 	for seat: Dictionary in main.dunes.seats:
-		if seat.at.distance_to(here) < NEAR and not main.crew.people.values().any(func(one: Dictionary) -> bool: return one.body.global_position.distance_to(seat.at) < 0.45):
+		if seat.at.distance_to(here) < NEAR and not main.folk.sits(seat.at) and not main.crew.people.values().any(func(one: Dictionary) -> bool: return one.body.global_position.distance_to(seat.at) < 0.45):
 			return seat
 	return {}
 
@@ -87,6 +105,9 @@ func use() -> void:
 func click(down: bool) -> void:
 	if not down:
 		main.paint.spraying = false
+	elif main.bottles.held >= 0:
+		main.bottles.throw_held()
+		main.lessons.did("throw")
 	elif main.paint.held >= 0:
 		main.paint.spraying = true
 		main.lessons.did("paint")
@@ -105,9 +126,14 @@ func words() -> String:
 	var out: PackedStringArray = []
 	if now:
 		out.append("E   " + now.text)
-	if main.paint.held >= 0:
+	if main.bottles.held >= 0:
+		out.append("Click   Throw the bottle")
+		out.append("Q   Put it down")
+	elif main.paint.held >= 0:
 		out.append("Hold the mouse button to paint")
 		out.append("Q   Put the can away")
+	elif main.bottles.near >= 0 and not now.has("glass"):
+		out.append("Q   Take the %s" % called())
 	elif chair:
 		out.append("Click   Break the chair")
 	return "        ".join(out)

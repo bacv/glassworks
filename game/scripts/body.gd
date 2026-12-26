@@ -5,6 +5,8 @@ var parts := {}
 var rest := {}
 var phase := 0.0
 var pose := {}
+var gaze := 0.0
+var talking := 0.0
 
 
 func _init(tint := Color.WHITE) -> void:
@@ -105,6 +107,13 @@ func animate(state: String, speed: float, delta: float) -> void:
 			swing("ShinR", 0.25)
 			swing("Torso", -0.18)
 			swing("UpperArmL", -0.5, 0.5)
+	if gaze or talking > 0.0:
+		var turned: Vector3 = pose.get("Torso", Vector3.ZERO)
+		swing("Torso", turned.x, turned.z, turned.y + gaze * 0.25)
+		swing("Head", pose.get("Head", Vector3.ZERO).x + (0.07 * sin(phase * 2.6) if talking > 0.0 else 0.0), 0.0, gaze * 0.75)
+	if talking > 0.0:
+		swing("UpperArmR", -0.75 + 0.14 * sin(phase * 1.1), -0.18)
+		swing("ForeArmR", -1.1 + 0.35 * sin(phase * 1.7))
 	var blend := 1.0 - exp(-delta * (24.0 if state == "kick" else 14.0))
 	for part: String in parts:
 		var target: Vector3 = pose.get(part, Vector3.ZERO)

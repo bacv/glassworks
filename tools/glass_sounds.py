@@ -133,6 +133,24 @@ def rock(kind):
     return out
 
 
+def bottle():
+    out = np.zeros(int(1.5 * SR))
+    add(out, 0, snap(170) * 2.8)
+    hollow = rng.uniform(620, 980)
+    add(out, 0, ring([hollow, hollow * 2.3, hollow * 3.9], 34, 0.3) * 1.2)
+    add(out, 0.001, band(noise(0.3), 2600, 13000) * np.exp(-seconds(0.3) * 26) * 0.8)
+    for _ in range(26):
+        at = rng.exponential(0.04)
+        add(out, at, snap(rng.uniform(300, 700)) * rng.uniform(0.2, 1.0) * np.exp(-at * 9))
+    for _ in range(46):
+        at = rng.exponential(0.11)
+        add(out, at, ping(rng.uniform(2900, 8800), rng.uniform(15, 42)) * rng.uniform(0.06, 0.32) * np.exp(-at * 2.6))
+    for _ in range(16):
+        at = 0.32 + rng.gamma(2.0, 0.11)
+        add(out, at, ping(rng.uniform(3200, 9000), rng.uniform(16, 36)) * rng.uniform(0.05, 0.22))
+    return out
+
+
 for i in range(4):
     save(f"pane_small{i}", room(pane(rng.uniform(0.15, 0.35)), 1.1, 0.22), 2.6, 0.76)
     save(f"pane_big{i}", room(pane(rng.uniform(0.85, 1.15)), 2.0, 0.34), 3.2, 0.78)
@@ -140,3 +158,5 @@ for i in range(4):
 for kind in ("stone", "metal", "wood", "grass"):
     for i in range(4):
         save(f"rock_{kind}{i}", rock(kind), 1.5, 0.75)
+for i in range(4):
+    save(f"bottle{i}", room(bottle(), 1.0, 0.24), 2.6, 0.78)

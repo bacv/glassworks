@@ -12,6 +12,7 @@ const HOME := Vector3(-38.6, 0.0, -80.0)
 const LANDING := AT + Vector3(-0.2, 2.7, 98.5)
 const BACK := AT + Vector3(4.0, 2.65, 103.4)
 const NEAR := 2.4
+const TOP := 0.46
 const PLACES := {
 	"beach": Vector3(6, 0.5, -60), "hollow with the fire place": Vector3(31, 1.8, 8), "boathouse": Vector3(-27, 1.8, -50),
 	"beacon": Vector3(-30, 14.8, -7), "jetty": Vector3(-51, 1, -88), "shelter in the pines": Vector3(-12, 2.7, 81),
@@ -112,6 +113,7 @@ func open() -> void:
 	sea.max_distance = 170.0
 	sea.volume_db = -5.0
 	add_child(sea)
+	var found := 0
 	for mark: Node3D in map.get_node("marks").get_children():
 		if mark.is_in_group("seat"):
 			seats.append({"at": mark.global_position, "yaw": mark.global_rotation.y})
@@ -121,10 +123,28 @@ func open() -> void:
 			var fire := Hearth.new(mark.global_position + Vector3(0, 0.15, 0), 0.9)
 			add_child(fire)
 			fire.get_child(1).color = Color(1.5, 0.42, 0.08, 0.8)
+		elif mark.is_in_group("carry") and mark.get_meta("kind", "") == "bottle":
+			mark.visible = false
+			main.bottles.add_loose(found, mark.global_position)
+			found += 1
 		elif mark.is_in_group("carry") and mark.get_meta("kind", "") == "paint":
 			mark.visible = false
 			main.paint.set_down(mark.global_position)
+	level_seats()
 	sign_post(BACK + Vector3(1.9, 0, 0.4), PI - 0.17, "To the glassworks")
+
+
+func level_seats() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	for seat: Dictionary in seats:
+		var hit: Dictionary = main.player.cast(seat.at + Vector3(0, 0.95, 0), seat.at - Vector3(0, 0.2, 0))
+		if not hit.is_empty() and hit.position.y > seat.at.y + 0.15:
+			seat.at.y = hit.position.y - TOP
+	for one: Dictionary in main.folk.cast.values():
+		for seat: Dictionary in seats:
+			if one.form.global_position.distance_to(seat.at) < 0.5:
+				one.form.global_position.y = seat.at.y
 
 
 func ladder(mark: Node3D) -> void:

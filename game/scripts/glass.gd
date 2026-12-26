@@ -4,6 +4,7 @@ extends Node3D
 const LAYER := 2
 const SHARDS := 700
 const REST := 25.0
+const PANE := Color(0.62, 0.78, 0.70)
 
 signal broke(id: int)
 
@@ -24,6 +25,7 @@ func _ready() -> void:
 		if node:
 			learn(node)
 	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
 	many.mesh = splinter()
 	many.instance_count = SHARDS
 	many.visible_instance_count = 0
@@ -40,6 +42,7 @@ func _ready() -> void:
 func splinter() -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_color(Color.WHITE)
 	for v: Vector3 in [Vector3(-0.5, -0.4, 0), Vector3(0.5, -0.25, 0), Vector3(0.05, 0.6, 0)]:
 		tool.set_normal(Vector3.BACK)
 		tool.add_vertex(v)
@@ -149,6 +152,18 @@ func smash(id: int, at: Vector3, push: Vector3, loud := true) -> void:
 		flying.append({"at": p, "speed": push * near * random.randf_range(0.15, 0.6) + Vector3(random.randf_range(-1, 1), random.randf_range(-0.5, 1.4), random.randf_range(-1, 1)) * 0.9,
 			"turn": Vector3(random.randf(), random.randf(), random.randf()).normalized(), "spin": random.randf_range(-14, 14), "angle": random.randf() * TAU,
 			"size": random.randf_range(0.03, 0.15) * (0.6 + 0.5 * pane.size), "age": 0.0, "down": false})
+
+
+func spray(points: PackedVector3Array, push: Vector3, tint: Color, count: int, size: float) -> void:
+	var shade := tint / maxf(maxf(tint.r, tint.g), maxf(tint.b, 0.05))
+	shade = Color(0.25 + shade.r * 0.6, 0.25 + shade.g * 0.6, 0.25 + shade.b * 0.6)
+	for i in count:
+		if flying.size() >= SHARDS:
+			flying.pop_front()
+		var p := points[random.randi() % points.size()].lerp(points[random.randi() % points.size()], random.randf() * 0.5)
+		flying.append({"at": p, "speed": push * random.randf_range(0.05, 0.4) + Vector3(random.randf_range(-1, 1), random.randf_range(-0.2, 1.5), random.randf_range(-1, 1)) * 1.3,
+			"turn": Vector3(random.randf(), random.randf(), random.randf()).normalized(), "spin": random.randf_range(-16, 16), "angle": random.randf() * TAU,
+			"size": random.randf_range(0.02, 0.07) * (0.8 + size), "age": 0.0, "down": false, "tint": shade})
 
 
 func shatter(id: int, at: Vector3, push: Vector3) -> void:
@@ -284,4 +299,5 @@ func _physics_process(delta: float) -> void:
 	for i in flying.size():
 		var one := flying[i]
 		var turn: Basis = Basis(Vector3.UP, one.angle) * Basis(Vector3.RIGHT, -PI / 2.0 + 0.06) if one.has("flat") else Basis(one.turn, one.angle)
+		many.set_instance_color(i, one.get("tint", PANE))
 		many.set_instance_transform(i, Transform3D(turn.scaled(Vector3.ONE * one.size * clampf((REST - one.age) / 2.0, 0.0, 1.0)), one.at))

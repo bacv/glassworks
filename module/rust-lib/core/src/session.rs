@@ -1,4 +1,5 @@
 use crate::hunt::{self, Answer, Hunt};
+use crate::judge::Judge;
 use crate::lan::{self, Lan};
 use crate::pay::{Call, Event, Payer};
 use crate::room::{Budget, Heard, Room, Sample, EXTRA_MAX, FEED_MIN_MS, STEP_MS};
@@ -21,6 +22,9 @@ const RESEND_CHECK_MS: u64 = 60_000;
 const REFUSED_MS: u64 = 5_000;
 const ANSWER_MS: u64 = 60_000;
 const NO_RECORD: &str = "This game has no record of paying for it.";
+const JUDGE_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
+const JUDGE_BURST: usize = 20;
+const JUDGE_INBOX: usize = 1024;
 const PAY_EVERY: std::time::Duration = std::time::Duration::from_secs(3);
 const STEP_SLACK_MS: u64 = 30;
 const STILL_MS: u64 = 500;
@@ -81,6 +85,9 @@ struct Inner {
     payer: Option<Sender<Order>>,
     settled: BTreeSet<String>,
     unsent: BTreeSet<String>,
+    referee: Option<VecDeque<Vec<u8>>>,
+    refereed: usize,
+    referee_trouble: String,
 }
 
 pub struct Session {
@@ -279,6 +286,9 @@ impl Session {
                 payer: None,
                 settled: BTreeSet::new(),
                 unsent: BTreeSet::new(),
+                referee: None,
+                refereed: 0,
+                referee_trouble: String::new(),
             }),
             work: Mutex::new(Work {
                 done,
@@ -571,7 +581,8 @@ impl Session {
         let near = inner.lan.as_ref().map_or(0, |(lan, _)| lan.players(now));
         let served = inner.lan.as_ref().is_some_and(|(lan, _)| lan.served(now));
         json!({"link": inner.link, "peers": peers, "near": near, "served": served, "trouble": inner.trouble, "samples": inner.room.stats,
-            "worked": done, "posted": inner.posted.len()})
+            "worked": done, "posted": inner.posted.len(),
+            "referee": inner.referee.is_some().then(|| json!({"claims": inner.refereed, "trouble": inner.referee_trouble}))})
     }
 
     fn send(&self, inner: &Inner, kind: &str, bytes: Vec<u8>) {
@@ -691,6 +702,12 @@ impl Session {
             }
             return;
         }
+        if topic == wire::topic(&inner.room.world, "claims") {
+            if let Some(inbox) = inner.referee.as_mut().filter(|all| all.len() < JUDGE_INBOX) {
+                inbox.push_back(bytes.to_vec());
+            }
+            return;
+        }
         if topic != wire::topic(&inner.room.world, "chat")
             && topic != wire::topic(&inner.room.world, "move")
         {
@@ -773,21 +790,94 @@ impl Session {
         Ok(())
     }
 
+    pub fn judge_with(
+        self: &Arc<Self>,
+        answer: Answer,
+        organiser: SigningKey,
+        call: Call,
+        from: u64,
+        depth: usize,
+    ) -> Result<(), String> {
+        let hunt = {
+            let mut inner = lock(&self.inner);
+            if inner.referee.is_some() {
+                return Ok(());
+            }
+            if !answer.fits(&inner.hunt) {
+                return Err("this answer does not belong to this hunt".to_owned());
+            }
+            if wire::public_hex(&organiser) != inner.organiser {
+                return Err("this key did not sign the hunt".to_owned());
+            }
+            inner.referee = Some(VecDeque::new());
+            inner.hunt.clone()
+        };
+        let mut judge = Judge::new(hunt, answer, organiser, call, from, depth);
+        let session = Arc::downgrade(self);
+        std::thread::Builder::new()
+            .name("claim-judge".into())
+            .spawn(move || loop {
+                let Some(session) = session.upgrade() else {
+                    return;
+                };
+                if lock(&session.work).closed {
+                    return;
+                }
+                session.referee(&mut judge);
+                drop(session);
+                std::thread::sleep(JUDGE_EVERY);
+            })
+            .map_err(|error| error.to_string())?;
+        Ok(())
+    }
+
+    fn referee(&self, judge: &mut Judge) {
+        let outcome = judge.step();
+        let heard = lock(&self.inner).referee.as_mut().map(std::mem::take);
+        for claim in heard.into_iter().flatten() {
+            judge.relay.repeat(&claim);
+        }
+        for entry in outcome.as_deref().unwrap_or_default() {
+            eprintln!(
+                "glassworks_core: claim of {} found={} place={}",
+                entry.claim.player.get(..8).unwrap_or_default(),
+                entry.found,
+                entry.place
+            );
+        }
+        let ready = outcome.is_ok();
+        let topic = {
+            let mut inner = lock(&self.inner);
+            inner.refereed = judge.relay.board().entries().len();
+            inner.referee_trouble = outcome.err().unwrap_or_default();
+            wire::topic(&inner.room.world, "board")
+        };
+        for _ in 0..JUDGE_BURST {
+            let now = now_ms();
+            let Some((n, bytes)) = judge.relay.verdict(now).filter(|_| ready) else {
+                return;
+            };
+            self.send(&lock(&self.inner), "board", bytes.clone());
+            self.from_network(&topic, &bytes, true);
+            judge.relay.told(n, now);
+        }
+    }
+
     fn paid(&self, event: Event) {
         let mut inner = lock(&self.inner);
         match event {
             Event::Paid { item, fee } => {
                 inner.tell(json!({"t": "paid", "item": item, "fee": fee}));
             }
+            Event::Landed { item } => {
+                inner.tell(json!({"t": "landed", "item": item}));
+                inner.ask_soon(item);
+            }
             Event::Final { item } => {
                 inner.tell(json!({"t": "final", "item": item}));
-                let next = now_ms() + ANSWER_MS;
-                if let Some(posted) = inner.posted.get_mut(&item) {
-                    posted.next = next;
-                    posted.pause = ANSWER_MS;
+                if !inner.judged.contains_key(&item) {
+                    inner.ask_soon(item);
                 }
-                inner.resend_at = inner.resend_at.min(next);
-                inner.settled.insert(item);
             }
             Event::Waiting { item, why } => {
                 inner.tell(json!({"t": "waiting", "item": item, "why": why}));
@@ -1012,6 +1102,16 @@ impl Inner {
             self.resend_at = self.resend_at.min(posted.next);
         }
         due
+    }
+
+    fn ask_soon(&mut self, item: String) {
+        let next = now_ms() + ANSWER_MS;
+        if let Some(posted) = self.posted.get_mut(&item) {
+            posted.next = next;
+            posted.pause = ANSWER_MS;
+        }
+        self.resend_at = self.resend_at.min(next);
+        self.settled.insert(item);
     }
 
     fn sweep(&mut self, now: u64) {
@@ -1710,6 +1810,43 @@ mod tests {
         assert_eq!(lock(&again.session.inner).state(&item(7)), "worked");
         again.session.resend(now_ms() + 100 * RESEND_MS);
         assert!(again.network.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_referee_answers_a_claim_it_reads_in_the_chain() {
+        let (a, b) = (
+            join("Ada", &folder("ref-a")),
+            join("Bruno", &folder("ref-b")),
+        );
+        a.session
+            .from_game(&json!({"t": "inspect", "item": item(7)}));
+        wait(&a.game, "done");
+        let result = lock(&a.session.work).done[&item(7)];
+        let claim = hunt().claim(&lock(&a.session.inner).room.key, &result);
+        let call = move |method: &str, _: Value| {
+            Ok(match method {
+                "get_cryptarchia_info" => {
+                    json!({"mode": "Online", "slot": 9, "tip": "b", "lib_slot": 9})
+                }
+                "get_blocks" => json!([{"transactions": [{"mantle_tx": {"ops": [
+                    {"opcode": 17, "payload": {"inscription": hex::encode(&claim)}}]}}]}]),
+                _ => json!({"header": {"parent_block": "a", "slot": 9}}),
+            })
+        };
+        let wrong = SigningKey::from_bytes(&[8; 32]);
+        let never = Box::new(|_: &str, _: Value| Err(String::new()));
+        assert!(b.session.judge_with(answer(), wrong, never, 0, 6).is_err());
+        b.session
+            .judge_with(answer(), organiser(), Box::new(call), 0, 6)
+            .unwrap();
+        let packet = b.network.recv_timeout(Duration::from_secs(20)).unwrap();
+        a.session.from_network(&packet.topic, &packet.bytes, true);
+        let verdict = wait(&a.game, "verdict");
+        assert_eq!(
+            (&verdict["found"], &verdict["mine"]),
+            (&json!(true), &json!(true))
+        );
+        assert_eq!(b.session.summary()["referee"]["claims"], 1);
     }
 
     #[test]

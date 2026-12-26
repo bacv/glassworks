@@ -151,6 +151,18 @@ at the organiser's cost. That was for games that could not post.
 - `glassworks-chain read <node> <hunt.json> <answer-file> <from-slot>` prints the finalized claims and their places.
 - Interim posting keeps one post unmined at a time per wallet note (`unmined`), takes one claim per player in turn, and lets treasure claims go first. Limits on wrong claims are set in `limits`.
 
+#### Judge inside the game module
+`glassworks_core` can judge as well, so an organiser needs only Basecamp or `logosctl` with `glassworks_core`, `blockchain_module` and
+`delivery_module`: `logosctl call glassworks_core judge <folder>`. It answers "judging" and does the same again after every start.
+The folder holds `answer.json` and `organiser` (both `chmod 600`) and `judge.json` with `{"from_slot": 123, "depth": 6}`. Code: `core/src/judge.rs`.
+
+- It reads the chain through `blockchain_module`, needs no HTTP port, and sends its verdicts through `delivery_module`.
+- A claim counts once `depth` blocks lie on top of it. On the testnet a block takes about 34 s, but the last irreversible block is about nine hours old,
+  and a player should not wait that long. A reorganisation deeper than `depth` can change places after they were told. For a prize of value use the final chain:
+  `glassworks-chain read` shows the final places.
+- The game asks for its verdict once its claim is 240 slots deep, and shows "final" separately when the block is irreversible.
+- A node that is close to the tip but still calls itself "Bootstrapping" may pay and judge.
+
 What it does not defend against:
 - The organiser, who knows the answer and can lie in a verdict. A claim is public on the chain, so a lie shows once the salt is published.
 - In interim mode, many made-up keys can use up the queue and the organiser's fees, and the organiser can drop claims.

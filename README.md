@@ -25,8 +25,8 @@ Install these in Basecamp, then open Glassworks and press Play. The game opens i
 | E | inspect |
 | C | claim the item you are inspecting |
 | F | hand lamp |
-| Q | pick up a stone |
-| Left click | throw it. Windows break |
+| Q | pick up a stone or a bottle, put a bottle down |
+| Left click | throw it. Windows, bottles and other glass break |
 | Tab | notebook, and claims for several items |
 | T | talk to everyone |
 | Esc | menu: name, quality, old console look |
@@ -113,6 +113,7 @@ After changing rooms, run `godot --headless --path game --fixed-fps 60 -- --run=
 | `godot --headless --path game --fixed-fps 60 -- --run=climb` | the agent walks and climbs to every gallery, roof and corner, and follows there. With `--things=1`: to every item and note |
 | `godot --headless --path game --fixed-fps 60 -- --run=escort` | the agent follows another player by name, also up a ladder, and hears who comes and leaves |
 | `godot --headless --path game --fixed-fps 60 -- --run=acts` | sitting, breaking chairs, painting, talking to Lena, and what other players hear of it |
+| `godot --headless --path game --fixed-fps 60 -- --run=ware` | bottles and other glass: pick up, put down, throw, break, and what other players hear of it |
 | `godot --headless --path game --fixed-fps 60 -- --run=voyage` | the way to the dunes and back, seats and ladder there, and the agent on the same way |
 | `tools/pair.sh` | two players on one machine: chairs, paint, sitting, Lena and the dunes as the other one sees them |
 | `godot --path game -- --run=hands` | plays with real key presses and mouse moves, needs a display |

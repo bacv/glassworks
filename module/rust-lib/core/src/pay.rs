@@ -11,12 +11,15 @@ const TRIES: u32 = 100;
 const BLIND_SLOTS: u64 = 120;
 const PAGE_SLOTS: u64 = 600;
 const PAGES: u32 = 5;
+const RECENT_SLOTS: u64 = 900;
+const DEEP_SLOTS: u64 = 240;
 
 pub type Call = Box<dyn Fn(&str, Value) -> Result<Value, String> + Send>;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     Paid { item: String, fee: u64 },
+    Landed { item: String },
     Final { item: String },
     Unsent { item: String, why: String },
     Waiting { item: String, why: String },
@@ -72,7 +75,7 @@ pub struct Payer {
     looks: BTreeMap<String, Look>,
 }
 
-fn decoded(value: Value) -> Value {
+pub(crate) fn decoded(value: Value) -> Value {
     match &value {
         Value::String(text) if text.starts_with(['{', '[']) => {
             serde_json::from_str(text).unwrap_or(value)
@@ -81,10 +84,23 @@ fn decoded(value: Value) -> Value {
     }
 }
 
-fn number(value: &Value) -> Option<u64> {
+pub(crate) fn number(value: &Value) -> Option<u64> {
     value
         .as_u64()
         .or_else(|| value.as_str().and_then(|text| text.parse().ok()))
+}
+
+pub(crate) fn ready(ask: &dyn Fn(&str, Value) -> Result<Value, String>) -> Result<Value, String> {
+    let info = ask("get_cryptarchia_info", json!([]))?;
+    if info["mode"] == "Online" {
+        return Ok(info);
+    }
+    let now = ask("get_time_info", json!([])).ok();
+    let now = now.and_then(|time| number(&time["current_slot"]));
+    match (now, number(&info["slot"])) {
+        (Some(now), Some(slot)) if slot + RECENT_SLOTS >= now => Ok(info),
+        _ => Err("the blockchain node is still syncing".to_owned()),
+    }
 }
 
 impl Payer {
@@ -141,7 +157,7 @@ impl Payer {
     pub fn settled(&self) -> Vec<String> {
         self.paid
             .iter()
-            .filter(|(_, one)| one["final"] == true)
+            .filter(|(_, one)| one["final"] == true || one["landed"] == true)
             .map(|(item, _)| item.clone())
             .collect()
     }
@@ -207,12 +223,7 @@ impl Payer {
     }
 
     fn ready(&self) -> Result<Value, String> {
-        let info = self.ask("get_cryptarchia_info", json!([]))?;
-        if info["mode"] == "Online" {
-            Ok(info)
-        } else {
-            Err("the blockchain node is still syncing".to_owned())
-        }
+        ready(&|method, args| self.ask(method, args))
     }
 
     pub fn quote(&self) -> Result<Value, String> {
@@ -371,6 +382,11 @@ impl Payer {
                 one["missing"] = Value::Null;
                 one["taken"] = Value::Null;
                 let done = last_final >= first;
+                let deep = tip.saturating_sub(first) >= DEEP_SLOTS;
+                let landed = !done && deep && one["landed"] != true;
+                if landed {
+                    one["landed"] = json!(true);
+                }
                 if done {
                     one["final"] = json!(true);
                     one["tx"] = Value::Null;
@@ -380,9 +396,12 @@ impl Payer {
                         .insert(item.to_owned(), Look { first, last, tip });
                 }
                 self.paid.insert(item.to_owned(), one);
-                return done.then(|| Event::Final {
-                    item: item.to_owned(),
-                });
+                let item = item.to_owned();
+                return if done {
+                    Some(Event::Final { item })
+                } else {
+                    landed.then_some(Event::Landed { item })
+                };
             }
             Channel::Taken(slot) => {
                 let since = one["taken"].as_u64().unwrap_or(tip);
@@ -402,6 +421,7 @@ impl Payer {
             }
         };
         one["seen"] = Value::Null;
+        one["landed"] = Value::Null;
         let notes = self.notes(one["wallet"].as_str()?).ok()?;
         let inputs = one["inputs"].as_array()?;
         let payable = inputs
@@ -720,6 +740,35 @@ mod tests {
         assert_eq!(payer.step(), []);
         assert_eq!(chain.lock().unwrap().funded, 1);
         assert_eq!(payer.quote().unwrap()["balance"], 48_300);
+    }
+
+    #[test]
+    fn a_claim_deep_in_the_chain_is_reported_before_it_is_final() {
+        let (chain, path) = start("deep");
+        let mut payer = payer(&chain, &path);
+        payer.order("a".into(), b"claim".to_vec());
+        payer.step();
+        chain.lock().unwrap().mine();
+        assert_eq!(payer.step(), []);
+        assert!(payer.settled().is_empty());
+        chain.lock().unwrap().slot += DEEP_SLOTS;
+        assert_eq!(payer.step(), [Event::Landed { item: "a".into() }]);
+        assert_eq!(payer.step(), []);
+        assert_eq!(payer.settled(), ["a"]);
+        chain.lock().unwrap().lib = 1;
+        assert_eq!(payer.step(), [Event::Final { item: "a".into() }]);
+    }
+
+    #[test]
+    fn a_node_that_has_caught_up_may_pay_before_it_calls_itself_online() {
+        let ask = |slot: u64| {
+            move |method: &str, _: Value| match method {
+                "get_cryptarchia_info" => Ok(json!({"mode": "Bootstrapping", "slot": slot})),
+                _ => Ok(json!({"current_slot": 10_000})),
+            }
+        };
+        assert!(ready(&ask(10_000 - RECENT_SLOTS)).is_ok());
+        assert!(ready(&ask(9_999 - RECENT_SLOTS)).is_err());
     }
 
     #[test]

@@ -7,9 +7,6 @@
 | Light in `game/light` | baked by `tools/bake.py` and `tools/compose.py` | made for this project |
 | Icon and cover in `app/src` | `tools/icon.py`, and a picture from the game | made for this project |
 | Sea and sand in `game/sounds` (`sea`, `sand*`, `rock_sand*`) | synthesised for this project | made for this project |
-| Lena's face `game/people/faces/lena.png` | drawn by `tools/face.py` | made for this project |
-| Body in `game/people` | Human Basemeshes by pistachio, https://opengameart.org/content/human-basemeshes, fitted and dressed for this project | CC0 1.0 |
-| Movements in `game/people/anim` | Universal Animation Library 1 and 2 (Standard) by Quaternius, https://quaternius.itch.io, retargeted | CC0 1.0 |
 | Dunes in `game/maps/dunes`: scene, meshes, grass, light, and the shaders in `game/assets` | built for this project | made for this project |
 | Textures and models in `game/assets/dunes/tex` | made from these Poly Haven assets (https://polyhaven.com/a/ and the name): aerial_beach_01, wood_planks_grey, rock_boulder_dry, worn_corrugated_iron, forrest_ground_01, concrete_floor_worn_001, ocean_buoy, lifebuoy, vintage_day_bed, dead_tree_trunk; the rest generated for this project | CC0 1.0 |
 | Plants in `game/assets/plants` | reduced from Poly Haven models (https://polyhaven.com/a/ and the name), among them jacaranda_tree, fir_sapling_medium, pine_sapling_small, fern_02, grass_medium_01, grass_medium_02, shrub_03, dead_tree_trunk | CC0 1.0 |

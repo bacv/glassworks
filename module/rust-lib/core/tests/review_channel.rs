@@ -26,7 +26,7 @@ fn told(events: &[Event], wanted: &str) -> bool {
         Event::Paid { item, .. } | Event::Final { item } | Event::Unsent { item, .. } => {
             item == wanted
         }
-        Event::Waiting { .. } => false,
+        Event::Waiting { .. } | Event::Landed { .. } => false,
     })
 }
 

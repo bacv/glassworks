@@ -29,6 +29,41 @@
   "after": [
    "Still here? Good. The fire likes company.",
    "Take a spray can if you want. A wall with a name on it is a wall somebody cares about."
+  ],
+  "tint": "ffe2c8",
+  "place": "at the camp"
+ },
+ {
+  "id": "sefa",
+  "name": "Sefa",
+  "voice": 3,
+  "at": [
+   730.95,
+   1.8,
+   9.9
+  ],
+  "looks_at": [
+   730.95,
+   1.8,
+   8.9
+  ],
+  "state": "sit",
+  "tint": "d5e4ff",
+  "place": "in the dunes",
+  "lines": [
+   "Morning. Hold this mast a second. There. Three bars of nothing, and one neighbour.",
+   "The little radio hops a message from box to box. No tower, no bill. Short words only. It teaches you manners.",
+   "In the storm the phones were dead for five days. We still knew who needed water.",
+   "The laptop runs its own node. My keys, my machine. When there's a line out, it talks to the wider world. When there isn't, it waits.",
+   "This window's called Basecamp. It's the front door to Logos. Letters, files, the ledger, all in one place, and the place is my lap.",
+   "Any one of them is only handy. Put them together and people can talk, remember and settle up, with no landlord in the middle.",
+   "It isn't magic. It drops things. The software is young. I keep a paper list too.",
+   "People think I came here to be alone. I talk to more friends from this dune than I did from my desk.",
+   "You know what the name means? A word, and a reason. The tools carry the word. The reason is whoever you'd call first."
+  ],
+  "after": [
+   "Three bars of nothing, and one neighbour. A good day.",
+   "If you find a bottle on the beach, look inside first. Then you may throw it."
   ]
  }
 ]

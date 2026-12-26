@@ -184,7 +184,9 @@ dependencies = [
 name = "glassworks_core"
 version = "0.1.0"
 dependencies = [
+ "ed25519-dalek",
  "glassworks-net",
+ "hex",
  "logos-rust-sdk",
  "serde_json",
 ]

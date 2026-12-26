@@ -34,6 +34,7 @@ var settings: Settings
 var quality: Quality
 var ears: Ears
 var glass: Glass
+var bottles: Bottles
 var stones: Stones
 var mcp: Mcp
 var me := "me"
@@ -112,6 +113,9 @@ func _ready() -> void:
 	stones.main = self
 	add_child(stones)
 	crew.acted.connect(stones.hear)
+	bottles = Bottles.new()
+	bottles.main = self
+	add_child(bottles)
 	wreck = Wreck.new()
 	wreck.main = self
 	add_child(wreck)
@@ -139,7 +143,7 @@ func _ready() -> void:
 	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
 	settings.announce()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware"]:
 		if DisplayServer.get_name() == "headless":
 			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
@@ -390,13 +394,14 @@ func on_message(message: Dictionary) -> void:
 			purse = wallet_line(message)
 			hud.purse.text = purse
 			settle(message)
-		"paid", "final", "unsent", "waiting":
+		"paid", "landed", "final", "unsent", "waiting":
 			hunt.hear(message)
 			if hunt.by_hash.has(message.item):
 				var what: String = hunt.by_hash[message.item].name
 				var news: String = {
 					"paid": "%s: claim posted, you paid %d." % [what, int(message.get("fee", 0))],
-					"final": "%s: your claim is final on the chain. The answer follows." % what,
+					"final": "%s: your claim is final on the chain." % what,
+					"landed": "%s: your claim is in the chain. The answer follows." % what,
 					"waiting": "%s: your claim waits and is tried again. %s" % [what, String(message.get("why", "")).left(120)],
 					"unsent": "%s: claim not sent. %s" % [what, String(message.get("why", "")).left(120)],
 				}[message.t]
@@ -450,10 +455,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif player.inspecting and ["forward", "back", "left", "right"].any(func(way: String) -> bool: return event.is_action_pressed(way)):
 		inspect(false)
 	elif event.is_action_pressed("pick"):
-		if paint.held >= 0:
-			paint.hold(-1)
-		else:
-			use.pick()
+		use.put_or_pick()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and (not event.pressed or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not player.inspecting):
 		use.click(event.pressed)
 	elif event.is_action_pressed("claim") and player.inspecting and opened.type == "item":

@@ -121,6 +121,8 @@ func take(which: int) -> void:
 
 func hold(colour: int) -> void:
 	finish()
+	if colour >= 0:
+		main.bottles.put_down()
 	held = colour
 	if can:
 		can.queue_free()

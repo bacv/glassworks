@@ -1,7 +1,6 @@
 class_name Folk
 extends Node3D
 
-const Form := preload("res://people/form.gd")
 const REACH := 2.6
 const NOTICE := 6.0
 const HEAR := 9.0
@@ -19,7 +18,7 @@ func _ready() -> void:
 func add(one: Dictionary) -> void:
 	var at := Vector3(one.at[0], one.at[1], one.at[2])
 	var to := Vector3(one.looks_at[0], one.looks_at[1], one.looks_at[2]) - at
-	var form := Form.new(one.id)
+	var form := Body.new(Color(one.tint))
 	form.position = at
 	form.rotation.y = atan2(to.x, to.z)
 	add_child(form)
@@ -28,6 +27,10 @@ func add(one: Dictionary) -> void:
 	form.add_child(mouth)
 	Voice.pins[one.id] = int(one.voice)
 	cast[one.id] = {"form": form, "mouth": mouth, "about": one, "told": 0}
+
+
+func sits(at: Vector3) -> bool:
+	return cast.values().any(func(one: Dictionary) -> bool: return one.form.global_position.distance_to(at) < 0.5)
 
 
 func head(id: String) -> Vector3:
@@ -69,11 +72,11 @@ func speak(id: String, number: int) -> void:
 	var one: Dictionary = cast[id]
 	var text := line(id, number)
 	Speech.of(one.mouth, id).say(text)
-	one.form.gesture_left = 1.5 + text.length() * 0.06
+	one.form.talking = 1.5 + text.length() * 0.06
 	if main.player.global_position.distance_to(one.form.global_position) < HEAR:
 		main.hud.add_line(one.about.name, text)
 	if main.mate and main.mate.global_position.distance_to(one.form.global_position) < HEAR:
-		main.remember("%s, who sits at the camp, says: %s" % [one.about.name, text])
+		main.remember("%s, who sits %s, says: %s" % [one.about.name, one.about.place, text])
 
 
 func hear(raw: Dictionary) -> void:
@@ -98,8 +101,7 @@ func _process(delta: float) -> void:
 				near = to.length()
 				turn = wrapf(atan2(to.x, to.z) - form.rotation.y, -PI, PI)
 		form.gaze = lerpf(form.gaze, clampf(turn, -1.15, 1.15), 1.0 - exp(-delta * 4.0))
-		form.gesture_left -= delta
-		form.gesture = "talk" if form.gesture_left > 0.0 else ""
+		form.talking -= delta
 		form.animate(one.about.state, 0.0, delta)
 
 

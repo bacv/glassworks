@@ -1,7 +1,9 @@
 mod chain;
 mod node;
 
+use ed25519_dalek::SigningKey;
 use glassworks_net::game::Game;
+use glassworks_net::judge::DEPTH;
 use glassworks_net::lan;
 use glassworks_net::session::{self, Session};
 use std::path::{Path, PathBuf};
@@ -14,6 +16,7 @@ pub trait GlassworksCoreModule: Send + 'static {
     fn status(&mut self) -> String;
     fn quit(&mut self) -> bool;
     fn dial(&mut self, address: String) -> String;
+    fn judge(&mut self, folder: String) -> String;
     fn on_context_ready(&mut self, _context: &RustModuleContext) {}
 }
 
@@ -57,7 +60,39 @@ fn command(dir: &Path) -> Command {
     command
 }
 
+fn secret(path: &Path) -> Result<String, String> {
+    use std::os::unix::fs::PermissionsExt;
+    let explain = |why: &dyn std::fmt::Display| format!("{}: {why}", path.display());
+    let mode = std::fs::metadata(path).map_err(|e| explain(&e))?.permissions().mode();
+    if mode & 0o077 != 0 {
+        return Err(explain(&"other users can read this secret, use chmod 600"));
+    }
+    std::fs::read_to_string(path).map_err(|e| explain(&e))
+}
+
+fn referee(session: &Arc<Session>, folder: &Path) -> Result<(), String> {
+    let answer = serde_json::from_str(&secret(&folder.join("answer.json"))?)
+        .map_err(|e| format!("answer.json: {e}"))?;
+    let key = hex::decode(secret(&folder.join("organiser"))?.trim())
+        .ok()
+        .and_then(|bytes| <[u8; 32]>::try_from(bytes).ok())
+        .ok_or("organiser: expected 32 bytes of hex")?;
+    let text = std::fs::read_to_string(folder.join("judge.json")).unwrap_or_default();
+    let setup: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+    let from = setup["from_slot"].as_u64().ok_or("judge.json: from_slot is missing")?;
+    let depth = setup["depth"].as_u64().map_or(DEPTH, |depth| depth as usize);
+    session.judge_with(answer, SigningKey::from_bytes(&key), chain::caller(), from, depth)
+}
+
 impl GlassworksCore {
+    fn try_judge(&mut self, folder: &str) -> Result<(), String> {
+        let session = self.session()?;
+        referee(&session, Path::new(folder.trim()))?;
+        let context = context().ok_or("the module has no context yet")?;
+        let file = Path::new(&context.instance_persistence_path).join("judge.txt");
+        std::fs::write(file, folder.trim()).map_err(|e| format!("cannot save the folder: {e}"))
+    }
+
     fn address(&mut self) -> String {
         if let Some(address) = &self.address {
             return address.clone();
@@ -114,6 +149,11 @@ impl GlassworksCore {
         if std::env::var_os("GLASSWORKS_FRIENDS").is_none() {
             session.dial(&self.address());
         }
+        if let Ok(folder) = std::fs::read_to_string(store.join("judge.txt")) {
+            if let Err(error) = referee(&session, Path::new(folder.trim())) {
+                eprintln!("glassworks_core: cannot judge: {error}");
+            }
+        }
         if let Err(error) = node::connect(&session, packets) {
             session.link(&format!("offline: {error}"));
         }
@@ -163,6 +203,10 @@ impl GlassworksCoreModule for GlassworksCore {
 
     fn dial(&mut self, address: String) -> String {
         self.try_dial(&address).err().unwrap_or_default()
+    }
+
+    fn judge(&mut self, folder: String) -> String {
+        self.try_judge(&folder).err().unwrap_or_else(|| "judging".to_owned())
     }
 }
 

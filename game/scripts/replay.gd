@@ -24,6 +24,8 @@ func note(raw: Dictionary) -> void:
 
 
 func name_of(raw: Dictionary) -> String:
+	if raw.get("k") == "bottle":
+		return "bottle %s" % JSON.stringify([raw.get("do"), raw.get("how"), raw.get("id"), raw.get("ids")])
 	return "chair %s" % raw.get("id") if raw.get("k") == "wreck" else "paint %d" % (main.paint.key(raw) if main.paint.sound(raw) else 0)
 
 
@@ -33,6 +35,7 @@ func collect() -> void:
 		queue.append({"k": "hold", "c": main.paint.held})
 	for id: String in main.wreck.broken:
 		queue.append({"k": "wreck", "id": id, "at": [0, 0, 0], "old": true})
+	queue.append_array(main.bottles.history())
 	var all: Array = main.paint.pieces.values()
 	for i in range(all.size() - 1, -1, -1):
 		queue.append(all[i].raw.merged({"old": true}))
@@ -46,7 +49,7 @@ func _process(delta: float) -> void:
 	since += delta
 	while queue and since > PACE:
 		var raw: Dictionary = queue.pop_front()
-		if raw.k != "hold" and heard.has(name_of(raw)):
+		if raw.k != "hold" and raw.get("old", false) and heard.has(name_of(raw)):
 			continue
 		since = 0.0
 		main.stones.news.append(raw)

@@ -54,7 +54,7 @@ func _ready() -> void:
 		tool("find", "List things that match a kind, colour, mark or room. All words must match.", {"words": {"type": "string", "description": "For example 'blue locker' or 'star canteen'"}}, ["words"]),
 		tool("say", "Speak. Your words are heard near you and shown in the chat.", {"text": {"type": "string"}}, ["text"]),
 		tool("listen", "Wait for something new: chat, finished work, players who come or go.", {"seconds": {"type": "number", "description": "How long to wait at most, default 20, up to 50"}}),
-		tool("throw_stone", "Throw a stone at a thing or a window near you. Breaks glass.", {"target": {"type": "string", "description": "An id, 'window', or 'x,y,z'"}}, ["target"]),
+		tool("throw_stone", "Throw a stone at a thing or a window near you. Breaks glass.", {"target": {"type": "string", "description": "An id, 'window', 'bottle', or 'x,y,z'"}}, ["target"]),
 		tool("set_name", "Choose the name others see above you.", {"name": {"type": "string"}}, ["name"]),
 	]
 	var error := server.listen(port, "127.0.0.1")
@@ -456,6 +456,14 @@ func throw(target: String) -> Dictionary:
 	elif target.count(",") == 2:
 		var p := target.split(",")
 		goal = Vector3(float(p[0]), float(p[1]), float(p[2]))
+	elif target == "bottle":
+		var least := 12.0
+		for id: int in main.bottles.all:
+			var one: Dictionary = main.bottles.all[id]
+			var middle: Vector3 = one.box.get_center()
+			if one.state in ["whole", "set"] and middle.distance_to(from) < least and main.player.cast(from, middle).is_empty():
+				least = middle.distance_to(from)
+				goal = middle
 	else:
 		var least := 22.0
 		for id in main.glass.panes.size():
@@ -465,7 +473,7 @@ func throw(target: String) -> Dictionary:
 				least = d
 				goal = pane.middle
 	if not goal.is_finite():
-		return words("You see no window to throw at from here.", true)
+		return words("You see nothing like that to throw at from here.", true)
 	mate.turn_to(goal)
 	main.stones.throw(from, goal, true)
 	return words("You throw a stone.")

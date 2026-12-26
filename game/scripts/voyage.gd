@@ -55,6 +55,7 @@ func run() -> void:
 	await ticks(60 * 6)
 	check("the companion keeps up", mate.global_position.distance_to(player.global_position) < 6.0, mate.global_position.distance_to(player.global_position))
 	var sat := 0
+	print("seats ", dunes.seats.map(func(seat: Dictionary) -> float: return snappedf(seat.at.y, 0.01)))
 	for seat: Dictionary in dunes.seats:
 		await stand(seat.at + Vector3(sin(seat.yaw), 0.1, cos(seat.yaw)) * 0.75, seat.yaw + PI, -0.5)
 		player.stood = Vector3.ZERO

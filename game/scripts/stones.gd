@@ -103,14 +103,20 @@ func aim() -> void:
 	var camera: Camera3D = main.player.camera
 	var ahead := -camera.global_basis.z
 	var from: Vector3 = main.player.global_position + Vector3(0, 1.5, 0) + ahead * 0.35
+	main.player.body.rotation.y = atan2(ahead.x, ahead.z)
+	throw(from, goal_ahead(ahead), true)
+
+
+func goal_ahead(ahead: Vector3) -> Vector3:
+	var camera: Camera3D = main.player.camera
 	var goal := camera.global_position + ahead * 30.0
 	var query := PhysicsRayQueryParameters3D.create(camera.global_position + ahead * 3.4, goal, 1 | Glass.LAYER)
 	query.exclude = [main.player.get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty():
 		goal = hit.position
-	main.player.body.rotation.y = atan2(ahead.x, ahead.z)
-	throw(from, goal, true)
+	var bottle: Dictionary = main.bottles.strike(camera.global_position + ahead * 3.0, goal)
+	return bottle.at if bottle else goal
 
 
 func throw(from: Vector3, goal: Vector3, mine: bool) -> void:
@@ -152,6 +158,13 @@ func _physics_process(delta: float) -> void:
 				news.append({"k": "pane", "id": pane.id, "at": cut(pane.at), "speed": cut(one.speed)})
 			one.at = pane.at + one.speed.normalized() * 0.03
 			one.speed *= 0.72
+			one.node.position = one.at
+			continue
+		var bottle: Dictionary = main.bottles.strike(one.at, end)
+		if bottle and one.speed.length() > 2.5:
+			main.bottles.shatter(bottle.id, bottle.at, one.speed, one.mine)
+			one.at = bottle.at
+			one.speed *= 0.8
 			one.node.position = one.at
 			continue
 		if wall.is_empty():
@@ -199,6 +212,10 @@ func hear(raw: Variant, from := "") -> void:
 		"paint":
 			main.replay.note(raw)
 			main.paint.keep(raw)
+			return
+		"bottle":
+			main.replay.note(raw)
+			main.bottles.hear(raw, from)
 			return
 		"line":
 			main.folk.hear(raw)
