@@ -18,7 +18,7 @@ const ALL := [
 	["break", "Look at a chair and click the left mouse button to break it. A thrown stone breaks it too."],
 	["paint", "Take a spray can with E. Hold the left mouse button to paint on a wall, and press Q to put the can away."],
 	["person", "Somebody sits by the fire at the tent in the north-west. Walk up and press E to talk."],
-	["dunes", "A path leads through the gap in the fence behind the tent. Press E there to walk to the dunes and the sea."],
+	["dunes", "A faint path starts at the gap in the fence behind the tent and winds north-west, deep into the forest. Follow it to the signpost at its end and press E there to walk to the dunes and the sea."],
 	["tunnel", "An old tunnel runs under the factory. Its two hatches are hidden in the woods, one in the west behind the gap in the fence, one far in the south. Give hints, do not lead there at once. Press E on a hatch to climb down. F is the lamp."],
 	["rod", "In the tunnel there is a workshop with glowing glass rods. Take one with E, click to swing it, and press Q to put it away."],
 	["dance", "Press B to dance. There is a radio on a crate in the Furnace Hall: press E there to change the tune. Everybody near hears it."],

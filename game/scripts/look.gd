@@ -113,6 +113,7 @@ static func bind_globals() -> void:
 func _enter_tree() -> void:
 	bind_globals()
 	Burrow.bind(Under.AT)
+	Trail.bind()
 
 
 func _ready() -> void:

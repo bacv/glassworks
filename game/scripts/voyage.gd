@@ -30,15 +30,16 @@ func run() -> void:
 	while not mate.ready_to_walk:
 		await get_tree().physics_frame
 	player.driven = true
-	await stand(Dunes.HOME + Vector3(0, 0.6, 0), PI / 2.0)
+	await stand(Vector3(-37.4, 0.6, -80.4), PI / 2.0)
 	check("stands in the gap of the fence", player.grounded, player.global_position)
-	player.wish = Vector2(0, -1)
-	for i in 240:
-		await get_tree().physics_frame
-		main.use.look()
-		if main.use.now.get("text", "") == "Walk to the dunes":
-			break
-	player.wish = Vector2.ZERO
+	main.use.look()
+	check("the fence itself no longer leads there", main.use.now.get("text", "") != "Walk to the dunes", main.use.words())
+	var lost: Array = []
+	for p in Trail.points():
+		if not await walk_to(Vector3(p.x, 0, p.y)):
+			lost.append(p)
+	check("the trail can be walked to its end", lost.is_empty(), lost)
+	main.use.look()
 	check("the path offers the dunes", main.use.now.get("text", "") == "Walk to the dunes", [player.global_position, main.use.words()])
 	await mcp.run("follow", {"on": true})
 	main.use.use()
@@ -117,7 +118,7 @@ func run() -> void:
 	check("the way back is offered", main.use.now.get("text", "") == "Walk back to the factory", main.use.words())
 	main.use.use()
 	await arrive(false)
-	check("is back at the fence", player.grounded and player.global_position.distance_to(Dunes.HOME) < 1.5, player.global_position)
+	check("is back at the end of the trail", player.grounded and player.global_position.distance_to(Dunes.HOME) < 1.5, player.global_position)
 	check("the factory is there again", main.look.visible and main.look.sun.visible and not dunes.map.visible and player.camera.environment == null and player.camera.far == 260.0, main.look.visible)
 	main.crew.hear({"id": "far", "name": "Mia", "path": [[AT.x + 6.0, 0.6, -60.0, 0.0, 0, 0.0]], "times": [200]})
 	await ticks(5)
@@ -131,11 +132,33 @@ func run() -> void:
 	get_tree().quit(1 if failures else 0)
 
 
+
+func walk_to(goal: Vector3) -> bool:
+	var player: Player = main.player
+	for i in 400:
+		var way := goal - player.global_position
+		way.y = 0
+		if way.length() < 0.5:
+			player.wish = Vector2.ZERO
+			return true
+		player.yaw = atan2(-way.x, -way.z)
+		player.wish = Vector2(0, -1)
+		await get_tree().physics_frame
+	player.wish = Vector2.ZERO
+	return false
+
+
 func pictures(folder: String) -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	main.open_menu(false)
-	await stand(Dunes.HOME + Vector3(1.0, 0.6, 0), PI / 2.0)
-	await shot(folder, "path", Vector3(-35.5, 1.9, -79.0), Vector3(-41.5, 1.0, -79.4))
+	await stand(Vector3(-84.6, 0.6, -128.0), 0.6)
+	if main.argument("only") == "path":
+		await shot(folder, "path1", Vector3(-36.0, 1.7, -79.8), Vector3(-46.0, 0.0, -85.4))
+		await shot(folder, "path2", Vector3(-48.6, 1.7, -90.5), Vector3(-54.0, 0.0, -100.6))
+		await shot(folder, "path3", Vector3(-62.0, 1.6, -106.4), Vector3(-72.0, 0.0, -116.6))
+		await shot(folder, "path4", Vector3(-81.6, 1.7, -122.6), Vector3(-86.6, 0.7, -127.2))
+		get_tree().quit()
+		return
 	main.dunes.travel(true)
 	await arrive(true)
 	if main.argument("only") == "mg":

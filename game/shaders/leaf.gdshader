@@ -24,6 +24,9 @@ void fragment() {
 	if (world.y > 0.07 && world.y < 1.6 && abs(world.x - mown.x) < mown.z && abs(world.z - mown.y) < mown.w) {
 		discard;
 	}
+	if (world.y < 1.3 && trail_away(world) < 0.55) {
+		discard;
+	}
 	vec4 t = texture(albedo_map, UV);
 	t.rgb = seen(t.rgb);
 	vec2 texel = UV * vec2(textureSize(albedo_map, 0));

@@ -89,7 +89,7 @@ func run() -> void:
 	check("the hatches lie on the ground", absf(trap.y) < 1.0 and absf(wood.y) < 1.5, [wood, trap])
 	player.edge = Rect2(-1000, -1000, 2000, 2000)
 	check("the hatch in the south woods can be opened", await offered("Climb down", trap + Vector3(0, 0.15, 0), trap + Vector3(-1.2, 0.1, 0)), main.use.words())
-	await stand(Dunes.HOME, 0.0)
+	await stand(Vector3(-38.6, 0.0, -80.0), 0.0)
 	var there := true
 	for p: Vector3 in [Vector3(-46, 0, -79.5), Vector3(-55, 0, -76), wood + Vector3(-1.2, 0, 0.6)]:
 		there = there and await walk_to(p)

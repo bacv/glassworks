@@ -88,6 +88,25 @@ float canopy(vec3 p) {
 	return smoothstep(0.0, 15.0, beyond_site(p));
 }
 
+global uniform sampler2D trail_map : repeat_disable, filter_linear;
+global uniform vec4 trail_area;
+
+float trail_away(vec3 p) {
+	vec2 u = (p.xz - trail_area.xy) / trail_area.zw;
+	return max(abs(u.x - 0.5), abs(u.y - 0.5)) < 0.499 ? textureLod(trail_map, u, 0.0).r * 4.0 : 4.0;
+}
+
+vec3 trodden(vec3 albedo, vec3 p, float up) {
+	float d = trail_away(p);
+	if (d > 1.6 || p.y > 1.6) {
+		return albedo;
+	}
+	float ragged = (forest_noise(p.xz * 1.3) - 0.5) * 0.7 + (forest_noise(p.xz * 5.1) - 0.5) * 0.35;
+	float worn = (1.0 - smoothstep(0.35, 0.95, d + ragged)) * mix(0.6, 1.0, forest_noise(p.xz * 0.33 + 9.0)) * smoothstep(0.5, 0.8, up);
+	vec3 earth = mix(vec3(0.150, 0.112, 0.072), vec3(0.30, 0.235, 0.16), canopy(p)) * (0.7 + 0.6 * forest_noise(p.xz * 13.0));
+	return mix(albedo, earth, worn * mix(0.7, 0.62, canopy(p)));
+}
+
 global uniform sampler2D crown_map : repeat_disable, filter_linear;
 global uniform sampler2D dapple_map : repeat_enable, filter_linear_mipmap;
 global uniform vec4 crown_area;

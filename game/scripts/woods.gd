@@ -354,6 +354,8 @@ func in_the_way(p: Vector2, kind: int) -> bool:
 	for keep: Vector3 in [Explorer.IDOL, Under.HATCH, Under.TRAP]:
 		if p.distance_to(Vector2(keep.x, keep.z)) < 1.6 + kind * 1.1:
 			return true
+	if Trail.away(p) < 0.75 + kind * 0.9:
+		return true
 	if kind > 0:
 		for i in Explorer.ROUTE.size() - 1:
 			if Geometry2D.get_closest_point_to_segment(p, Explorer.ROUTE[i], Explorer.ROUTE[i + 1]).distance_to(p) < 0.6 + kind * 0.9:

@@ -94,6 +94,7 @@ void fragment() {
 		float tuft = value_noise(world.xz * 5.5) * 0.5 + value_noise(world.xz * 17.0) * 0.5;
 		vec3 turf = mix(vec3(0.34, 0.42, 0.30), vec3(0.80, 0.74, 0.58), smoothstep(0.30, 0.72, worn)) * mix(0.60, 1.25, tuft);
 		albedo *= mix(vec3(1.0), turf, lawn);
+		albedo = trodden(albedo, world, n.y);
 	}
 	float g = mix(gloss, 0.85, puddle * wet);
 	vec3 r = reflect(-view, n);

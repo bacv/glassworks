@@ -7,8 +7,9 @@ const Ladders := preload("res://scripts/ladders.gd")
 const MAP := "res://maps/dunes/map.tscn"
 const AT := Vector3(700, 0, 0)
 const SIDE := 400.0
-const PATH := Vector3(-41.5, 0.0, -80.0)
-const HOME := Vector3(-38.6, 0.0, -80.0)
+const PATH := Vector3(-85.5, 0.0, -126.8)
+const HOME := Vector3(-82.0, 0.0, -123.2)
+const HOMEWARD := -2.9
 const LANDING := AT + Vector3(-0.2, 2.7, 98.5)
 const BACK := AT + Vector3(4.0, 2.65, 103.4)
 const NEAR := 2.4
@@ -50,7 +51,7 @@ func _ready() -> void:
 	curtain.visible = false
 	layer.add_child(curtain)
 	main.use.extra.append(offer)
-	sign_post.call_deferred(Vector3(-40.2, 0, -78.3), PI / 2.0, "To the dunes")
+	sign_post.call_deferred(Vector3(-87.0, 0, -127.6), 0.95, "To the dunes")
 
 
 func sign_post(at: Vector3, turn: float, text: String) -> void:
@@ -226,7 +227,7 @@ func arrive(there: bool, at := Vector3.INF, yaw := INF) -> void:
 	var hit := player.cast(spot + Vector3(0, 3, 0), spot - Vector3(0, 4, 0))
 	if not hit.is_empty():
 		spot.y = hit.position.y
-	player.place(spot + Vector3(0, 0.06, 0), yaw if is_finite(yaw) else (0.17 if there else -PI / 2.0))
+	player.place(spot + Vector3(0, 0.06, 0), yaw if is_finite(yaw) else (0.17 if there else HOMEWARD))
 	if main.mate and main.mate.follows and main.mate.whom.is_empty():
 		if at.is_finite():
 			main.mate.jump(at + Vector3(0.9, 0, 0.4))
