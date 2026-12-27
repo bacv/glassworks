@@ -33,12 +33,16 @@ func run() -> void:
 		get_tree().quit(1)
 		return
 	check("the wallet is shown", await until(func() -> bool: return "Your wallet has" in main.purse, 40.0), main.purse)
-	var thing: Dictionary = main.hunt.world.items[0]
+	var thing: Dictionary = main.hunt.by_id[main.argument("item")] if main.argument("item") else main.hunt.world.items[0]
 	main.link.send({"t": "inspect", "item": main.hunt.by_id[thing.id].hash})
 	check("the item is worked", await until(func() -> bool: return main.hunt.results.get(thing.id, "") == "worked", 90.0), thing.id)
 	main.claim([thing.id])
 	check("the claim is paid", await until(func() -> bool: return told("you paid"), 60.0), main.purse)
-	check("the claim is final", await until(func() -> bool: return told("final on the chain"), 600.0), main.hunt.results.get(thing.id, ""))
+	if main.argument("judged"):
+		check("the claim is in the chain", await until(func() -> bool: return told("your claim is in the chain"), 1800.0), main.hunt.results.get(thing.id, ""))
+		check("the referee answers", await until(func() -> bool: return main.hunt.results.get(thing.id, "") == "empty", 1200.0), main.hunt.results.get(thing.id, ""))
+	else:
+		check("the claim is final", await until(func() -> bool: return told("final on the chain"), 600.0), main.hunt.results.get(thing.id, ""))
 	await until(func() -> bool: return "The last one cost" in main.purse, 20.0)
 	check("the fee is known afterwards", "The last one cost" in main.purse, main.purse)
 	print("PAY %s" % ("FAILED" if failed else "DONE"))

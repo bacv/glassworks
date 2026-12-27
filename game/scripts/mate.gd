@@ -3,6 +3,7 @@ extends Node3D
 
 signal arrived(how: String)
 
+const NAME := "user://agent.name"
 const PACE := 2.6
 const HURRY := 4.6
 const CLIMB := 1.9
@@ -41,6 +42,8 @@ var ready_to_walk := false
 
 
 func _ready() -> void:
+	if FileAccess.file_exists(NAME):
+		called = FileAccess.get_file_as_string(NAME).strip_edges().left(16)
 	body = Body.new(Color(0.45, 0.85, 0.95))
 	add_child(body)
 	tag = Label3D.new()

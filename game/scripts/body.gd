@@ -1,25 +1,58 @@
 class_name Body
 extends Node3D
 
+const FAR := 30.0
+
 var parts := {}
 var rest := {}
 var phase := 0.0
 var pose := {}
 var gaze := 0.0
 var talking := 0.0
+var jiggle: Springs
+var tone := Color.WHITE
+var frame: Node3D
+var given: Array = []
 
 
-func _init(tint := Color.WHITE) -> void:
-	var scene: Node3D = load("res://world/actor.glb").instantiate()
-	add_child(scene)
-	var material := ShaderMaterial.new()
-	material.shader = load("res://shaders/actor.gdshader")
-	material.set_shader_parameter("tint", tint)
-	material.set_shader_parameter("cloth", 1.0)
-	for node: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+func _init(tint := Color.WHITE, woman := false) -> void:
+	tone = tint
+	wear(woman)
+
+
+func wear(woman: bool) -> void:
+	var held: Array = given.filter(func(one: Variant) -> bool: return is_instance_valid(one) and not one.is_queued_for_deletion())
+	for thing: Node3D in held:
+		thing.get_parent().remove_child(thing)
+	for old: Node in [frame, jiggle]:
+		if old:
+			remove_child(old)
+			old.queue_free()
+	jiggle = null
+	parts = {}
+	rest = {}
+	frame = load("res://world/actor_f.glb" if woman else "res://world/actor.glb").instantiate()
+	add_child(frame)
+	var skins := {}
+	var shared := ShaderMaterial.new()
+	for node: MeshInstance3D in frame.find_children("*", "MeshInstance3D", true, false):
+		var material := ShaderMaterial.new() if woman else shared
+		material.shader = load("res://shaders/actor_f.gdshader" if woman else "res://shaders/actor.gdshader")
+		material.set_shader_parameter("tint", tone)
+		if woman:
+			material.set_shader_parameter("paint_map", load("res://world/actor_f.png"))
+		else:
+			material.set_shader_parameter("cloth", 1.0)
 		node.material_override = material
+		skins[String(node.name)] = material
 		parts[String(node.name)] = node
 		rest[String(node.name)] = node.position
+	if woman:
+		jiggle = Springs.new(parts, skins)
+		add_child(jiggle)
+	for thing: Node3D in held:
+		parts["ForeArmR"].add_child(thing)
+	given = held
 
 
 func swing(part: String, x: float, z := 0.0, y := 0.0) -> void:
@@ -28,6 +61,8 @@ func swing(part: String, x: float, z := 0.0, y := 0.0) -> void:
 
 func give(thing: Node3D) -> void:
 	parts["ForeArmR"].add_child(thing)
+	given = given.filter(func(one: Variant) -> bool: return is_instance_valid(one))
+	given.append(thing)
 	thing.rotation.x = PI / 2.0
 	thing.position = Vector3(0, -0.29, -0.06)
 
@@ -121,3 +156,9 @@ func animate(state: String, speed: float, delta: float) -> void:
 		node.rotation = node.rotation.lerp(target, blend)
 	var pelvis: Node3D = parts["Pelvis"]
 	pelvis.position.y = lerpf(pelvis.position.y, rest["Pelvis"].y + drop, blend)
+	if jiggle:
+		var eye := get_viewport().get_camera_3d() if is_inside_tree() else null
+		if eye and eye.global_position.distance_to(global_position) > FAR:
+			jiggle.reset()
+		else:
+			jiggle.step(delta, state == "sit")

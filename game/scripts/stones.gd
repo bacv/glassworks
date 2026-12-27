@@ -217,6 +217,11 @@ func hear(raw: Variant, from := "") -> void:
 			main.replay.note(raw)
 			main.bottles.hear(raw, from)
 			return
+		"look":
+			var strength: Variant = raw.get("j")
+			if main.crew.people.has(from) and raw.get("w") is bool and (strength is float or strength is int) and is_finite(strength):
+				main.dress(main.crew.people[from].body, raw.w, strength)
+			return
 		"line":
 			main.folk.hear(raw)
 			return

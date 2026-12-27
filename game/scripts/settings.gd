@@ -5,7 +5,7 @@ const FILE := "user://settings.cfg"
 
 signal changed(key: String, value: Variant)
 
-var values := {"volume": 0.8, "mouse": 1.0, "quality": 0, "ps1": false, "fullscreen": false, "speech": true, "agent": false}
+var values := {"volume": 0.8, "mouse": 1.0, "quality": 0, "ps1": false, "fullscreen": false, "speech": true, "agent": false, "woman": false, "jiggle": 3.5}
 var saved := true
 
 

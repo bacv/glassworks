@@ -270,6 +270,9 @@ func run(called: String, a: Dictionary) -> Dictionary:
 			if wanted:
 				mate.called = wanted
 				mate.tag.text = wanted
+				var out := FileAccess.open(Mate.NAME, FileAccess.WRITE)
+				if out:
+					out.store_string(wanted)
 			return words("You are %s." % mate.called)
 	return words("There is no such tool.", true)
 
@@ -303,7 +306,7 @@ func centre(thing: Dictionary) -> Vector3:
 
 
 func look(reach: float) -> String:
-	var out: PackedStringArray = ["You are in the %s at x %.1f, height %.1f, z %.1f and face %s." % [whereabouts(mate.global_position), mate.global_position.x, mate.global_position.y, mate.global_position.z, facing(mate.body.global_basis.z)]]
+	var out: PackedStringArray = ["You are %s. You are in the %s at x %.1f, height %.1f, z %.1f and face %s." % [mate.called, whereabouts(mate.global_position), mate.global_position.x, mate.global_position.y, mate.global_position.z, facing(mate.body.global_basis.z)]]
 	var player: Player = main.player
 	out.append("Your teammate is in the %s, %s%s." % [whereabouts(player.global_position), bearing(player.global_position), ", looking at %s (%s)" % [player.target.name, player.target.id] if not player.target.is_empty() else ""])
 	for id: String in main.crew.people:

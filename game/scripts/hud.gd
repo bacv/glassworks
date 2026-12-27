@@ -30,6 +30,7 @@ var menu: PanelContainer
 var claims: VBoxContainer
 var purse: Label
 var settings: Settings
+var dot: Panel
 var controls := {}
 var called: LineEdit
 var network: Label
@@ -48,6 +49,18 @@ func _ready() -> void:
 	corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	compass = label(18, PALE)
 	compass.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 18)
+	dot = Panel.new()
+	var round_one := StyleBoxFlat.new()
+	round_one.bg_color = Color(PALE, 0.8)
+	round_one.set_corner_radius_all(3)
+	round_one.set_border_width_all(1)
+	round_one.border_color = Color(0, 0, 0, 0.55)
+	dot.add_theme_stylebox_override("panel", round_one)
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dot.custom_minimum_size = Vector2(6, 6)
+	add_child(dot)
+	dot.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	dot.visible = false
 	toast = label(24, PALE)
 	toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 90)
 	build_paper()
@@ -230,6 +243,8 @@ func build_menu() -> void:
 	setting(grid, "speech", "Read chat aloud", switch("speech"))
 	setting(grid, "mouse", "Mouse speed", slider("mouse", 0.3, 2.5))
 	setting(grid, "fullscreen", "Full screen (F11)", switch("fullscreen"))
+	setting(grid, "woman", "Play as a woman", switch("woman"))
+	setting(grid, "jiggle", "Jiggle", slider("jiggle", 0.0, 6.0))
 	setting(grid, "ps1", "Old console look", switch("ps1"))
 	setting(grid, "agent", "Let my AI agent join me (MCP)", switch("agent"))
 	settings.changed.connect(show_setting)
@@ -389,6 +404,7 @@ func show_thing(thing: Dictionary, share: float) -> void:
 func _process(delta: float) -> void:
 	toast_left = maxf(0.0, toast_left - delta)
 	toast.modulate.a = clampf(toast_left, 0.0, 1.0)
+	dot.visible = not busy() and not paper.visible
 
 
 func busy() -> bool:

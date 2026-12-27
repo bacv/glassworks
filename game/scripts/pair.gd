@@ -36,6 +36,8 @@ func early() -> void:
 	for i in 60:
 		main.paint.dab(Vector3(3.0 + i * 0.05, 1.5 + 0.2 * sin(i * 0.3), -9.99), Vector3.BACK)
 	main.paint.finish()
+	main.settings.put("woman", true)
+	main.settings.put("jiggle", 2.0)
 	main.bottles.shatter(400, main.bottles.all[400].box.get_center(), Vector3.FORWARD, true)
 	main.bottles.take(10)
 	main.bottles.put_down()
@@ -64,6 +66,7 @@ func early() -> void:
 
 func late() -> void:
 	check("meets the other", await until(func() -> bool: return not other().is_empty(), 60.0), main.crew.people.size())
+	check("sees the other as a woman", await until(func() -> bool: return other().body.jiggle != null and is_equal_approx(other().body.jiggle.strength, 2.0), 30.0), other().body.jiggle)
 	check("hears of the chair broken before", await until(func() -> bool: return main.wreck.broken.has(FIRST), 30.0), main.wreck.broken)
 	check("sees the paint from before", await until(func() -> bool: return main.paint.pieces.size() >= 4, 30.0), main.paint.pieces.size())
 	check("knows the glass broken before", await until(func() -> bool: return main.bottles.all[400].state == "broken", 30.0), main.bottles.all[400].state)

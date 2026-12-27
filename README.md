@@ -43,6 +43,8 @@ not learn each other's address. Everybody needs the same server and version 0.4.
 With a private network such as WireGuard between you, no server is needed: enter the address of one friend instead. One is enough, because players
 tell each other about the others on that network. The firewall must let UDP ports 47806 to 47813 in.
 
+In the menu, "Play as a woman" changes your body for everybody who sees you, and "Jiggle" sets how much it moves: 1 is natural, 3.5 is a lot.
+
 The page then says "Game server: connected", and the menu in the game says to how many players the connection is fast. Chat and claims
 always go over Logos.
 

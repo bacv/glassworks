@@ -150,7 +150,7 @@ func run() -> void:
 		main.stones.hear(bad, "x")
 	check("nonsense is ignored", main.paint.pieces.size() == count + 1, main.paint.pieces.size())
 	main.replay.collect()
-	check("a newcomer is told everything", main.replay.queue.size() == 1 + wreck.broken.size() + main.paint.pieces.size(), main.replay.queue.size())
+	check("a newcomer is told everything", main.replay.queue.size() == 1 + int(main.settings.values.woman) + wreck.broken.size() + main.paint.pieces.size(), main.replay.queue.size())
 	main.paint.hold(-1)
 	await stand(Vector3(-34.2, 0.3, -79.6), -0.1, -0.7)
 	main.use.look()

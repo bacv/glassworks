@@ -3,12 +3,15 @@ extends Node
 
 const PACE := 0.35
 const QUIET := 6.0
+const AGAIN := 30.0
 
 var main: Node3D
 var queue: Array = []
 var heard := {}
 var wait := -1.0
 var since := 0.0
+var outfit := -1.0
+var shown := false
 
 
 func _ready() -> void:
@@ -16,6 +19,15 @@ func _ready() -> void:
 		if not who.ends_with("(agent)"):
 			wait = randf_range(2.0, 2.0 + QUIET)
 			heard.clear())
+
+
+func dress() -> void:
+	if shown or main.settings.values.woman:
+		outfit = 0.5
+
+
+func look() -> Dictionary:
+	return {"k": "look", "w": main.settings.values.woman, "j": snappedf(main.settings.values.jiggle, 0.05)}
 
 
 func note(raw: Dictionary) -> void:
@@ -31,6 +43,8 @@ func name_of(raw: Dictionary) -> String:
 
 func collect() -> void:
 	queue.clear()
+	if main.settings.values.woman:
+		queue.append(look())
 	if main.paint.held >= 0:
 		queue.append({"k": "hold", "c": main.paint.held})
 	for id: String in main.wreck.broken:
@@ -46,6 +60,12 @@ func _process(delta: float) -> void:
 		wait -= delta
 		if wait <= 0.0:
 			collect()
+	if outfit > 0.0:
+		outfit -= delta
+		if outfit <= 0.0:
+			main.stones.news.append(look())
+			shown = main.settings.values.woman
+			outfit = AGAIN if shown else -1.0
 	since += delta
 	while queue and since > PACE:
 		var raw: Dictionary = queue.pop_front()

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::io::Read;
 use std::path::PathBuf;
 
-pub const MAX_FEE: u64 = 10_000;
+pub const MAX_FEE: u64 = 50_000;
 const GONE: u32 = 12;
 const TRIES: u32 = 100;
 const BLIND_SLOTS: u64 = 120;
@@ -263,7 +263,11 @@ impl Payer {
         let funded = self
             .ask("wallet_fund_tx", json!([request]))
             .map_err(|why| {
-                if balance < MAX_FEE && why.contains("enough funds") {
+                if why.contains("exceeds max_tx_fee") {
+                    Refused::Never(format!(
+                        "the network asks for more than the limit of {MAX_FEE}: {why}"
+                    ))
+                } else if balance < MAX_FEE && why.contains("enough funds") {
                     Refused::Never(why)
                 } else {
                     Refused::Later(why)
@@ -595,6 +599,9 @@ mod tests {
                 "wallet_fund_tx" => {
                     self.funded += 1;
                     let request: Value = serde_json::from_str(args[0].as_str().unwrap()).unwrap();
+                    if self.fee > request["max_tx_fee"].as_u64().unwrap() {
+                        return Err(format!("tx_fee({}) exceeds max_tx_fee", self.fee));
+                    }
                     let (id, value) = self.notes.iter().next().ok_or("Insufficient funds")?;
                     json!({"funded_tx": {"ops": [request["tx_builder"]["mantle_tx"]["ops"][0],
                         {"opcode": 0, "payload": {"inputs": [id], "outputs": [{"value": value - self.fee, "pk": WALLET}]}}]},

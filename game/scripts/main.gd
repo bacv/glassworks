@@ -54,6 +54,11 @@ func _ready() -> void:
 	places = JSON.parse_string(FileAccess.get_file_as_string("res://world/factory.json")).places
 	bind_keys()
 	DisplayServer.window_set_title("Glassworks")
+	if argument("run") == "jiggle":
+		set_process(false)
+		set_process_unhandled_input(false)
+		add_child(load("res://scripts/jiggle.gd").new())
+		return
 	settings = Settings.new(not argument("shots") and not argument("run"))
 	Look.mode = argument("look", "baked")
 	look = Look.new()
@@ -140,6 +145,8 @@ func _ready() -> void:
 	settings.changed.connect(on_setting)
 	settings.values.quality = ["automatic", "low", "medium", "high"].find(argument("quality", "high")) if argument("quality") or argument("shots") else settings.values.quality
 	settings.values.agent = settings.values.agent or argument("agent") != "" and argument("agent").get_slice(":", 1) in [argument("role"), argument("agent")]
+	settings.values.woman = settings.values.woman or argument("body") == "woman"
+	settings.values.jiggle = argument("jiggle", str(settings.values.jiggle)).to_float()
 	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
 	settings.announce()
 	var helper := "studio" if argument("shots") else argument("run")
@@ -183,6 +190,9 @@ func on_setting(key: String, value: Variant) -> void:
 			set_ps1(value)
 		"agent":
 			open_door(value)
+		"woman", "jiggle":
+			dress(player.body, settings.values.woman, settings.values.jiggle)
+			replay.dress()
 		"mouse":
 			player.turning = value
 		"volume":
@@ -192,6 +202,13 @@ func on_setting(key: String, value: Variant) -> void:
 		"fullscreen":
 			if DisplayServer.get_name() != "headless" and not argument("shots") and not argument("run"):
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if value else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+func dress(body: Body, woman: bool, strength: float) -> void:
+	if woman != (body.jiggle != null):
+		body.wear(woman)
+	if body.jiggle:
+		body.jiggle.strength = clampf(strength, 0.0, 6.0)
 
 
 func open_door(on: bool) -> void:
