@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [master]
-    tags: ['v*']
+    tags: ['v[0-9]*']
 
 concurrency:
   group: lgx-${{ github.ref }}
@@ -65,11 +65,16 @@ jobs:
           game=$RUNNER_TEMP/try/variants/${{ matrix.variant }}/game
           du -sm "$RUNNER_TEMP"/try/*
           engine=$game/godot
-          [ -d "$game/Godot.app" ] && engine=$game/Godot.app/Contents/MacOS/Godot
-          printf '1\t3\t%s\thəlˈO, ðɪs ɪz ðə ɡlˈæswˌɜɹks spˈikɪŋ.\n' "$RUNNER_TEMP/said.wav" | "$game/voice/mouth" "$shared/voice" 2 | tee said.txt
-          grep -q "^made 1 " said.txt
-          "$engine" --headless --main-pack "$pack" --fixed-fps 60 -- --run=clues > clues.txt 2>&1 || { grep -E "FAIL|ERROR" clues.txt | head -40; exit 1; }
+          beside=$game/godot.pck
+          if [ -d "$game/Godot.app" ]; then
+            engine=$game/Godot.app/Contents/MacOS/godot
+            beside=$game/Godot.app/Contents/Resources/godot.pck
+          fi
+          ln -s "$pack" "$beside"
+          "$engine" --headless --audio-driver Dummy --fixed-fps 60 -- --run=clues > clues.txt 2>&1 || { grep -E "FAIL|ERROR" clues.txt | head -40; exit 1; }
           grep "^CLUES OK" clues.txt
+          "$engine" --headless --audio-driver Dummy -- --run=fetch > fetch.txt 2>&1 || { tail -40 fetch.txt; exit 1; }
+          grep -E "^(VOICE|FETCH)" fetch.txt
         timeout-minutes: 20
 
       - uses: actions/upload-artifact@v4
