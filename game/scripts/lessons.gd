@@ -5,7 +5,8 @@ const ALL := [
 	["walk", "Walk with W A S D and look round with the mouse."],
 	["run", "Hold Shift to run."],
 	["read", "Stand before a note, graffiti or scrawl on a wall and press E to read it. It goes into the notebook."],
-	["notebook", "Press Tab to open the notebook with everything the team has read."],
+	["notebook", "Press Tab to open the notebook. Leads shows the five locks and the notes about each, with hints in three steps and a button that puts a lock on the compass. Suspects counts which things fit what the player makes of the clues."],
+	["lock", "Open one of the five locks. Each keeps one true clue about the treasure, and the notes on the walls tell how it opens. Unread notes glint from close by."],
 	["jump", "Press Space to jump."],
 	["climb", "Jump at a crate, a bench or a window sill to climb onto it. There is also a ladder in the Furnace Hall."],
 	["inspect", "Stand before a thing and press E. The computer then works on it with one core for about ten seconds. Without this work nobody can claim it. The work goes on while you walk away."],
@@ -31,7 +32,7 @@ const STORY := """Glassworks is a treasure hunt for several people in an abandon
 
 THE GOAL. One of the 217 things in the factory hides the treasure, the heart of the glassworks. Find out which one, inspect it, and be the first to claim it.
 
-THE CLUES. There are 30 notes, graffiti and scrawls on the walls. About six are true, begin with "Treasure:" and describe the thing: the room it is in, what kind of thing it is, its colour, the chalk mark on it, and in which half of the room it stands. They are riddles. The rest are nonsense, left by workers. Several true clues together leave only one thing. The sun rises in the east; now, late in the afternoon, it stands in the south-west.
+THE CLUES. The night shift locked away what it knew in five places: writing in milk on the west wall of the Warehouse that only shows under the hand lamp, three batch levers with a wheel in the Batch House, five singing glasses in the Cutting Shop, a stopped clock in the Canteen and a safe in the Foreman's Office. Each keeps a true clue about the thing: the room it is in, what kind of thing it is, its colour, the chalk mark on it, or in which half of the room it stands. The clues are riddles. There are 30 notes, graffiti and scrawls on the walls. About twenty tell how to open the locks, the rest are scribbles left by workers. A lock that one player opens is open for everybody, but each player has to read the paper inside. Let your teammate work the locks out; you can turn dials and strike glasses with use when they ask. Several true clues together leave only one thing. The sun rises in the east; now, late in the afternoon, it stands in the south-west.
 
 THE WORK. Before a thing can be claimed, the player's computer must work on it: a calculation on one processor core for about ten seconds or more, started by inspecting the thing. The work does not show whether the thing is the treasure. It only makes a claim possible.
 

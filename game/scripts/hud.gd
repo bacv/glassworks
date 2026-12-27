@@ -24,8 +24,8 @@ var corner: Label
 var compass: Label
 var toast: Label
 var notebook: PanelContainer
-var pages: Label
-var roll: ScrollContainer
+var journal: Journal
+var lead: Label
 var menu: PanelContainer
 var claims: VBoxContainer
 var purse: Label
@@ -49,6 +49,10 @@ func _ready() -> void:
 	corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	compass = label(18, PALE)
 	compass.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 18)
+	lead = label(16, Color(1.0, 0.84, 0.55))
+	lead.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 72)
+	lead.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	lead.add_theme_constant_override("outline_size", 5)
 	dot = Panel.new()
 	var round_one := StyleBoxFlat.new()
 	round_one.bg_color = Color(PALE, 0.8)
@@ -62,7 +66,7 @@ func _ready() -> void:
 	dot.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	dot.visible = false
 	toast = label(24, PALE)
-	toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 90)
+	toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 104)
 	build_paper()
 	build_notebook()
 	build_menu()
@@ -143,15 +147,11 @@ func build_notebook() -> void:
 	var inside := column(notebook, 16)
 	var heading := label(28, INK, inside)
 	heading.text = "Notebook"
-	roll = ScrollContainer.new()
-	roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	inside.add_child(roll)
-	pages = label(18, INK, roll)
-	pages.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	pages.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	pages.custom_minimum_size = Vector2(560, 0)
-	claims = column(inside, 4)
-	purse = label(14, Color(INK, 0.75), inside)
+	journal = Journal.new()
+	inside.add_child(journal)
+	journal.build(self)
+	claims = column(journal.claims, 4)
+	purse = label(14, Color(INK, 0.75), journal.claims)
 	purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	purse.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	purse.custom_minimum_size = Vector2(560, 0)
@@ -160,10 +160,11 @@ func build_notebook() -> void:
 
 
 func list_claims(worked: Array) -> void:
-	roll.custom_minimum_size = Vector2(580, minf(pages.get_minimum_size().y + 4.0, 200.0 if worked else 440.0))
 	for old in claims.get_children():
 		old.queue_free()
 	if worked.is_empty():
+		var none := label(16, INK, claims)
+		none.text = "Nothing worked yet. Press E at a thing, and your computer works on it."
 		return
 	var heading := label(20, INK, claims)
 	heading.text = "Worked things"
@@ -220,7 +221,7 @@ func build_menu() -> void:
 	var goal := label(16, PALE, inside)
 	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	goal.custom_minimum_size = Vector2(520, 0)
-	goal.text = "One thing in this factory hides the treasure. A few of the notes and graffiti describe it: they begin with \"Treasure:\". The others are only scribbles. Inspect a thing, and your computer works on it. Then you decide whether to claim it. Every claim costs gas, and only then you learn whether you were right. Everyone in the factory is looking for the same one."
+	goal.text = "One thing in this factory hides the treasure. Five locks each keep a true clue about it, and the notes on the walls tell how to open them. Tab opens the notebook, with leads and hints. Inspect a thing, and your computer works on it. Then you may claim it. Every claim costs gas, and only then you learn whether you were right."
 	network = label(15, Color(PALE, 0.75), inside)
 	network.text = "Playing alone. Start from Basecamp to play with others."
 	called = LineEdit.new()

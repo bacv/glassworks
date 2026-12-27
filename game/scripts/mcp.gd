@@ -50,7 +50,7 @@ func _ready() -> void:
 		tool("go_to", "Walk to a thing, a note, a room, a gallery, a roof or your teammate. You take stairs and ladders by yourself. Returns when you arrive.", {"target": target}, ["target"]),
 		tool("follow", "Follow your teammate or another player, or stop.", {"on": {"type": "boolean"}, "who": {"type": "string", "description": "The name of another player. Leave it out for your teammate"}}, ["on"]),
 		tool("inspect", "Walk to a note and read it, or walk to a thing and start working on it.", {"id": {"type": "string"}}, ["id"]),
-		tool("notes", "All notes your team has read, and the things your team has worked on, with the state of their claims.", {}),
+		tool("notes", "The five locks with their state and clues, all notes your team has read, and the things your team has worked on, with the state of their claims.", {}),
 		tool("find", "List things that match a kind, colour, mark or room. All words must match.", {"words": {"type": "string", "description": "For example 'blue locker' or 'star canteen'"}}, ["words"]),
 		tool("say", "Speak. Your words are heard near you and shown in the chat.", {"text": {"type": "string"}}, ["text"]),
 		tool("listen", "Wait for something new: chat, finished work, players who come or go.", {"seconds": {"type": "number", "description": "How long to wait at most, default 20, up to 50"}}),
@@ -389,7 +389,7 @@ func find(text: String) -> String:
 
 
 func notebook() -> String:
-	var out: PackedStringArray = ["Read %d of %d notes:" % [main.hunt.read.size(), main.hunt.world.spots.size()]]
+	var out: PackedStringArray = [main.locks.summary(), "", "Read %d of %d notes:" % [main.hunt.read.size(), main.hunt.world.spots.size()]]
 	for id: String in main.hunt.read:
 		out.append("%s \"%s\" (%s, %s)" % [id, main.hunt.by_id[id].text, main.hunt.by_id[id].name, main.hunt.by_id[id].room])
 	out.append("Worked %d of %d things:" % [main.hunt.results.size(), main.hunt.world.items.size()])

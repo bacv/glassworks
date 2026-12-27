@@ -28,6 +28,7 @@ var birds: Birds
 var bell: Bell
 var jogger: Jogger
 var toys: Toys
+var locks: Locks
 var rods: Rods
 var animals: Animals
 var under: Under
@@ -173,6 +174,11 @@ func _ready() -> void:
 	toys = Toys.new()
 	toys.main = self
 	add_child(toys)
+	var later := func() -> void:
+		locks = Locks.new()
+		locks.main = self
+		add_child(locks)
+		hud.journal.main = self
 	rods = Rods.new()
 	rods.main = self
 	add_child(rods)
@@ -197,6 +203,7 @@ func _ready() -> void:
 	lessons = Lessons.new()
 	lessons.main = self
 	add_child(lessons)
+	later.call()
 	settings.changed.connect(on_setting)
 	settings.values.quality = ["automatic", "low", "medium", "high"].find(argument("quality", "high")) if argument("quality") or argument("shots") else settings.values.quality
 	settings.values.agent = settings.values.agent or argument("agent") != "" and argument("agent").get_slice(":", 1) in [argument("role"), argument("agent")]
@@ -205,7 +212,7 @@ func _ready() -> void:
 	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
 	settings.announce()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "clues"]:
 		if DisplayServer.get_name() == "headless":
 			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
@@ -313,7 +320,9 @@ func on_focus(thing: Dictionary) -> void:
 func mark(thing: Dictionary) -> String:
 	if hunt.results.has(thing.id):
 		return "   (%s)" % STATES[hunt.results[thing.id]]
-	return "   (read)" if hunt.read.has(thing.id) else ""
+	if thing.type == "hint":
+		return "   (read)" if hunt.read.has(thing.id) else "   (new)"
+	return ""
 
 
 func about(thing: Dictionary) -> String:
@@ -407,7 +416,7 @@ func open_notebook(on: bool) -> void:
 	hud.notebook.visible = on
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
 	if on:
-		hud.pages.text = notes()
+		hud.journal.show_page()
 		var worked := []
 		for id: String in hunt.results:
 			worked.append({"id": id, "name": "%s, %s" % [hunt.by_id[id].name, room_name(id)], "state": hunt.results[id]})
@@ -598,14 +607,17 @@ func _process(delta: float) -> void:
 	if here != stood:
 		stood = here
 		feats.mark("places", here)
-	hud.turn_compass(player.yaw, here)
+	var waiting := locks.here_unread(here)
+	hud.turn_compass(player.yaw, here + ("  ·  %d unread note%s here" % [waiting, "" if waiting == 1 else "s"] if waiting else ""))
+	hud.lead.text = locks.lead()
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		look.adapt(camera.global_position, delta)
 	player.held = hud.busy() or dunes.moving or under.beaming or under.arcade.playing or under.cycles.playing
 	if player.held:
 		paint.spraying = false
-	hud.corner.text = "%d of %d things worked\n%d of %d notes read" % [hunt.results.size(), hunt.world.items.size(), hunt.read.size(), hunt.world.spots.size()]
+	var clues: int = Riddles.ALL.filter(locks.has_clue).size()
+	hud.corner.text = "%d of %d clues found\n%d of %d notes read\n%d of %d things worked" % [clues, Riddles.ALL.size(), hunt.world.spots.filter(func(spot: Dictionary) -> bool: return hunt.read.has(spot.id)).size(), hunt.world.spots.size(), hunt.results.size(), hunt.world.items.size()]
 	hud.corner.text += "\n%d stones" % stones.pocket
 	hud.prompt.text = "" if player.inspecting else use.words()
 	if hunt.active:

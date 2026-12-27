@@ -61,11 +61,14 @@ func run() -> void:
 	var clues: Array = Hints.build(world, Hints.choose_treasure(world, secret), secret).clues
 	var around := [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]
 	await until(func() -> bool: return main.link != null and main.hud.called.text != "", 20.0)
+	for id: String in Riddles.ALL:
+		main.locks.solve(id)
+	await get_tree().create_timer(1.2).timeout
 	var known: Array = []
-	for thing: Dictionary in main.hunt.things:
+	for thing: Dictionary in main.hunt.things.duplicate():
 		if thing.type != "hint":
 			continue
-		var clue := clues.filter(func(c: Dictionary) -> bool: return c.text == thing.text)
+		var clue := clues.filter(func(c: Dictionary) -> bool: return c.text in thing.text)
 		if clue.is_empty():
 			continue
 		if not await reach(thing, around):
@@ -75,7 +78,7 @@ func run() -> void:
 		await get_tree().process_frame
 		main.inspect(false)
 		if main.hunt.read.has(thing.id):
-			known.append(clue[0])
+			known.append_array(clue)
 			print("clue %d leaves %d things" % [known.size(), Hints.candidates(world, known).size()])
 	check("finds every clue on the walls", known.size() == clues.size(), "%d of %d" % [known.size(), clues.size()])
 	var left := Hints.candidates(world, known)

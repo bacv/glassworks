@@ -131,7 +131,7 @@ func run() -> void:
 	await hold(KEY_S, 0.5)
 	check("walking on closes it too", not hud.paper.visible, hud.paper.visible)
 	await tap(KEY_TAB)
-	check("Tab opens the notebook with the note", hud.notebook.visible and note.text in hud.pages.text, hud.pages.text.length())
+	check("Tab opens the notebook with the note", hud.notebook.visible and note.text in main.notes() and hud.journal.body.get_child_count() > 0, hud.journal.body.get_child_count())
 	await tap(KEY_TAB)
 	check("Tab closes it", not hud.notebook.visible, hud.notebook.visible)
 	await tap(KEY_T)

@@ -2,8 +2,9 @@
 
 A treasure hunt for several players in an abandoned glass factory. It runs from Logos Basecamp on Linux and macOS.
 
-Somewhere in the building is one item that holds the treasure. A few of the notes, graffiti and scrawls on the
-walls describe it, the others are only scribbles. When you inspect
+Somewhere in the building is one item that holds the treasure. Five locks in the factory each keep one true clue about it. The
+notes, graffiti and scrawls on the walls tell how to open them. The notebook sorts what you have read, gives hints in steps,
+puts a lock on the compass and counts which items fit your reading of the clues. Friends open the locks together. When you inspect
 an item, your computer works on it with one core for about ten seconds. After that you can claim it. You choose what to
 claim: some, all or none. Every claim costs gas, and only a claim shows whether you were right, so claiming everything can
 cost more than you win. To claim, start the blockchain module in Basecamp first, with some money in its wallet. The game tells
@@ -28,7 +29,7 @@ Install these in Basecamp, then open Glassworks and press Play. The game opens i
 | G | wave |
 | Q | pick up a stone or a bottle, put a bottle down |
 | Left click | throw it. Windows, bottles and other glass break |
-| Tab | notebook, and claims for several items |
+| Tab | notebook: leads, hints, suspects, and claims for several items |
 | T | talk to everyone |
 | Esc | menu: name, quality, old console look |
 
