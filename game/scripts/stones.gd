@@ -162,6 +162,11 @@ func _physics_process(delta: float) -> void:
 			one.speed *= 0.72
 			one.node.position = one.at
 			continue
+		if one.mine:
+			var plate: Dictionary = main.fair.strike(one.at, end)
+			if plate:
+				main.fair.hit(plate, one.speed)
+				one.speed *= 0.7
 		var bottle: Dictionary = main.bottles.strike(one.at, end)
 		if bottle and one.speed.length() > 2.5:
 			main.bottles.shatter(bottle.id, bottle.at, one.speed, one.mine)
@@ -200,6 +205,8 @@ func kind(hit: Dictionary) -> String:
 	if main.wreck.of_body(hit.collider):
 		return "wood"
 	var part: String = hit.collider.get_parent().name
+	if Under.below(hit.position):
+		return "stone"
 	if Dunes.over_there(hit.position):
 		return main.dunes.ground(part)
 	if not main.look.slots.has(part):
@@ -223,13 +230,39 @@ func hear(raw: Variant, from := "") -> void:
 			main.replay.note(raw)
 			main.bottles.hear(raw, from)
 			return
+		"toy":
+			main.replay.note(raw)
+			main.toys.hear(raw)
+			return
+		"rod":
+			main.rods.hear(raw, from)
+			return
+		"animal":
+			main.animals.hear(raw, from)
+			return
+		"beam":
+			var to: Variant = raw.get("to")
+			if (to is float or to is int) and to >= 0 and to < Under.TARGETS.size():
+				main.under.beam(int(to))
+			return
+		"cart", "seat", "chime":
+			main.under.cave.hear(raw, from)
+			return
+		"box", "plates", "plate", "rocket":
+			main.fair.hear(raw, from)
+			return
+		"ball":
+			main.replay.note(raw)
+			main.play.hear(raw)
+			return
 		"bell":
 			main.bell.ring(false)
 			return
 		"wave":
-			if main.crew.people.has(from):
-				main.crew.people[from].body.waving = 2.0
-				main.greet(main.crew.people[from].body.global_position, false)
+			var waver: String = from + ("+" if raw.get("mate") else "")
+			if main.crew.people.has(waver):
+				main.crew.people[waver].body.waving = 2.0
+				main.greet(main.crew.people[waver].body.global_position, false)
 			return
 		"feat":
 			if main.crew.people.has(from):

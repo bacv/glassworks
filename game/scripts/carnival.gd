@@ -1,0 +1,172 @@
+extends "res://scripts/dig.gd"
+
+
+func run() -> void:
+	await ticks(60)
+	if main.argument("pics"):
+		await pictures(main.argument("pics"))
+		return
+	var player: Player = main.player
+	var under: Under = main.under
+	var cave: Cave = under.cave
+	var fair: Fair = main.fair
+	var at := Under.AT
+	under.arrive(Under.WEST, 0.0)
+	await ticks(10)
+	var failed: Array = []
+	for p: Vector3 in [Vector3(14.6, 0, 11.4), Vector3(14.6, 0, 22), Vector3(14.6, 0, 25), Vector3(27, 0, 29.6), Vector3(39.4, 0, 25), Vector3(39.4, 0, 14), Vector3(41, 0, 11.4)]:
+		if not await walk_to(at + p, 900):
+			failed.append([p, player.global_position - at])
+			await stand(at + p + Vector3(0, 0.1, 0), 0.0)
+	check("the mine line and the cave can be walked", failed.is_empty(), failed)
+	var clear := true
+	var long := cave.line.get_baked_length()
+	for i in int(long / 0.5):
+		var here: Transform3D = cave.global_transform * cave.frame(i * 0.5)
+		for x: float in [-0.42, 0.42]:
+			var side: Vector3 = here * Vector3(x, 0.8, 0)
+			if not player.cast(here * Vector3(0, 0.8, 0), side).is_empty() or not player.cast(side, side + here.basis.z * 0.5).is_empty():
+				clear = false
+				print("blocked at ", here.origin - at)
+	check("nothing blocks the cart", clear and long > 60.0, long)
+	var spot: Vector3 = cave.cart.global_position
+	check("the cart can be boarded", await offered("mine cart", spot, spot + Vector3(-1.3, 0.05, -0.9)), main.use.words())
+	main.stones.news.clear()
+	main.use.use()
+	check("sits in the cart", cave.seat == 0 and player.state == "sit" and main.stones.news.any(func(one: Dictionary) -> bool: return one.k == "seat"), [cave.seat, player.state])
+	player.wish = Vector2(0, -1)
+	await ticks(10)
+	player.wish = Vector2.ZERO
+	check("the keys do not throw one out", player.state == "sit", player.state)
+	for i in 14:
+		cave.pump(1.0)
+		await ticks(26)
+	check("pumping makes it fast", cave.pace > 4.5 and cave.pace <= Cave.FAST, cave.pace)
+	await ticks(60 * 4)
+	check("the rider moves along", player.global_position.distance_to(cave.cart.global_position) < 0.8 and player.global_position.distance_to(spot) > 5.0, player.global_position)
+	main.crew.hear({"id": "x", "name": "Mia", "path": [[at.x + 9.0, 0.05, at.z + 11.0, 0, 4, 0]]})
+	main.stones.hear({"k": "seat", "n": 1.0}, "x")
+	await ticks(5)
+	check("a friend rides along", main.crew.people.x.body.global_position.distance_to(cave.cart.global_position) < 1.0 and cave.free_seat() == 2, main.crew.people.x.body.global_position)
+	main.stones.hear({"k": "cart", "s": 30.0, "v": 2.0}, "x")
+	check("the friend can pump too", is_equal_approx(cave.pace, 2.0) and absf(cave.along - 30.0) < 25.0, [cave.along, cave.pace])
+	main.use.look()
+	main.use.use()
+	await ticks(20)
+	check("one can get off", cave.seat == -1 and player.state == "ground" and player.grounded and not player.strapped, player.global_position - at)
+	for bad: Variant in [{"k": "cart"}, {"k": "cart", "s": "a", "v": 1}, {"k": "seat", "n": "x"}, {"k": "seat", "n": 99}, {"k": "chime", "n": 77}, {"k": "chime"}, {"k": "plate", "n": 1}, {"k": "plates"}, {"k": "box"}]:
+		main.stones.hear(bad, "x")
+	cave.along = 4.0
+	cave.pace = 6.0
+	await stand(cave.to_global(cave.frame(7.0).origin) + Vector3(0, 0.05, 0), 0.0)
+	cave.along = 4.0
+	cave.pace = 6.0
+	await ticks(40)
+	check("standing on the line is a bad idea", cave.knocked > 0.0, player.global_position - at)
+	cave.pace = 0.0
+	await ticks(60)
+	check("a crystal can be struck", await offered("Strike crystal", at + Cave.CRYSTALS[2] + Vector3(0, 1.1, 0), at + Cave.CRYSTALS[2] + Vector3(0, 0.05, -1.6)), main.use.words())
+	for i in [3, 4, 2, 0]:
+		main.stones.hear({"k": "chime", "n": float(i)}, "x")
+	check("four notes are not enough", cave.party == 0.0, cave.party)
+	cave.strike(1)
+	check("the fifth is answered", cave.party > 0.0, cave.party)
+	main.toys.put("lamps", 0)
+	await stand(at + Vector3(12.0, 0.05, 11.5), -PI / 2.0)
+	await ticks(10)
+	check("somebody stands in the dark", fair.hood.visible, fair.hood.visible)
+	await stand(at + Vector3(33.0, 0.05, 11.0), -PI / 2.0)
+	await ticks(10)
+	check("and is gone", not fair.hood.visible, fair.hood.visible)
+	main.toys.put("lamps", 1)
+	main.dunes.arrive(false)
+	await ticks(20)
+	var box: Vector3 = fair.get_child(0).position
+	check("a box to hide under", await offered("cardboard box", box + Vector3(0, 0.5, 0), box + Vector3(-1.3, 0.1, 0.2)), [main.use.words(), box])
+	main.use.use()
+	check("hides", fair.boxed and not player.body.frame.visible and main.stones.news.any(func(one: Dictionary) -> bool: return one.k == "box"), fair.boxed)
+	check("a newcomer sees the box", fair.history().size() == 1, fair.history())
+	main.use.look()
+	check("and can take it off", "Take the box off" in main.use.words(), main.use.words())
+	main.use.use()
+	check("is back", not fair.boxed and player.body.frame.visible, fair.boxed)
+	main.crew.hear({"id": "x", "name": "Mia", "path": [[4.0, 0.05, 17.0, 0, 0, 0]]})
+	main.stones.hear({"k": "box", "on": true}, "x")
+	check("others hide as well", not main.crew.people.x.body.frame.visible and fair.hidden.size() == 1, fair.hidden.size())
+	main.stones.hear({"k": "box", "on": false}, "x")
+	check("and come out", main.crew.people.x.body.frame.visible, fair.hidden.size())
+	var thrower: Vector3 = main.play.floor_at(Fair.THROWER, 1.0)
+	check("the machine throws plates", await offered("Pull!", thrower + Vector3(0, 0.55, 0), thrower + Vector3(0.3, 0.05, -1.3)), main.use.words())
+	main.use.use()
+	check("with stones to throw", fair.plates.size() == Fair.PLATES and main.stones.pocket == Stones.HOLD, fair.plates.size())
+	await ticks(80)
+	var high := 0.0
+	for one: Dictionary in fair.plates:
+		high = maxf(high, one.at.y)
+	check("they fly", high > 3.0, high)
+	var one: Dictionary = fair.plates[0]
+	main.stones.flying.append({"node": MeshInstance3D.new(), "at": one.at - Vector3(0.6, 0, 0), "speed": Vector3(30, 0, 0), "mine": true, "age": 0.0})
+	main.stones.add_child(main.stones.flying[-1].node)
+	await ticks(6)
+	check("a stone breaks one", fair.plates.size() == Fair.PLATES - 1 and main.stones.news.any(func(raw: Dictionary) -> bool: return raw.k == "plate"), fair.plates.size())
+	main.stones.hear({"k": "plate", "n": float(fair.plates[0].number), "at": main.stones.cut(fair.plates[0].at)}, "x")
+	check("a friend breaks another", fair.plates.size() == Fair.PLATES - 2, fair.plates.size())
+	await ticks(60 * 12)
+	check("the rest fall down", fair.plates.is_empty(), fair.plates.size())
+	var fuse: Vector3 = main.play.floor_at(Fair.FUSE, 1.0)
+	check("the fuse can be lit", await offered("Light the fuse", fuse + Vector3(0, 0.5, 0), fuse + Vector3(0.2, 0.05, -1.3)), main.use.words())
+	main.use.use()
+	await ticks(60 * 9)
+	check("the rockets go up", fair.rocket_in > 0.0 and not "Light" in main.use.words(), fair.rocket_in)
+	for key: Key in Fair.CODE:
+		var event := InputEventKey.new()
+		event.physical_keycode = key
+		event.pressed = true
+		fair._unhandled_key_input(event)
+	await ticks(60)
+	check("an old code gives big heads", player.body.big > 1.8, player.body.big)
+	print("CARNIVAL %s" % ("OK" if failures == 0 else "FAILED %d" % failures))
+	get_tree().quit(1 if failures else 0)
+
+
+func pictures(folder: String) -> void:
+	DirAccess.make_dir_recursive_absolute(folder)
+	main.open_menu(false)
+	var player: Player = main.player
+	var cave: Cave = main.under.cave
+	var fair: Fair = main.fair
+	var at := Under.AT
+	var wanted: String = main.argument("only")
+	main.under.arrive(Under.WEST, 0.0)
+	cave.along = 50.0
+	await stand(cave.to_global(cave.frame(50.0).origin) + Vector3(0, 0.1, -1.2), 0.0)
+	cave.board()
+	await ticks(20)
+	if not wanted or wanted == "cave":
+		await shot(folder, "cave", at + Vector3(17.6, 2.1, 25.2), at + Vector3(29.0, 1.1, 29.6))
+		var here := cave.cart.global_position
+		await shot(folder, "cart", here + Vector3(-1.9, 1.6, -1.8), here + Vector3(0.2, 0.7, 0))
+		cave.party = 7.0
+		await shot(folder, "crystals", at + Vector3(25.2, 1.7, 26.6), at + Vector3(25.2, 1.2, 31.0))
+	cave.leave()
+	main.dunes.arrive(false)
+	await ticks(10)
+	if not wanted or wanted == "yard":
+		await stand(Vector3(-4.0, 0.1, 18.6), 0.0)
+		fair.wear(true)
+		await shot(folder, "box", Vector3(-1.8, 1.5, 17.0), Vector3(-4.6, 0.5, 19.4))
+		fair.wear(false)
+		fair.fling(3)
+		while not fair.plates[0].node or fair.plates[0].at.y < 3.5:
+			await get_tree().physics_frame
+		fair.set_physics_process(false)
+		await shot(folder, "plates", fair.plates[0].at + Vector3(-1.2, -1.6, -2.6), fair.plates[0].at)
+		fair.set_physics_process(true)
+		main.fair.launch()
+		await ticks(60 * 3 + 50)
+		await shot(folder, "rockets", Vector3(6.0, 1.6, 14.6), Vector3(17.0, 15.0, 26.0))
+		fair.heads = 20.0
+		await stand(Vector3(3.0, 0.1, 15.0), 0.0)
+		await ticks(60)
+		await shot(folder, "heads", Vector3(4.2, 1.5, 17.0), Vector3(3.0, 1.2, 15.0))
+	get_tree().quit()

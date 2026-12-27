@@ -11,6 +11,10 @@ func arrive(there: bool) -> void:
 	await ticks(30)
 
 
+var seats: Array:
+	get: return main.dunes.seats.filter(func(one: Dictionary) -> bool: return Dunes.over_there(one.at))
+
+
 func run() -> void:
 	var player: Player = main.player
 	var dunes: Dunes = main.dunes
@@ -55,15 +59,15 @@ func run() -> void:
 	await ticks(60 * 6)
 	check("the companion keeps up", mate.global_position.distance_to(player.global_position) < 6.0, mate.global_position.distance_to(player.global_position))
 	var sat := 0
-	print("seats ", dunes.seats.map(func(seat: Dictionary) -> float: return snappedf(seat.at.y, 0.01)))
-	for seat: Dictionary in dunes.seats:
+	print("seats ", seats.map(func(seat: Dictionary) -> float: return snappedf(seat.at.y, 0.01)))
+	for seat: Dictionary in seats:
 		await stand(seat.at + Vector3(sin(seat.yaw), 0.1, cos(seat.yaw)) * 0.75, seat.yaw + PI, -0.5)
 		player.stood = Vector3.ZERO
 		if player.grounded and main.use.bench():
 			player.sit(main.use.bench().at, main.use.bench().yaw)
 			sat += 1 if player.state == "sit" else 0
 			player.stand_up()
-	check("the seats can be used", sat >= dunes.seats.size() - 3, "%d of %d" % [sat, dunes.seats.size()])
+	check("the seats can be used", sat >= seats.size() - 3, "%d of %d" % [sat, seats.size()])
 	var high: Dictionary = Mate.Ladders.all().filter(func(one: Dictionary) -> bool: return one.x > 400.0)[0]
 	await stand(Vector3(high.x + high.nx * 0.9, high.base + 0.1, high.z + high.nz * 0.9), atan2(high.nx, high.nz))
 	player.wish = Vector2(0, -1)

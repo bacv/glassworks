@@ -131,6 +131,7 @@ func open() -> void:
 			mark.visible = false
 			main.paint.set_down(mark.global_position)
 	level_seats()
+	main.animals.lay("dunes")
 	sign_post(BACK + Vector3(1.9, 0, 0.4), PI - 0.17, "To the glassworks")
 
 
@@ -202,20 +203,23 @@ func travel(there: bool) -> void:
 		curtain.visible = false
 
 
-func arrive(there: bool) -> void:
+func arrive(there: bool, at := Vector3.INF, yaw := INF) -> void:
 	var player: Player = main.player
 	player.trail.clear()
 	player.velocity = Vector3.ZERO
 	player.edge = Rect2(AT.x - 146.0, -126.0, 292.0, 240.0) if there else main.look.edge()
 	player.home = LANDING if there else Vector3(7.5, 0.1, 0.4)
 	dress(there)
-	var spot := LANDING if there else HOME
+	var spot := at if at.is_finite() else (LANDING if there else HOME)
 	var hit := player.cast(spot + Vector3(0, 3, 0), spot - Vector3(0, 4, 0))
 	if not hit.is_empty():
 		spot.y = hit.position.y
-	player.place(spot + Vector3(0, 0.06, 0), 0.17 if there else -PI / 2.0)
+	player.place(spot + Vector3(0, 0.06, 0), yaw if is_finite(yaw) else (0.17 if there else -PI / 2.0))
 	if main.mate and main.mate.follows and main.mate.whom.is_empty():
-		main.mate.cross(there)
+		if at.is_finite():
+			main.mate.jump(at + Vector3(0.9, 0, 0.4))
+		else:
+			main.mate.cross(there)
 	main.hud.announce("The dunes" if there else "The glassworks")
 	if there:
 		main.lessons.did("dunes")
@@ -226,6 +230,8 @@ func dress(there: bool) -> void:
 	main.look.sun.visible = not there
 	main.hunt.visible = not there
 	main.glass.visible = not there
+	if main.under:
+		main.under.dress(false)
 	if map:
 		map.visible = there
 		sun.visible = there

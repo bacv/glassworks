@@ -10,6 +10,11 @@ var pose := {}
 var gaze := 0.0
 var talking := 0.0
 var waving := 0.0
+var armed := false
+var cased := false
+var big := 1.0
+var slashing := 0.0
+var slash_time := 1.0
 var jiggle: Springs
 var tone := Color.WHITE
 var frame: Node3D
@@ -34,6 +39,7 @@ func wear(woman: bool) -> void:
 	rest = {}
 	frame = load("res://world/actor_f.glb" if woman else "res://world/actor.glb").instantiate()
 	add_child(frame)
+	frame.visible = not cased
 	var skins := {}
 	var shared := ShaderMaterial.new()
 	for node: MeshInstance3D in frame.find_children("*", "MeshInstance3D", true, false):
@@ -66,6 +72,16 @@ func give(thing: Node3D) -> void:
 	given.append(thing)
 	thing.rotation.x = PI / 2.0
 	thing.position = Vector3(0, -0.29, -0.06)
+
+
+func hide_in_box(on: bool) -> void:
+	cased = on
+	frame.visible = not on
+
+
+func slash(seconds: float) -> void:
+	slashing = seconds
+	slash_time = seconds
 
 
 func animate(state: String, speed: float, delta: float) -> void:
@@ -138,6 +154,33 @@ func animate(state: String, speed: float, delta: float) -> void:
 		"paint":
 			swing("UpperArmR", -1.45, -0.1 + 0.05 * s)
 			swing("ForeArmR", -0.15)
+		"dance":
+			var beat := phase * 2.6
+			var bounce := absf(sin(beat))
+			var groove := sin(beat * 0.5)
+			var bar := fposmod(phase * 0.21, 3.0)
+			swing("ThighL", -0.32 * bounce, 0.10)
+			swing("ThighR", -0.32 * bounce, -0.10)
+			swing("ShinL", 0.62 * bounce)
+			swing("ShinR", 0.62 * bounce)
+			swing("Torso", 0.06 + 0.07 * bounce, 0.14 * groove, 0.3 * groove)
+			swing("Head", 0.14 * bounce, 0.0, -0.2 * groove)
+			if bar < 1.0:
+				swing("UpperArmL", -2.5 - 0.3 * groove, 0.35)
+				swing("UpperArmR", -2.5 + 0.3 * groove, -0.35)
+				swing("ForeArmL", -0.5 - 0.4 * bounce)
+				swing("ForeArmR", -0.5 - 0.4 * bounce)
+			elif bar < 2.0:
+				swing("UpperArmL", -0.9 + 0.7 * groove, 0.3)
+				swing("UpperArmR", -0.9 - 0.7 * groove, -0.3)
+				swing("ForeArmL", -1.5)
+				swing("ForeArmR", -1.5)
+			else:
+				swing("UpperArmL", -0.2, 1.35 + 0.3 * groove)
+				swing("UpperArmR", -0.2, -1.35 + 0.3 * groove)
+				swing("ForeArmL", -0.3, 0.7 * groove)
+				swing("ForeArmR", -0.3, 0.7 * groove)
+			drop = -0.05 * bounce
 		"kick":
 			swing("ThighR", -1.25)
 			swing("ShinR", 0.25)
@@ -154,7 +197,17 @@ func animate(state: String, speed: float, delta: float) -> void:
 		waving -= delta
 		swing("UpperArmL", -2.75, 0.28)
 		swing("ForeArmL", -0.25, 0.55 * sin(waving * 11.0))
-	var blend := 1.0 - exp(-delta * (24.0 if state == "kick" else 14.0))
+	if armed and state != "climb":
+		swing("UpperArmR", -0.75, -0.12)
+		swing("ForeArmR", -0.95)
+		if slashing > 0.0:
+			slashing -= delta
+			var t := 1.0 - maxf(slashing, 0.0) / slash_time
+			var sweep := sin(minf(t * 1.5, 1.0) * PI)
+			swing("UpperArmR", lerpf(-2.3, -0.9, smoothstep(0.05, 0.55, t)), lerpf(-0.9, 0.55, smoothstep(0.05, 0.55, t)))
+			swing("ForeArmR", lerpf(-1.1, -0.1, sweep))
+			swing("Torso", 0.15, 0.0, lerpf(-0.45, 0.4, smoothstep(0.05, 0.6, t)))
+	var blend := 1.0 - exp(-delta * (24.0 if state == "kick" else (30.0 if slashing > 0.0 else 14.0)))
 	for part: String in parts:
 		var target: Vector3 = pose.get(part, Vector3.ZERO)
 		var node: Node3D = parts[part]

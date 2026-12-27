@@ -11,7 +11,13 @@
     {"id": "claims", "label": "Claims paid"},
     {"id": "bell", "label": "Bell rung"},
     {"id": "waves", "label": "Times waved"},
-    {"id": "birds", "label": "Birds startled"}
+    {"id": "birds", "label": "Birds startled"},
+    {"id": "animals", "label": "Glass animals found"},
+    {"id": "duels", "label": "Rods crossed"},
+    {"id": "strokes", "label": "Furballs stroked"},
+    {"id": "goals", "label": "Goals scored"},
+    {"id": "plates", "label": "Plates shot"},
+    {"id": "laps", "label": "Laps in the mine cart"}
   ],
   "feats": [
     {"id": "oops", "name": "Oops", "text": "Break your first piece of glass", "stat": "glass", "goal": 1},
@@ -31,6 +37,20 @@
     {"id": "found", "name": "The heart of the glassworks", "text": "Find the treasure", "stat": "treasures", "goal": 1},
     {"id": "bell", "name": "For whom it tolls", "text": "Hit the bell with a stone", "stat": "bell", "goal": 1},
     {"id": "friend", "name": "Good morning!", "text": "Wave to the jogger", "stat": "jogger", "goal": 1},
-    {"id": "birds", "name": "Cat among the pigeons", "text": "Startle 20 birds", "stat": "birds", "goal": 20}
+    {"id": "birds", "name": "Cat among the pigeons", "text": "Startle 20 birds", "stat": "birds", "goal": 20},
+    {"id": "below", "name": "Down the rabbit hole", "text": "Find the old tunnel", "stat": "tunnels", "goal": 1},
+    {"id": "duel", "name": "An elegant tool", "text": "Cross glowing rods with another player", "stat": "duels", "goal": 1},
+    {"id": "beam", "name": "Energise", "text": "Be beamed somewhere", "stat": "beamed", "goal": 1},
+    {"id": "furs", "name": "No trouble at all", "text": "Stroke 24 furballs", "stat": "strokes", "goal": 24},
+    {"id": "friend_hello", "name": "Hello, friend", "text": "Find what is behind the wall", "stat": "walls", "goal": 1},
+    {"id": "eggs", "name": "Easter morning", "text": "Find 5 easter eggs", "stat": "eggs", "goal": 5},
+    {"id": "zoo", "name": "Small zoo", "text": "Find 4 glass animals", "stat": "animals", "goal": 4},
+    {"id": "menagerie", "name": "The whole menagerie", "text": "Find all 12 glass animals", "stat": "animals", "goal": 12},
+    {"id": "goal", "name": "Yard league", "text": "Score a goal", "stat": "goals", "goal": 1},
+    {"id": "striker", "name": "Striker", "text": "Score 10 goals", "stat": "goals", "goal": 10},
+    {"id": "playtime", "name": "Playtime", "text": "Try the arcade, the whistle, the swing and a dance", "stat": "toys", "goal": 4},
+    {"id": "hatched", "name": "All the eggs", "text": "Find 10 easter eggs", "stat": "eggs", "goal": 10},
+    {"id": "marksman", "name": "Marksman", "text": "Hit 10 flying plates", "stat": "plates", "goal": 10},
+    {"id": "miner", "name": "Runaway cart", "text": "Ride 5 laps in the mine cart", "stat": "laps", "goal": 5}
   ]
 }

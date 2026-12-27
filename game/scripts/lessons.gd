@@ -19,6 +19,11 @@ const ALL := [
 	["paint", "Take a spray can with E. Hold the left mouse button to paint on a wall, and press Q to put the can away."],
 	["person", "Somebody sits by the fire at the tent in the north-west. Walk up and press E to talk."],
 	["dunes", "A path leads through the gap in the fence behind the tent. Press E there to walk to the dunes and the sea."],
+	["tunnel", "An old tunnel runs under the factory. One hatch is in the Boiler Room, the other in the woods behind the gap in the fence. Press E there to climb down. F is the lamp."],
+	["rod", "In the tunnel there is a workshop with glowing glass rods. Take one with E, click to swing it, and press Q to put it away."],
+	["dance", "Press B to dance. There is a radio on a crate in the Furnace Hall: press E there to change the tune. Everybody near hears it."],
+	["ball", "A ball lies in the yard. Walk or run into it to kick it, and shoot it between the posts in the west of the yard."],
+	["cart", "A mine cart runs in a circle through the tunnel. Press E to climb in, W to pump, S to brake and E to get off. It takes three."],
 	["talk", "Press T, type and press Enter to talk. You hear it, and so does everyone in the factory."],
 	["claim", "After a thing is worked, press C on its sheet, or open the notebook with Tab and tick what to claim: some, all or none. Every claim costs gas. Only a claim shows whether it was the treasure."],
 ]
@@ -34,7 +39,7 @@ THE CLAIMS. A claim says: I think this is the treasure. The player chooses which
 
 LOGOS. The game starts from Logos Basecamp, an app that runs small programs called modules on your own computer. There is no game server. Positions, chat and claims travel between the players through Logos messaging. Claims are written to a channel on the Logos blockchain, where everyone can check them. The player pays the fee for each claim from their own Logos wallet.
 
-THE PLACE. The Furnace Hall is in the west, twelve more rooms are to the east and north, and a yard with rails and a creek is to the south. Workers left a table by the creek. Lena has put up a tent in the far north-west corner and sits by her fire; walk up to her and talk. Sefa sits by the fire place in the dunes. In the belfry over the Great Hall hangs a bell: press E there, or hit it with a stone. Pigeons sit in the yard and fly up when somebody comes near. Behind the tent a path leads through a gap in the fence to the dunes and the sea. The forest beyond the fence is dark. Nothing of the hunt is hidden in the forest or in the dunes."""
+THE PLACE. The Furnace Hall is in the west, twelve more rooms are to the east and north, and a yard with rails and a creek is to the south. Workers left a table by the creek. Lena has put up a tent in the far north-west corner and sits by her fire; walk up to her and talk. Sefa sits by the fire place in the dunes. In the belfry over the Great Hall hangs a bell: press E there, or hit it with a stone. Pigeons sit in the yard and fly up when somebody comes near. Behind the tent a path leads through a gap in the fence to the dunes and the sea. The forest beyond the fence is dark. Under the factory runs an old tunnel, from a hatch in the Boiler Room to another in the woods: it has an arcade, a workshop with glowing rods, a plate that beams people elsewhere, a store with furballs, a little museum, a mine cart for three that runs through a crystal cave, five crystals that play notes, and a secret that you let your teammate find alone. In the yard lies a ball in front of a goal, a machine throws glass plates to hit with stones, and rockets wait for a match; in the Warehouse and elsewhere stand cardboard boxes to hide under; in the Furnace Hall stands a radio, the Boiler Room has the shift whistle, in the Foreman's Office a phone rings now and then, and in the woods to the west there are a swing, a black slab and a blue box that never stays long. Twelve small glass animals are hidden everywhere; empty places in the museum give hints. All this is for fun: nothing of the hunt is hidden in the forest, in the dunes or in the tunnel."""
 
 var main: Node3D
 var done := {}

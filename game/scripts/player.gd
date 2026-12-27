@@ -56,6 +56,8 @@ var seat := ""
 var home := Vector3(7.5, 0.1, 0.4)
 var stood := Vector3.ZERO
 var painting := false
+var dancing := false
+var strapped := false
 var kicked := 0.0
 var sole := SphereShape3D.new()
 var lens := SphereShape3D.new()
@@ -139,7 +141,7 @@ func _physics_process(delta: float) -> void:
 			ladder()
 		"sit":
 			velocity = Vector3.ZERO
-			if wish.length() > 0.3 or want_jump:
+			if (wish.length() > 0.3 or want_jump) and not strapped:
 				stand_up()
 		_:
 			walk(delta)
@@ -154,6 +156,10 @@ func _physics_process(delta: float) -> void:
 		shown = "kick"
 	elif shown == "ground" and painting:
 		shown = "paint"
+	elif dancing and (shown != "ground" or wish.length() > 0.1):
+		dancing = false
+	elif dancing:
+		shown = "dance"
 	if state == "ladder":
 		speed = absf(velocity.y) * 2.0
 	body.animate(shown, speed, delta)

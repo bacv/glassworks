@@ -61,7 +61,9 @@ func called() -> String:
 
 
 func put_or_pick() -> void:
-	if main.bottles.held >= 0:
+	if main.rods.held >= 0:
+		main.rods.drop()
+	elif main.bottles.held >= 0:
 		main.bottles.put_down()
 	elif main.paint.held >= 0:
 		main.paint.hold(-1)
@@ -97,6 +99,9 @@ func bench() -> Dictionary:
 
 
 func use() -> void:
+	if main.under.arcade.playing:
+		main.under.arcade.stop()
+		return
 	look()
 	if now:
 		now.do.call()
@@ -105,6 +110,10 @@ func use() -> void:
 func click(down: bool) -> void:
 	if not down:
 		main.paint.spraying = false
+	elif main.under.arcade.playing:
+		return
+	elif main.rods.held >= 0:
+		main.rods.swing()
 	elif main.bottles.held >= 0:
 		main.bottles.throw_held()
 		main.lessons.did("throw")
@@ -124,9 +133,17 @@ func click(down: bool) -> void:
 
 func words() -> String:
 	var out: PackedStringArray = []
+	if main.under.arcade.playing:
+		return "A and D   Move        Space   Serve        E   Leave"
 	if now:
 		out.append("E   " + now.text)
-	if main.bottles.held >= 0:
+	if main.under.cave.seat >= 0:
+		out.append("W   Pump")
+		out.append("S   Brake")
+	elif main.rods.held >= 0:
+		out.append("Click   Swing")
+		out.append("Q   Put the rod away")
+	elif main.bottles.held >= 0:
 		out.append("Click   Throw the bottle")
 		out.append("Q   Put it down")
 	elif main.paint.held >= 0:

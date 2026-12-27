@@ -2,7 +2,7 @@ extends Node3D
 
 const KEYS := {
 	"forward": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
-	"jump": [KEY_SPACE], "run": [KEY_SHIFT], "inspect": [KEY_E], "notebook": [KEY_TAB], "talk": [KEY_T, KEY_ENTER], "lamp": [KEY_F], "pick": [KEY_Q], "claim": [KEY_C], "wave": [KEY_G],
+	"jump": [KEY_SPACE], "run": [KEY_SHIFT], "inspect": [KEY_E], "notebook": [KEY_TAB], "talk": [KEY_T, KEY_ENTER], "lamp": [KEY_F], "pick": [KEY_Q], "claim": [KEY_C], "wave": [KEY_G], "dance": [KEY_B],
 }
 
 const STATES := {"worked": "worked, not claimed", "sent": "claim sent", "empty": "not the treasure", "treasure": "the treasure"}
@@ -27,6 +27,12 @@ var feats: Feats
 var birds: Birds
 var bell: Bell
 var jogger: Jogger
+var toys: Toys
+var rods: Rods
+var animals: Animals
+var under: Under
+var play: Play
+var fair: Fair
 var stood := ""
 var dunes: Dunes
 var state := "offline"
@@ -158,6 +164,24 @@ func _ready() -> void:
 	dunes = Dunes.new()
 	dunes.main = self
 	add_child(dunes)
+	toys = Toys.new()
+	toys.main = self
+	add_child(toys)
+	rods = Rods.new()
+	rods.main = self
+	add_child(rods)
+	animals = Animals.new()
+	animals.main = self
+	add_child(animals)
+	under = Under.new()
+	under.main = self
+	add_child(under)
+	play = Play.new()
+	play.main = self
+	add_child(play)
+	fair = Fair.new()
+	fair.main = self
+	add_child(fair)
 	lessons = Lessons.new()
 	lessons.main = self
 	add_child(lessons)
@@ -169,7 +193,7 @@ func _ready() -> void:
 	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
 	settings.announce()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival"]:
 		if DisplayServer.get_name() == "headless":
 			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
@@ -500,6 +524,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		claim([opened.id])
 	elif event.is_action_pressed("wave"):
 		wave()
+	elif event.is_action_pressed("dance"):
+		play.dance()
+		lessons.did("dance")
 	elif event.is_action_pressed("lamp"):
 		player.lamp.visible = not player.lamp.visible
 		lessons.did("lamp")
@@ -562,7 +589,7 @@ func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		look.adapt(camera.global_position, delta)
-	player.held = hud.busy() or dunes.moving
+	player.held = hud.busy() or dunes.moving or under.beaming or under.arcade.playing
 	if player.held:
 		paint.spraying = false
 	hud.corner.text = "%d of %d things worked\n%d of %d notes read" % [hunt.results.size(), hunt.world.items.size(), hunt.read.size(), hunt.world.spots.size()]
@@ -601,6 +628,8 @@ func halls() -> Array:
 func place_at(p: Vector3) -> String:
 	if Dunes.over_there(p):
 		return dunes.place(p)
+	if Under.below(p):
+		return under.place_of(p)
 	var yard := "Yard"
 	for room: Dictionary in hunt.world.rooms:
 		var r: Array = room.rect

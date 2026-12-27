@@ -38,6 +38,10 @@ func note(raw: Dictionary) -> void:
 func name_of(raw: Dictionary) -> String:
 	if raw.get("k") == "bottle":
 		return "bottle %s" % JSON.stringify([raw.get("do"), raw.get("how"), raw.get("id"), raw.get("ids")])
+	if raw.get("k") == "ball":
+		return "ball"
+	if raw.get("k") == "toy":
+		return "toy %s" % raw.get("id")
 	return "chair %s" % raw.get("id") if raw.get("k") == "wreck" else "paint %d" % (main.paint.key(raw) if main.paint.sound(raw) else 0)
 
 
@@ -49,6 +53,12 @@ func collect() -> void:
 		queue.append({"k": "hold", "c": main.paint.held})
 	for id: String in main.wreck.broken:
 		queue.append({"k": "wreck", "id": id, "at": [0, 0, 0], "old": true})
+	if main.rods.held >= 0:
+		queue.append({"k": "rod", "c": main.rods.held})
+	queue.append_array(main.toys.history())
+	queue.append_array(main.play.history())
+	queue.append_array(main.under.cave.history())
+	queue.append_array(main.fair.history())
 	queue.append_array(main.bottles.history())
 	var all: Array = main.paint.pieces.values()
 	for i in range(all.size() - 1, -1, -1):

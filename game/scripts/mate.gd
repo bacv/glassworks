@@ -24,11 +24,13 @@ var path := PackedVector3Array()
 var along := 0
 var rungs := {}
 var follows := false
+var riding := false
 var whom := ""
 var goal := {}
 var speed := 0.0
 var state := "ground"
 var stooped := 0.0
+var dancing := 0.0
 var again := 0.0
 var since := 0.0
 var trail: Array = []
@@ -37,6 +39,7 @@ var events: Array[Dictionary] = []
 var map: RID
 var region: RID
 var beyond: RID
+var deep: RID
 var links := {}
 var ready_to_walk := false
 
@@ -71,6 +74,10 @@ func _ready() -> void:
 	NavigationServer3D.region_set_map(beyond, map)
 	NavigationServer3D.region_set_transform(beyond, Transform3D(Basis(), Dunes.AT))
 	NavigationServer3D.region_set_navigation_mesh(beyond, sand)
+	deep = NavigationServer3D.region_create()
+	NavigationServer3D.region_set_map(deep, map)
+	NavigationServer3D.region_set_transform(deep, Transform3D(Basis(), Under.AT))
+	NavigationServer3D.region_set_navigation_mesh(deep, main.under.paths())
 	for ladder: Dictionary in Ladders.all():
 		join(Ladders.foot(ladder), Ladders.head(ladder), {"ladder": ladder}, 1.0, PACE / CLIMB)
 	for hop: Array in load("res://world/nav.res").get_meta("hops", []):
@@ -109,6 +116,7 @@ func _exit_tree() -> void:
 		NavigationServer3D.free_rid(link)
 	NavigationServer3D.free_rid(region)
 	NavigationServer3D.free_rid(beyond)
+	NavigationServer3D.free_rid(deep)
 	NavigationServer3D.free_rid(map)
 
 
@@ -266,12 +274,20 @@ func beside(player: Player) -> Vector3:
 	return Vector3.INF if hit.is_empty() else hit.position
 
 
+static func zone(p: Vector3) -> int:
+	return 1 if Dunes.over_there(p) else (-1 if Under.below(p) else 0)
+
+
 func cross(there: bool) -> void:
+	jump((Dunes.LANDING if there else Dunes.HOME) + Vector3(1.4 if there else 0.0, 0, 0.0 if there else 1.4))
+
+
+func jump(to: Vector3) -> void:
 	halt()
 	path = PackedVector3Array()
 	rungs = {}
 	along = 0
-	global_position = floor_at((Dunes.LANDING if there else Dunes.HOME) + Vector3(1.4 if there else 0.0, 0, 0.0 if there else 1.4))
+	global_position = floor_at(to)
 	arrived.emit("across")
 
 
@@ -296,14 +312,41 @@ func under(at: Vector3, manner: String) -> Vector3:
 	return Vector3.INF if hit.is_empty() else hit.position
 
 
+func in_cart() -> bool:
+	var cave: Cave = main.under.cave
+	if not follows or not whom.is_empty() or cave.seat < 0:
+		if riding:
+			riding = false
+			jump(main.player.global_position + Vector3(0.8, 0, 0.3))
+		return false
+	if not riding and cave.free_seat() < 0:
+		return false
+	if not riding:
+		riding = true
+		halt()
+	global_position = cave.cart.to_global(Cave.SEATS[2 if cave.seat != 2 else 1])
+	body.position.y = 0.0
+	body.rotation.y = cave.cart.global_rotation.y
+	return true
+
+
 func _physics_process(delta: float) -> void:
 	var player: Player = main.player
+	if in_cart():
+		state = "sit"
+		speed = 0.0
+		body.animate(state, 0.0, delta)
+		report(delta)
+		return
 	var ahead := leader() if follows else {}
 	if follows and ahead.is_empty():
 		stop()
 		whom = ""
-	if follows and Dunes.over_there(ahead.at) != Dunes.over_there(global_position):
-		cross(Dunes.over_there(ahead.at))
+	if follows and zone(ahead.at) != zone(global_position):
+		if zone(ahead.at) + zone(global_position) != 0 and zone(ahead.at) >= 0 and zone(global_position) >= 0:
+			cross(Dunes.over_there(ahead.at))
+		else:
+			jump(ahead.at + Vector3(0.9, 0, 0))
 	var far: float = global_position.distance_to(ahead.at) if follows else 0.0
 	again -= delta
 	if follows and again < 0.0:
@@ -353,7 +396,14 @@ func _physics_process(delta: float) -> void:
 		body.position.y = lerpf(body.position.y, 0.0, 0.3)
 	stooped = maxf(0.0, stooped - delta)
 	state = "inspect" if stooped > 0.0 and speed == 0.0 else manner
+	dancing = 0.0 if speed > 0.0 else maxf(0.0, dancing - delta)
+	if state == "ground" and speed == 0.0 and (dancing > 0.0 or player.dancing and player.global_position.distance_to(global_position) < 6.0):
+		state = "dance"
 	body.animate(state, speed, delta)
+	report(delta)
+
+
+func report(delta: float) -> void:
 	since += delta
 	if since > Crew.STEP and main.link:
 		since = 0.0
