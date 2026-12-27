@@ -1,7 +1,7 @@
 {
   "name": "glassworks_ui",
   "display_name": "Glassworks",
-  "version": "0.4.15",
+  "version": "0.4.16",
   "type": "ui_qml",
   "interface": "universal",
   "category": "games",
@@ -11,6 +11,8 @@
   "icon": "src/icons/icon.png",
   "view": "qml/Main.qml",
   "dependencies": ["glassworks_core"],
+  "optional_dependencies": ["blockchain_module"],
+  "dependency_overrides": { "blockchain_module": { "file": "contracts/blockchain_module.lidl" } },
   "codegen": { "rep": "src/glassworks_ui.rep" },
   "nix": {
     "packages": { "build": [], "runtime": [] },

@@ -15,6 +15,7 @@ Rectangle {
     property string complaint: ""
     property bool filled: false
     property var chain: null
+    property string refusal: ""
     property var feats: null
     readonly property bool wide: width > 900
 
@@ -36,7 +37,9 @@ Rectangle {
         if (!chain || chain.node === "asking")
             return "Asking your blockchain node.";
         if (chain.node === "missing")
-            return "Your blockchain node does not answer. Start the blockchain module to see the channel and to claim.";
+            return "Your blockchain node is not running. The game works without it, but you need it to see the claims and to make your own.";
+        if (chain.node === "starting")
+            return "Starting your blockchain node. This can take some minutes.";
         if (chain.node === "syncing")
             return `Your node is catching up: block ${root.amount(chain.height)}.`;
         const wallet = chain.wallet ? `Your wallet has ${root.amount(chain.balance)}.` : "Your node has no wallet yet.";
@@ -258,6 +261,20 @@ Rectangle {
                     Line {
                         objectName: "node"
                         text: root.nodeText(root.chain)
+                    }
+                    LogosButton {
+                        objectName: "wake"
+                        Layout.preferredWidth: 240
+                        text: "Start blockchain node"
+                        visible: root.chain?.node === "missing"
+                        enabled: root.ready
+                        onClicked: logos.watch(root.backend.wake(), value => root.refusal = value, error => root.refusal = error)
+                    }
+                    Line {
+                        objectName: "refusal"
+                        visible: text !== "" && root.chain?.node === "missing"
+                        color: "#f2b01e"
+                        text: root.refusal || (root.chain?.trouble ?? "")
                     }
                     Line {
                         objectName: "claims"

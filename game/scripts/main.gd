@@ -64,7 +64,22 @@ func argument(key: String, fallback := "") -> String:
 	return fallback
 
 
+func clock(stage: String) -> void:
+	if argument("timing") or OS.has_environment("GLASSWORKS_TIMING"):
+		print("GLASSWORKS %s %d ms" % [stage, Time.get_ticks_msec()])
+
+
+func first_picture() -> void:
+	await RenderingServer.frame_post_draw
+	clock("picture")
+	for i in 60:
+		await get_tree().process_frame
+	clock("sixty")
+
+
 func _ready() -> void:
+	clock("engine")
+	Shapes.baking = argument("run") == "bake"
 	places = JSON.parse_string(FileAccess.get_file_as_string("res://world/factory.json")).places
 	bind_keys()
 	DisplayServer.window_set_title("Glassworks")
@@ -77,10 +92,13 @@ func _ready() -> void:
 	Look.mode = argument("look", "baked")
 	look = Look.new()
 	add_child(look)
+	clock("look")
 	look.woods = Woods.new(look.site)
 	look.add_child(look.woods)
+	clock("woods")
 	hunt = Hunt.new()
 	add_child(hunt)
+	clock("hunt")
 	hunt.asked.connect(on_asked)
 	hunt.worked.connect(on_worked)
 	hunt.judged.connect(on_judged)
@@ -97,6 +115,7 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.settings = settings
 	add_child(hud)
+	clock("hud")
 	hud.resumed.connect(func() -> void: open_menu(false))
 	hud.freed.connect(func() -> void:
 		player.rescue()
@@ -133,6 +152,7 @@ func _ready() -> void:
 	glass = Glass.new()
 	glass.main = self
 	add_child(glass)
+	clock("glass")
 	stones = Stones.new()
 	stones.main = self
 	add_child(stones)
@@ -140,9 +160,11 @@ func _ready() -> void:
 	bottles = Bottles.new()
 	bottles.main = self
 	add_child(bottles)
+	clock("bottles")
 	wreck = Wreck.new()
 	wreck.main = self
 	add_child(wreck)
+	clock("wreck")
 	paint = Paint.new()
 	paint.main = self
 	add_child(paint)
@@ -184,6 +206,7 @@ func _ready() -> void:
 	under = Under.new()
 	under.main = self
 	add_child(under)
+	clock("under")
 	play = Play.new()
 	play.main = self
 	add_child(play)
@@ -199,6 +222,7 @@ func _ready() -> void:
 	lessons = Lessons.new()
 	lessons.main = self
 	add_child(lessons)
+	clock("lessons")
 	later.call()
 	settings.changed.connect(on_setting)
 	settings.values.quality = ["automatic", "low", "medium", "high"].find(argument("quality", "high")) if argument("quality") or argument("shots") else settings.values.quality
@@ -206,6 +230,14 @@ func _ready() -> void:
 	settings.values.woman = settings.values.woman or argument("body") == "woman"
 	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
 	settings.announce()
+	if Shapes.baking:
+		print("BAKED ", Shapes.bake(look))
+		get_tree().quit()
+		return
+	Shapes.close()
+	look.brought.clear()
+	clock("ready")
+	first_picture()
 	var helper := "studio" if argument("shots") else argument("run")
 	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "clues"]:
 		if DisplayServer.get_name() == "headless":

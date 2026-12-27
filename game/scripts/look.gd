@@ -17,6 +17,8 @@ const DIM := {"Sheet Hall": 3.1, "Kiln Shed": 3.1, "Great Hall": 2.7, "Packing R
 static var mode := "baked"
 static var known := {}
 
+var asked := {}
+var brought := {}
 var slots: Dictionary
 var rooms: Array = []
 var materials := {}
@@ -116,12 +118,37 @@ func _enter_tree() -> void:
 	Trail.bind()
 
 
+func fetch() -> void:
+	for part: String in slots:
+		for kind: String in slots[part].materials:
+			ask("res://textures/%s.png" % kind)
+		if slots[part].lit and mode != "realtime":
+			ask("res://light/%s_sun.png" % part)
+			ask("res://light/%s_ind.hdr" % part)
+
+
+func ask(path: String) -> void:
+	if not asked.has(path) and ResourceLoader.exists(path):
+		asked[path] = true
+		ResourceLoader.load_threaded_request(path)
+
+
+func bring(path: String) -> Resource:
+	if asked.has(path):
+		if not brought.has(path):
+			brought[path] = ResourceLoader.load_threaded_get(path)
+		return brought[path]
+	return load(path)
+
+
 func _ready() -> void:
+	Shapes.open()
 	var world: Node3D = load("res://world/world.glb").instantiate()
 	add_child(world)
 	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/slots.json"))
 	slots = map.parts
 	gate = map.gate
+	fetch()
 	site = map.site
 	RenderingServer.global_shader_parameter_set("site", Vector4(site[0], -site[3], site[2], -site[1]))
 	for part: String in slots:
@@ -161,7 +188,7 @@ func dress(node: MeshInstance3D) -> void:
 			ends.append(total)
 		faces[part] = ends
 		solids.append(node)
-		node.create_trimesh_collision()
+		Shapes.collide(node)
 
 
 func baked_material(part: String, kind: String) -> ShaderMaterial:
@@ -174,7 +201,7 @@ func baked_material(part: String, kind: String) -> ShaderMaterial:
 
 func make_material(part: String, kind: String) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
-	var texture: Texture2D = load("res://textures/%s.png" % kind)
+	var texture: Texture2D = bring("res://textures/%s.png" % kind)
 	if kind == "panes":
 		material.shader = load("res://shaders/pane.gdshader")
 	elif kind == "glass":
@@ -187,8 +214,8 @@ func make_material(part: String, kind: String) -> ShaderMaterial:
 			material.set_shader_parameter("mown", Vector4(Play.START.x, Play.START.z, Play.LONG + 1.6, Play.BROAD + 1.4))
 	else:
 		material.shader = load("res://shaders/solid.gdshader")
-		material.set_shader_parameter("sun_map", load("res://light/%s_sun.png" % part))
-		material.set_shader_parameter("indirect_map", load("res://light/%s_ind.hdr" % part))
+		material.set_shader_parameter("sun_map", bring("res://light/%s_sun.png" % part))
+		material.set_shader_parameter("indirect_map", bring("res://light/%s_ind.hdr" % part))
 		material.set_shader_parameter("gloss", GLOSS.get(kind, 0.0))
 		material.set_shader_parameter("wet", WET.get(kind, 0.0))
 		var room: Variant = slots[part].room

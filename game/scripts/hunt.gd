@@ -4,8 +4,7 @@ extends Node3D
 const WorldGen := preload("res://scripts/gen/world_gen.gd")
 const Hints := preload("res://scripts/gen/hints.gd")
 const Catalog := preload("res://scripts/gen/catalog.gd")
-const INKS := [Color(0.50, 0.05, 0.13), Color(0.06, 0.07, 0.09), Color(0.86, 0.82, 0.70), Color(0.05, 0.20, 0.30)]
-const PATCHES := [Color(0.72, 0.68, 0.58), Color(0.70, 0.52, 0.16), Color(0.09, 0.13, 0.12), Color(0.66, 0.72, 0.66)]
+const INKS := [Color(0.92, 0.90, 0.84), Color(0.96, 0.62, 0.66), Color(0.40, 0.80, 0.82), Color(0.94, 0.76, 0.20)]
 
 signal asked(item: Dictionary)
 signal told(thing: Dictionary)
@@ -77,17 +76,16 @@ func add_spot(spot: Dictionary, text: String) -> void:
 		holder.position = at
 		if lead.has("ink"):
 			var tone: Color = {"white": Color(0.93, 0.92, 0.86), "yellow": Color(0.92, 0.68, 0.06), "red": Color(0.66, 0.05, 0.04), "black": Color(0.03, 0.03, 0.03)}[lead.ink]
-			var drawn := write(holder, text, Vector3(0, 0, 0.006), 2.0, 0.021, tone)
+			var drawn := write(holder, text, Vector3(0, 0, 0.006), 2.0, 0.021, tone, Hand.SPRAY)
 			patch(holder, drawn + Vector2(0.34, 0.24), Color(0.09, 0.13, 0.12) if lead.ink in ["white", "yellow"] else Color(0.74, 0.70, 0.60), float(hash(spot.id) % 97 + 1))
 		elif spot.kind == "note" or kept[4] > 0:
 			board(holder, Vector3.ZERO, Vector3(0.46, 0.34, 0.006), Color(0.82, 0.76, 0.60))
-			write(holder, text, Vector3(0, 0, 0.005), 0.40, 0.0011, Color(0.10, 0.08, 0.10))
+			write(holder, text, Vector3(0, 0, 0.005), 0.41, 0.00135, Color(0.07, 0.07, 0.16))
 		else:
 			var big: bool = spot.kind == "graffiti"
 			var pick: int = hash(spot.id) % INKS.size()
 			holder.rotation.z = (hash(spot.id) % 100 - 50) * 0.0008
-			var size := write(holder, text, Vector3(0, 0, 0.006), 1.95 if big else 1.2, 0.0048 if big else 0.0030, INKS[pick])
-			patch(holder, size + Vector2(0.34, 0.26) * (1.3 if big else 1.0), PATCHES[pick], float(hash(spot.id) % 97 + 1))
+			write(holder, text, Vector3(0, 0, 0.006), 2.0 if big else 1.4, 0.0054 if big else 0.0040, INKS[pick], Hand.SPRAY)
 	var middle := at + (Vector3(0, 1.2, 0) if outdoor else Vector3.ZERO)
 	var thing := {"id": spot.id, "type": "hint", "low": middle - Vector3(0.5, 0.4, 0.5), "high": middle + Vector3(0.5, 0.4, 0.5),
 		"name": {"note": "Pinned note", "graffiti": "Graffiti", "tag": "Scrawl"}[spot.kind], "text": lead.get("reads", text), "room": world.rooms[spot.room].name}
@@ -130,22 +128,8 @@ func board(to: Node3D, at: Vector3, size: Vector3, colour: Color) -> void:
 	to.add_child(node)
 
 
-func write(to: Node3D, text: String, at: Vector3, width: float, pixel: float, colour: Color) -> Vector2:
-	var node := MeshInstance3D.new()
-	var mesh := TextMesh.new()
-	mesh.text = text
-	mesh.depth = 0.0
-	mesh.pixel_size = pixel
-	mesh.font_size = 32
-	mesh.width = width / pixel
-	mesh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	node.mesh = mesh
-	node.position = at
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.material_override = paint(colour)
-	to.add_child(node)
-	var box := mesh.get_aabb()
-	return Vector2(box.size.x, box.size.y)
+func write(to: Node3D, text: String, at: Vector3, width: float, pixel: float, colour: Color, style := Hand.PEN) -> Vector2:
+	return Hand.put(to, text, at, width, pixel * 23.0, style, colour, hash(text))[1]
 
 
 func inspect(thing: Dictionary) -> void:

@@ -53,7 +53,7 @@ func learn(node: MeshInstance3D) -> void:
 	for surface in node.mesh.get_surface_count():
 		if main.look.slots[String(node.name)].materials[surface] != "panes":
 			continue
-		var arrays: Array = node.mesh.surface_get_arrays(surface)
+		var arrays: Array = Shapes.arrays(node, surface)
 		var place: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		var owner := PackedInt32Array()

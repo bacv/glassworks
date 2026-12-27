@@ -20,6 +20,7 @@ pub trait GlassworksCoreModule: Send + 'static {
     fn quit(&mut self) -> bool;
     fn dial(&mut self, address: String) -> String;
     fn judge(&mut self, folder: String) -> String;
+    fn wake(&mut self, config: String, deployment: String) -> String;
     fn on_context_ready(&mut self, _context: &RustModuleContext) {}
 }
 
@@ -197,9 +198,12 @@ impl GlassworksCore {
                 eprintln!("glassworks_core: cannot judge: {error}");
             }
         }
-        if let Err(error) = node::connect(&session, packets) {
-            session.link(&format!("offline: {error}"));
-        }
+        let joined = Arc::clone(&session);
+        std::thread::spawn(move || {
+            if let Err(error) = node::connect(&joined, packets) {
+                joined.link(&format!("offline: {error}"));
+            }
+        });
         self.session = Some(Arc::clone(&session));
         Ok(session)
     }
@@ -244,10 +248,19 @@ impl GlassworksCoreModule for GlassworksCore {
             }
             _ => serde_json::Value::Null,
         };
-        let chain = match self.try_watch() {
+        let woken = chain::woken();
+        if woken == chain::Wake::Started {
+            self.watch = None;
+        }
+        let mut chain = match self.try_watch() {
             Ok(watch) => watch.view(self.me()),
             Err(why) => serde_json::json!({"node": "missing", "why": why}),
         };
+        match woken {
+            chain::Wake::Starting => chain["node"] = "starting".into(),
+            chain::Wake::Failed(why) => chain["trouble"] = why.into(),
+            _ => {}
+        }
         serde_json::json!({"game": game, "hunt": hunt, "address": self.address(), "feats": feats, "chain": chain})
             .to_string()
     }
@@ -262,6 +275,14 @@ impl GlassworksCoreModule for GlassworksCore {
 
     fn judge(&mut self, folder: String) -> String {
         self.try_judge(&folder).err().unwrap_or_else(|| "judging".to_owned())
+    }
+
+    fn wake(&mut self, config: String, deployment: String) -> String {
+        let Some(context) = context() else {
+            return "the module has no context yet".to_owned();
+        };
+        let store = Path::new(&context.instance_persistence_path);
+        chain::wake(&config, &deployment, store).err().unwrap_or_default()
     }
 }
 

@@ -18,7 +18,7 @@ const WHISTLE := Vector3(44.0, 1.3, -31.4)
 const SLAB := Vector3(-71, 0, -18)
 const SWING := Vector3(-47.4, 0, -64.5)
 const PHONE := Vector3(76.8, 0, -37.6)
-const BOOTHS := [Vector3(-53, 0, -48), Vector3(-77, 0, -24), Vector3(-59, 0, -60), Vector3(92.0, 0, -10.0), Vector3(20.0, 0, 44.0), Vector3(112.0, 0, -70.0)]
+const BOOTHS := [Vector3(-53, 0, -48), Vector3(-77, 0, -24), Vector3(-59, 0, -60), Vector3(92.0, 0, -10.0), Vector3(20.0, 0, 44.0), Vector3(116.0, 0, -71.0)]
 const STAY := 240.0
 const CALLS := [
 	"Wake up. Follow the white hare. It ran west.",

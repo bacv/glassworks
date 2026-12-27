@@ -170,6 +170,8 @@ func birds_and_explorer() -> void:
 		if player.cast(Vector3(a.x, y + 0.9, a.y), Vector3(b.x, y + 0.9, b.y)):
 			blocked.append(a)
 	check("no tree stands in her way", blocked.is_empty(), blocked)
+	var near: Array = Play.BOOTHS.filter(func(spot: Vector3) -> bool: return explorer.line.get_closest_point(Vector2(spot.x, spot.z)).distance_to(Vector2(spot.x, spot.z)) < 2.0)
+	check("the blue box never lands on her way", near.is_empty(), near)
 	await stand(main.play.floor_at(Vector3(60, 0, 38.5)) + Vector3(0, 0.05, 0), PI)
 	explorer.forced = 150.0
 	var state := {}

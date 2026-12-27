@@ -41,7 +41,7 @@ func collect(node: MeshInstance3D) -> void:
 	var made := ArrayMesh.new()
 	var changed := false
 	for surface in node.mesh.get_surface_count():
-		var arrays: Array = node.mesh.surface_get_arrays(surface)
+		var arrays: Array = Shapes.arrays(node, surface)
 		if kinds[surface] == "glass" or kinds[surface] == "steel" and part == "props":
 			changed = take_out(node, arrays, kinds[surface] == "glass") or changed
 		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -58,8 +58,7 @@ func collect(node: MeshInstance3D) -> void:
 			total += made.surface_get_array_index_len(i) / 3
 			ends.append(total)
 		main.look.faces[part] = ends
-		for shape: CollisionShape3D in node.find_children("*", "CollisionShape3D", true, false):
-			shape.shape = made.create_trimesh_shape()
+		Shapes.renew(node, made)
 
 
 func take_out(node: MeshInstance3D, arrays: Array, pure: bool) -> bool:

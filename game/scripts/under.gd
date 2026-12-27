@@ -306,8 +306,9 @@ func paper(at: Vector3, turn: float, text: String, wide := 0.42, tone := Color(0
 	main.hunt.board(node, Vector3(0, 0, 0), Vector3(wide + 0.08, size.y + 0.09, 0.01), tone)
 
 
-func scrawl(at: Vector3, turn: float, text: String, tone: Color, pixel := 0.006, tilt := 0.0) -> Label3D:
-	var node := Toys.words(here, text, at, pixel, tone)
+func scrawl(at: Vector3, turn: float, text: String, tone: Color, pixel := 0.006, tilt := 0.0) -> MeshInstance3D:
+	var node: MeshInstance3D = Hand.put(here, text, at, 0.0, pixel * 29.0, Hand.CHALK, tone, hash(text))[0]
+	node.material_override.set_shader_parameter("own", true)
 	node.rotation = Vector3(0, turn, tilt)
 	signs.append([node, tone, here.transform * (at + Vector3(sin(turn), 0, cos(turn)) * 0.3)])
 	return node
@@ -431,7 +432,7 @@ func colour_signs() -> void:
 	for one: Array in signs:
 		var light: Color = burrow.light_at(one[2], power)
 		var level := clampf((light.r * 0.3 + light.g * 0.6 + light.b * 0.1) * 2.2, 0.02, 1.0)
-		one[0].modulate = Color(one[1].r * level, one[1].g * level, one[1].b * level, one[1].a)
+		one[0].material_override.set_shader_parameter("shine", level)
 
 
 func switches(toys: Toys, steel: Material, dark: Material) -> void:

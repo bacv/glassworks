@@ -21,7 +21,7 @@ var beads: Array[MeshInstance3D] = []
 var ringing: Array[AudioStreamPlayer3D] = []
 var cups: Array[Node3D] = []
 var hands: Array[Node3D] = []
-var ink: Label3D
+var ink: MeshInstance3D
 var shown := 0.0
 var struck: Array[int] = []
 var mine := false
@@ -89,7 +89,7 @@ func open(value: int, loud: bool, id: String) -> void:
 	var node: Node3D = nodes[id]
 	var text: String = "\n".join(plan.clues[id]) if plan.clues[id] else "An empty envelope. Somebody was here before the hunt began."
 	if id == "lamp":
-		ink.text = text
+		ink.mesh = Hand.write(text, 1.9, 0.12, Hand.MILK, hash(text))[0]
 	else:
 		var door: Node3D = node.get_node("door")
 		var swing := create_tween()
@@ -327,7 +327,7 @@ func light_ink(delta: float) -> void:
 	var way := ink.global_position - from
 	var lit: bool = player.lamp.visible and player.global_position.distance_to(ink.global_position) < 6.5 and (-player.camera.global_basis.z).angle_to(way) < 0.45 and player.cast(from, ink.global_position + ink.global_basis.z * 0.1).is_empty()
 	shown = move_toward(shown, 1.0 if lit else (0.25 if opened.has("lamp") else 0.0), delta * (0.6 if lit else 0.4))
-	ink.modulate.a = shown
+	ink.material_override.set_shader_parameter("tint", Color(0.80, 0.93, 1.0, shown))
 	ink.visible = shown > 0.01
 	if lit and shown > 0.95 and not is_open("lamp"):
 		solve("lamp")
@@ -364,7 +364,7 @@ func night_lamp(node: Node3D, at: Vector3) -> void:
 
 func hang_ink(node: Node3D) -> void:
 	var text: String = "\n".join(plan.clues.lamp) if plan.clues.lamp else "Nothing here but milk."
-	ink = Toys.words(node, text, Vector3.ZERO, 0.0052, Color(0.80, 0.93, 1.0, 0.0), 1.9)
+	ink = Hand.put(node, text, Vector3.ZERO, 1.9, 0.12, Hand.MILK, Color(0.80, 0.93, 1.0, 0.0), hash(text))[0]
 	ink.visible = false
 	Toys.box(node, Vector3(0.0, -0.80, 0.05), Vector3(0.16, 0.02, 0.10), main.toys.paint(Color(0.30, 0.22, 0.14)))
 	Toys.tube(node, Vector3(0.0, -0.72, 0.05), 0.032, 0.14, main.toys.paint(Color(0.88, 0.88, 0.84)), 0.026)

@@ -10,7 +10,7 @@ const SLOW := 1.0 / 27.0
 const FAST := 1.0 / 52.0
 
 var main: Node3D
-var level := 2
+var level := 0
 var automatic := true
 var time := 0.0
 var frames := 0
@@ -19,14 +19,14 @@ var failed := [0, 0, 0]
 
 
 func _ready() -> void:
-	apply(2)
+	apply(0)
 
 
 func choose(index: int) -> void:
 	automatic = index == 0
 	time = 0.0
 	frames = 0
-	apply(2 if automatic else index - 1)
+	apply(0 if automatic else index - 1)
 
 
 func apply(to: int) -> void:
