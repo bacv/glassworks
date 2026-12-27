@@ -346,6 +346,18 @@ def tune_rave():
     return out
 
 
+
+def splash():
+    out = np.zeros(int(0.6 * SR))
+    add(out, 0, band(noise(0.35), 350, 3200) * pluck(0.35, 0.012, 16) * 0.5)
+    add(out, 0.05, band(noise(0.4), 1200, 7500) * pluck(0.4, 0.03, 14) * 0.25)
+    for _ in range(9):
+        n = rng.uniform(0.02, 0.06)
+        f = rng.uniform(450, 1500)
+        add(out, rng.uniform(0.02, 0.32), tone(np.linspace(f, f * 1.7, int(n * SR)), n) * pluck(n, 0.004, 50) * rng.uniform(0.1, 0.35))
+    return room(out, 0.5, 0.35)
+
+
 save("rod_hum", rod_hum(), 0.6, True)
 save("rod_swing0", rod_swing(True))
 save("rod_swing1", rod_swing(False))
@@ -377,3 +389,5 @@ save("rocket", rocket(), 0.5)
 save("boom", boom(), 0.85)
 save("coo", coo(), 0.4, True)
 save("seeds", seeds(), 0.5)
+for i in range(4):
+    save(f"splash{i}", splash(), 0.5)

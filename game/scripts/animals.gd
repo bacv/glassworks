@@ -12,8 +12,8 @@ const ALL := [
 	{"name": "swan", "where": "factory", "at": Vector3(-25.5, 11.7, -30.0), "hint": "It waits for a leak under the water tank."},
 	{"name": "mouse", "where": "factory", "at": Vector3(3.0, 9.7, -8.4), "hint": "It hides behind a duct on the furnace roof."},
 	{"name": "duck", "where": "factory", "at": Vector3(12.0, 1.6, 22.0), "hint": "It sits where the workers rested, close to the water."},
-	{"name": "mole", "where": "tunnel", "at": Vector3(-594.6, 1.0, 1.55), "hint": "It is down here, behind the machine that asks for coins."},
-	{"name": "bat", "where": "tunnel", "at": Vector3(-565.8, 1.0, 21.3), "hint": "It sleeps behind a wall that is not a wall."},
+	{"name": "mole", "where": "tunnel", "at": Vector3(-588.64, 1.0, 3.66), "hint": "It is down here, behind the machine that asks for coins."},
+	{"name": "bat", "where": "tunnel", "at": Vector3(-558.3, 1.0, 36.05), "hint": "It sleeps behind a wall that is not a wall."},
 	{"name": "whale", "where": "dunes", "at": Vector3(649, 2.4, -85.6), "hint": "It lies at the end of the jetty."},
 	{"name": "fox", "where": "dunes", "at": Vector3(736, 3.0, 8), "hint": "It took over the old bunker in the dunes."},
 	{"name": "dragon", "where": "factory", "at": Vector3(-30.0, 28.0, -47.4), "hint": "It guards the bell."},
@@ -137,7 +137,7 @@ func set_out(places: Array[Vector3], to: Node3D, board: Label3D) -> void:
 		to.add_child(node)
 		var name_plate := Toys.words(to, "", places[i] + Vector3(0, -0.075, 0.17), 0.0011, Color(0.95, 0.9, 0.75), 0.42)
 		shelf[ALL[i].name] = [node, name_plate]
-		main.toys.spot(places[i] + to.global_position + Vector3(0, 0.1, 0), about.bind(i), read.bind(i), 1.9)
+		main.toys.spot(to.to_global(places[i] + Vector3(0, 0.1, 0)), about.bind(i), read.bind(i), 1.9)
 	show_shelf()
 
 

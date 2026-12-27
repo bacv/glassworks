@@ -139,7 +139,7 @@ func surface(place: Vector3) -> String:
 	if hit.is_empty():
 		return "stone"
 	if Under.below(place):
-		return "stone"
+		return "splash" if main.under.burrow.water(place - Under.AT) > 0.03 else "stone"
 	var part: String = hit.collider.get_parent().name
 	if Dunes.over_there(place):
 		return main.dunes.ground(part)

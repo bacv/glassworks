@@ -134,7 +134,8 @@ After changing rooms, run `godot --headless --path game --fixed-fps 60 -- --run=
 | `godot --headless --path game --fixed-fps 60 -- --run=ware` | bottles and other glass: pick up, put down, throw, break, and what other players hear of it |
 | `godot --headless --path game --fixed-fps 60 -- --run=fun` | spray widths, the jogger, pigeons, the bell, waving, and what counts for achievements |
 | `godot --headless --path game --max-fps 60 -- --run=chatter` | voices, speech bubbles, echo and steps of others; needs real time, so never `--fixed-fps` |
-| `godot --headless --path game --fixed-fps 60 -- --run=dig` | the tunnel, its rooms and secret, rods, furballs, the beam plate, the arcade machine, glass animals, and the agent down there |
+| `tools/under.py build DIR`, `tools/under_light.py blank DIR game/tunnel`, `--run=survey --out=DIR`, `tools/under_light.py bake DIR game/tunnel`, `--run=survey --pack=1` | rebuild the tunnel after a change to `game/tunnel/plan.json` or its lamps, about two minutes |
+| `godot --headless --path game --fixed-fps 60 -- --run=dig` | the tunnel, every room reached on foot, its secret, rods, furballs, the beam plate, the arcade machine, glass animals, and the agent down there |
 | `godot --headless --path game --fixed-fps 60 -- --run=games` | football pitch and matches, pigeon loft, the explorer and the golden owl, radio, dancing, whistle, swing, phone, slab and the blue box |
 | `godot --headless --path game --fixed-fps 60 -- --run=carnival` | mine cart, crystal cave and its tune, cardboard boxes, flying plates, rockets, big heads |
 | `GLASSWORKS_MOUTH=<voice folder> godot --headless --path game --max-fps 60 -- --run=hush` | others move their legs whenever they move, and the natural voice comes back after a crash, a hang or a slow spell |

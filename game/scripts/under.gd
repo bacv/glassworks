@@ -5,31 +5,10 @@ const AT := Vector3(-600, 0, 0)
 const SIDE := -400.0
 const HATCH := Vector3(-65, 0, -72)
 const TRAP := Vector3(70.0, 0, 50.0)
-const WEST := AT + Vector3(1.6, 0.05, 11.5)
-const EAST := AT + Vector3(44.4, 0.05, 11.5)
-const PAD := AT + Vector3(22.5, 0.14, 19.6)
+const WEST := AT + Vector3(5.2, 0.05, 20.2)
+const EAST := AT + Vector3(60.2, 0.05, 14.3)
+const PAD := AT + Vector3(54.947, 0.14, 32.505)
 const NEAR := 1.9
-const ROOMS := [
-	[Rect2i(2, 10, 42, 3), 2.6, "corridor", "tunnel"],
-	[Rect2i(0, 10, 3, 3), 5.5, "shaft under the west woods", "shaft"],
-	[Rect2i(43, 10, 3, 3), 4.6, "shaft under the south woods", "shaft"],
-	[Rect2i(5, 1, 9, 8), 3.2, "arcade", "arcade"],
-	[Rect2i(5, 14, 8, 6), 2.8, "rod workshop", "shop"],
-	[Rect2i(18, 14, 9, 9), 4.2, "beam room", "grid"],
-	[Rect2i(18, 3, 6, 6), 2.6, "grain store", "store"],
-	[Rect2i(30, 2, 8, 7), 3.4, "little museum", "museum"],
-	[Rect2i(28, 17, 7, 5), 2.5, "room behind the wall", "secret"],
-	[Rect2i(31, 14, 2, 3), 2.2, "room behind the wall", "secret"],
-	[Rect2i(14, 13, 3, 11), 2.8, "mine line", "rock"],
-	[Rect2i(37, 13, 3, 11), 2.8, "mine line", "rock"],
-	[Rect2i(14, 24, 26, 8), 5.5, "crystal cave", "rock"],
-	[Rect2i(9, 9, 2, 1), 2.1, "", "door"],
-	[Rect2i(8, 13, 2, 1), 2.1, "", "door"],
-	[Rect2i(21, 13, 2, 1), 2.1, "", "door"],
-	[Rect2i(20, 9, 2, 1), 2.1, "", "door"],
-	[Rect2i(33, 9, 2, 1), 2.1, "", "door"],
-	[Rect2i(31, 13, 2, 1), 2.1, "", "door"],
-]
 const LINES := [
 	"> _",
 	"hello, friend.\nnobody pushes the wall.\nyou pushed the wall.",
@@ -46,11 +25,18 @@ var main: Node3D
 var map: Node3D
 var hatches: Node3D
 var air: Environment
-var work: Masonry
-var faces := PackedVector3Array()
+var burrow: Burrow
+var works: Worklights
+var rooms := {}
+var here: Node3D
 var mesh: NavigationMesh
-var lamps: Array[OmniLight3D] = []
-var bulbs: Array[MeshInstance3D] = []
+var power := 1.0
+var signs: Array = []
+var fire: OmniLight3D
+var fog: ShaderMaterial
+var drops: Array = []
+var shirt_skin := {}
+var switch_at := Vector3.ZERO
 var slab: StaticBody3D
 var screen: Label3D
 var mask: Node3D
@@ -59,7 +45,7 @@ var dial: Label3D
 var beaming := false
 var time := 0.0
 var brown := 0.0
-var shadow_in := 0.0
+var trod := Vector3.ZERO
 var typed := 1000.0
 var arcade: Arcade
 var cycles: Cycles
@@ -81,8 +67,8 @@ func _ready() -> void:
 	air.background_mode = Environment.BG_COLOR
 	air.background_color = Color(0.004, 0.004, 0.005)
 	air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	air.ambient_light_color = Color(0.36, 0.40, 0.48)
-	air.ambient_light_energy = 0.10
+	air.ambient_light_color = Color(0.48, 0.40, 0.32)
+	air.ambient_light_energy = 0.12
 	air.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	air.tonemap_mode = Environment.TONE_MAPPER_AGX
 	air.tonemap_exposure = 1.5
@@ -97,65 +83,181 @@ func _ready() -> void:
 
 
 func dig() -> void:
-	work = Masonry.new(ROOMS)
-	work.put_up(map)
-	faces = work.faces
-	trim()
+	burrow = Burrow.new()
+	map.add_child(burrow)
+	for called: String in Burrow.plan.rooms:
+		var one: Dictionary = Burrow.plan.rooms[called]
+		var node := Node3D.new()
+		var turned := Basis(Vector3.UP, deg_to_rad(one.yaw))
+		node.transform = Transform3D(turned, Vector3(one.at[0], 0, one.at[1]) - turned * Vector3(one.was[0], 0, one.was[1]))
+		map.add_child(node)
+		rooms[called] = node
+	works = Worklights.new()
+	map.add_child(works)
+	works.start(main.toys)
+	here = map
+
+
+func enter(called: String) -> Node3D:
+	here = rooms[called] if called else map
+	return here
+
+
+func inside(called: String, p: Vector3) -> Vector3:
+	return rooms[called].transform * p
+
+
+func skin(kind: String) -> Material:
+	if not shirt_skin.has(kind):
+		var of: Array = {"plank": ["wood", Color(0.80, 0.64, 0.46)], "brick": ["brick", Color(0.62, 0.50, 0.44)], "rock": ["concrete", Color(0.50, 0.46, 0.42)]}[kind]
+		var one: ShaderMaterial = main.hunt.paint(of[1])
+		one.set_shader_parameter("albedo_map", load("res://textures/%s.png" % of[0]))
+		one.set_shader_parameter("textured", 1.0)
+		shirt_skin[kind] = one
+	return shirt_skin[kind]
+
+
+func light_up() -> void:
+	works.lantern(burrow.on_floor(0, 2.9, 0.85), 3.4)
+	works.stand(burrow.on_floor(0, 7.6, -0.75), burrow.on_floor(0, 12.0, 0.6) + Vector3(0, 1.0, 0), 18.0)
+	works.flood(burrow.on_floor(0, 14.0, 0.8), burrow.on_floor(0, 16.6, -0.9) + Vector3(0, 1.5, 0), 9.0)
+	works.stand(Vector3(24.3, burrow.ground(24.3, 21.6), 21.6), Vector3(28.8, 1.0, 25.0), 22.0)
+	works.flood(Vector3(32.2, burrow.ground(32.2, 22.4), 22.4), Vector3(29.4, 1.4, 24.2), 11.0)
+	works.lantern(Vector3(21.7, burrow.ground(21.7, 27.1), 27.1), 4.0)
+	fire = Toys.lamp(works.brazier(burrow.on_floor(1, 7.2)), Vector3(0, 0.95, 0), Color(1.0, 0.22, 0.06), 0.5, 4.5)
+	works.flood(burrow.on_floor(2, 5.4, 0.75), burrow.on_floor(2, 8.6, -0.8) + Vector3(0, 1.4, 0), 10.0)
+	works.lantern(burrow.on_floor(2, 11.6, -0.8), 3.2)
+	works.flood(burrow.on_floor(3, 4.6, -0.8), burrow.on_floor(3, 7.8, 0.8) + Vector3(0, 1.4, 0), 9.0)
+	works.lantern(burrow.on_floor(4, 4.4, 0.7), 3.6)
+	works.flood(burrow.on_floor(4, 11.0, -0.7), burrow.on_floor(4, 7.6, 0.6) + Vector3(0, 1.3, 0), 10.0)
+	works.flood(burrow.on_floor(5, 5.2, -0.9), burrow.on_floor(5, 8.6, 1.1) + Vector3(0, 1.2, 0), 9.0)
+	works.stand(Vector3(44.6, burrow.ground(44.6, 23.0), 23.0), Vector3(47.4, 1.1, 21.4), 18.0)
+	works.lantern(burrow.on_floor(5, 20.4, 0.9), 3.4)
+	works.lantern(burrow.on_floor(6, 6.2, 0.8), 3.4)
+	works.flood(burrow.on_floor(7, 6.0, -0.75), burrow.on_floor(7, 9.2, 0.8) + Vector3(0, 1.4, 0), 10.0)
+	works.flood(burrow.on_floor(8, 3.6, 0.7), burrow.on_floor(8, 6.4, -0.6) + Vector3(0, 1.3, 0), 8.0)
+	for one: Array in [[9, 5.2, 0.7], [9, 11.4, -0.6], [10, 5.0, -0.7], [10, 11.6, 0.6]]:
+		var spot := burrow.on_floor(one[0], one[1], one[2])
+		works.bulb(spot + Vector3(0, 1.98, 0), 6.0, 0.4)
+	works.stand(Vector3(20.4, burrow.ground(20.4, 46.2), 46.2), Vector3(28.0, 0.6, 47.4), 26.0)
+	works.stand(Vector3(37.6, burrow.ground(37.6, 42.6), 42.6), Vector3(33.0, 1.6, 48.6), 22.0)
+	works.lantern(Vector3(27.6, burrow.ground(27.6, 42.2), 42.2), 4.0)
+	works.bulb(inside("arcade", Vector3(9.5, 2.55, 6.4)), 5.0, 0.5)
+	works.shed(inside("arcade", Vector3(6.6, 1.45, 2.1)), Color(1.0, 0.45, 0.55), 1.4, 0.4, true)
+	works.shed(inside("arcade", Vector3(8.9, 1.45, 2.1)), Color(0.35, 0.75, 1.0), 1.4, 0.4, true)
+	works.shed(inside("arcade", Vector3(12.9, 1.35, 2.15)), Color(1.0, 0.75, 0.4), 1.6, 0.3, true)
+	works.stand(inside("shop", Vector3(12.3, 0, 15.2)), inside("shop", Vector3(8.6, 0.9, 19.6)), 15.0)
+	works.flood(inside("beam", Vector3(19.0, 0, 15.0)), inside("beam", Vector3(23.0, 2.0, 21.0)), 9.0)
+	works.shed(PAD - AT + Vector3(0, 0.5, 0), Color(0.6, 0.82, 1.0), 4.5, 1.4, true)
+	works.shed(PAD - AT + Vector3(0, 3.5, 0), Color(0.6, 0.82, 1.0), 3.5, 1.2, true)
+	works.bulb(inside("store", Vector3(21.2, 2.05, 6.0)), 6.0, 0.45)
+	works.bulb(inside("museum", Vector3(34.0, 2.6, 6.2)), 5.0, 0.6, Worklights.PALE)
+	works.shed(inside("museum", Vector3(32.6, 2.3, 3.5)), Worklights.PALE, 3.0, 0.2)
+	works.shed(inside("museum", Vector3(35.4, 2.3, 3.5)), Worklights.PALE, 3.0, 0.2)
+	works.shed(inside("secret", Vector3(31.4, 1.1, 20.75)), Color(0.3, 1.0, 0.45), 1.6, 0.4, true)
+	works.lantern(inside("secret", Vector3(33.8, 0, 17.6)), 2.6)
+	works.shed(inside("west", Vector3(1.5, 5.5, 11.5)), Color(0.62, 0.80, 0.78), 26.0, 0.8, true, Vector3.DOWN, 34.0)
+	works.shed(inside("south", Vector3(44.5, 4.9, 11.5)), Color(0.80, 0.84, 0.70), 20.0, 0.8, true, Vector3.DOWN, 34.0)
+	for i in Cave.CRYSTALS.size():
+		works.shed(Cave.CRYSTALS[i] + Vector3(0, 0.9, -0.5), Cave.TONES[i], 2.2, 0.7, true)
+	for one: Array in Burrow.head.spikes:
+		works.shed(Vector3(one[0] + one[3] * 0.5, one[1] + one[4] * 0.5, one[2] + one[5] * 0.5), Cave.TONES[int(one[8])], 0.55, 0.4, true)
 
 
 func trim() -> void:
 	var toys: Toys = main.toys
-	var steel := toys.paint(Color(0.24, 0.27, 0.27))
-	var rust := toys.paint(Color(0.42, 0.25, 0.16))
-	var prop := toys.paint(Color(0.34, 0.25, 0.16))
-	var dark := toys.paint(Color(0.10, 0.10, 0.11))
-	var cream := toys.paint(Color(0.62, 0.58, 0.46))
-	var brick := work.skin("brick")
-	for x: float in [4.6, 7.3, 12.6, 17.6, 19.4, 24.2, 27.2, 30.2, 35.8, 40.6]:
-		work.arch(map, x, 11.5, 1.5, brick)
-	for z: float in [10.012, 12.988]:
-		for run: Array in ([[3.0, 9.0], [11.0, 20.0], [22.0, 33.0], [35.0, 43.0]] if z < 11.0 else [[3.0, 8.0], [10.0, 14.0], [17.0, 21.0], [23.0, 31.0], [33.0, 37.0], [40.0, 43.0]]):
-			Toys.box(map, Vector3((run[0] + run[1]) / 2.0, Masonry.LOW + 0.02, z), Vector3(run[1] - run[0], 0.05, 0.02), cream)
-			Toys.box(map, Vector3((run[0] + run[1]) / 2.0, 0.08, z), Vector3(run[1] - run[0], 0.16, 0.05), dark)
-	for room: Array in ROOMS:
-		if room[3] == "door" and room[0].position.x != 31:
-			work.frame(map, room[0], room[1], steel, true)
-	for z: float in [12.72, 12.80, 12.88]:
-		var cable := Toys.tube(map, Vector3(23.0, 2.16 - (z - 12.72) * 0.9, z), 0.018, 40.0, dark)
-		cable.rotation.z = PI / 2.0
-	for z: float in range(15, 24, 3).map(func(v: int) -> float: return float(v)):
-		for x: float in [14.0, 37.0]:
-			timbers(Vector3(x + 1.5, 0, z), 1.42, 2.62, prop, 0.0)
-	for x: float in [19.0, 26.5, 34.0]:
-		timbers(Vector3(x, 0, 27.8), 1.75, 3.4, prop, PI / 2.0)
-	for beam in 5:
-		Toys.box(map, Vector3(9.0, 2.70, 14.6 + beam * 1.2), Vector3(8.0, 0.18, 0.16), prop)
-	for beam in 4:
-		Toys.box(map, Vector3(21.0, 2.5, 3.6 + beam * 1.6), Vector3(6.0, 0.18, 0.16), prop)
-	Toys.box(map, Vector3(34.0, 2.92, 2.03), Vector3(8.0, 0.07, 0.06), toys.paint(Color(0.45, 0.32, 0.20)))
-	Toys.box(map, Vector3(34.0, 0.012, 6.4), Vector3(3.6, 0.02, 2.4), toys.paint(Color(0.42, 0.12, 0.12)))
-	Toys.box(map, Vector3(34.0, 0.016, 6.4), Vector3(3.2, 0.02, 2.0), toys.paint(Color(0.50, 0.17, 0.15)))
-	var cyan := toys.glow(Color(0.25, 0.85, 1.0), 1.7)
-	var pink := toys.glow(Color(1.0, 0.25, 0.65), 1.7)
-	for one: Array in [[Vector3(9.5, 3.06, 1.05), Vector3(8.8, 0.04, 0.04), pink], [Vector3(5.05, 3.06, 5.0), Vector3(0.04, 0.04, 7.8), cyan], [Vector3(13.95, 3.06, 5.0), Vector3(0.04, 0.04, 7.8), cyan], [Vector3(9.5, 3.06, 8.95), Vector3(8.8, 0.04, 0.04), pink]]:
-		Toys.box(map, one[0], one[1], one[2])
-	for one: Array in [[Vector3(22.5, 4.12, 14.06), Vector3(8.8, 0.05, 0.05)], [Vector3(22.5, 4.12, 22.94), Vector3(8.8, 0.05, 0.05)], [Vector3(18.06, 4.12, 18.5), Vector3(0.05, 0.05, 8.8)], [Vector3(26.94, 4.12, 18.5), Vector3(0.05, 0.05, 8.8)]]:
-		Toys.box(map, one[0], one[1], cyan)
+	var steel := toys.paint(Color(0.24, 0.24, 0.23))
+	var rust := toys.paint(Color(0.36, 0.20, 0.12))
+	var prop := skin("plank")
+	enter("")
+	for one: Array in [[9, 3.4], [9, 6.6], [9, 9.8], [9, 13.0], [10, 3.2], [10, 6.4], [10, 9.8], [10, 13.0]]:
+		var spot := burrow.follow(one[0], one[1])
+		var base := burrow.on_floor(one[0], one[1])
+		timbers(base, 1.12, 2.16, prop, atan2(spot[1].x, spot[1].y))
+	for i in 5:
+		Toys.box(rooms.shop, Vector3(9.0, 2.70, 14.6 + i * 1.2), Vector3(8.0, 0.18, 0.16), prop)
+	enter("museum")
+	Toys.box(here, Vector3(34.0, 0.012, 6.4), Vector3(3.6, 0.02, 2.4), toys.paint(Color(0.32, 0.09, 0.08)))
+	Toys.box(here, Vector3(34.0, 0.016, 6.4), Vector3(3.2, 0.02, 2.0), toys.paint(Color(0.42, 0.13, 0.11)))
+	enter("")
 	var random := RandomNumberGenerator.new()
 	random.seed = 1888
-	for i in 60:
-		var place: Array = [[3.2, 13.8, 10.12, 10.45], [17.4, 30.5, 12.55, 12.86], [14.3, 14.6, 14.0, 23.5], [39.3, 39.7, 14.0, 23.5], [15.0, 39.0, 31.0, 31.8], [17.5, 36.5, 24.3, 25.0]][i % 6]
-		var size := random.randf_range(0.05, 0.2) * (1.8 if i % 6 > 3 else 1.0)
-		var stone := Toys.ball(map, Vector3(random.randf_range(place[0], place[1]), size * 0.25, random.randf_range(place[2], place[3])), Vector3(size, size * 0.7, size * random.randf_range(0.7, 1.3)), work.skin("rock") if i % 6 > 1 else work.skin("brick"))
-		stone.rotation = Vector3(random.randf(), random.randf() * TAU, random.randf())
-	for one: Array in [[Vector3(12.4, 0, 12.55), 0.27, 0.86, Color(0.16, 0.28, 0.30)], [Vector3(26.3, 0, 10.5), 0.27, 0.86, Color(0.36, 0.20, 0.12)], [Vector3(26.9, 0, 10.42), 0.27, 0.86, Color(0.30, 0.30, 0.22)], [Vector3(12.5, 0, 19.4), 0.27, 0.86, Color(0.16, 0.28, 0.30)]]:
-		Toys.tube(map, one[0] + Vector3(0, one[2] / 2.0, 0), one[1], one[2], toys.paint(one[3]))
-		for y: float in [0.03, 0.3, 0.58, 0.84]:
-			Toys.tube(map, one[0] + Vector3(0, y, 0), one[1] + 0.012, 0.03, rust)
-		Toys.solid(map, one[0] + Vector3(0, one[2] / 2.0, 0), Vector3(one[1] * 1.7, one[2], one[1] * 1.7))
-	for one: Array in [[Vector3(6.4, 1.72, 10.02), 0.0, "ARCADE  >"], [Vector3(6.0, 1.72, 12.98), PI, "<  WORKSHOP"], [Vector3(18.6, 1.72, 10.02), 0.0, "GRAIN  >"], [Vector3(19.6, 1.72, 12.98), PI, "<  THE GRID"], [Vector3(31.4, 1.72, 10.02), 0.0, "MUSEUM  >"], [Vector3(41.0, 1.92, 10.02), 0.0, "SOUTH WOODS  >"], [Vector3(4.2, 1.92, 10.02), 0.0, "<  WEST WOODS"]]:
-		var sign := scrawl(one[0], one[1], one[2], Color(0.92, 0.88, 0.74, 0.85), 0.0036)
-		sign.outline_size = 0
+	for way in burrow.lines.size():
+		for i in 11:
+			var side := 1.0 if random.randf() < 0.5 else -1.0
+			var spot := burrow.on_floor(way, random.randf_range(0.8, 13.0 if way in [0, 2, 4, 5, 7, 9, 10] else 6.0), side * (float(Burrow.plan.ways[way].wide) - random.randf_range(0.08, 0.32)))
+			var size := random.randf_range(0.07, 0.24)
+			var stone := Toys.ball(map, spot + Vector3(0, size * 0.2, 0), Vector3(size, size * 0.62, size * random.randf_range(0.7, 1.3)), skin("rock") if i % 3 else skin("brick"))
+			stone.rotation = Vector3(random.randf(), random.randf() * TAU, random.randf())
+	for one: Array in [[0, 10.4, -0.9], [2, 7.2, 0.8], [5, 12.6, -0.9], [7, 4.0, 0.75]]:
+		var foot := burrow.on_floor(one[0], one[1], one[2])
+		Toys.tube(map, foot + Vector3(0, 0.40, 0), 0.24, 0.84, rust)
+		for y: float in [0.03, 0.3, 0.56, 0.81]:
+			Toys.tube(map, foot + Vector3(0, y, 0), 0.252, 0.03, steel)
+		Toys.solid(map, foot + Vector3(0, 0.4, 0), Vector3(0.42, 0.84, 0.42))
+	for one: Array in [[Vector3(20.0, 0, 20.9), 0.62], [Vector3(20.1, 0, 21.7), 0.5], [Vector3(33.4, 0, 20.6), 0.6]]:
+		var foot: Vector3 = one[0]
+		foot.y = burrow.ground(foot.x, foot.z) + one[1] / 2.0
+		var crate := Toys.box(map, foot, Vector3.ONE * one[1], prop)
+		crate.rotation.y = 0.35
+		Toys.solid(map, foot, Vector3.ONE * one[1]).rotation.y = 0.35
+	post(burrow.on_floor(0, 7.0, 0.95), [["OLD CELLAR", burrow.on_floor(0, 14.0)], ["WEST WOODS", burrow.on_floor(0, 2.0)]])
+	post(Vector3(23.4, 0, 20.9), [["ARCADE", burrow.on_floor(2, 5.0)], ["CELLAR", Vector3(27, 0, 24)]])
+	post(Vector3(30.7, 0, 21.0), [["GRAIN", burrow.on_floor(3, 5.0)], ["MUSEUM", burrow.on_floor(3, 5.0)]])
+	post(Vector3(20.7, 0, 25.4), [["WORKSHOP", burrow.on_floor(8, 5.0)], ["WEST WOODS", burrow.on_floor(0, 12.0)]])
+	post(Vector3(33.5, 0, 25.0), [["SOUTH WOODS", burrow.on_floor(5, 6.0)], ["MINE", burrow.on_floor(10, 5.0)]])
+	post(Vector3(46.9, 0, 23.7), [["BEAM ROOM", burrow.on_floor(6, 6.0)], ["SOUTH WOODS", burrow.on_floor(6, 5.0)], ["MUSEUM", burrow.on_floor(5, 19.0)]])
+	cables()
+
+
+func post(at: Vector3, boards: Array) -> void:
+	at.y = burrow.ground(at.x, at.z)
+	var wood := skin("plank")
+	Toys.box(map, at + Vector3(0, 0.85, 0), Vector3(0.08, 1.7, 0.08), wood)
+	for i in boards.size():
+		var goal: Vector3 = boards[i][1]
+		var node := Node3D.new()
+		node.position = at + Vector3(0, 1.58 - i * 0.2, 0)
+		node.rotation.y = atan2(-(goal.z - at.z), goal.x - at.x)
+		node.rotation.z = 0.04 * (1 if i % 2 else -1)
+		map.add_child(node)
+		Toys.box(node, Vector3(0.24, 0, 0), Vector3(0.66, 0.15, 0.025), wood)
+		var tip := Toys.box(node, Vector3(0.57, 0, 0), Vector3(0.106, 0.106, 0.024), wood)
+		tip.rotation.z = PI / 4.0
+		for side: float in [1.0, -1.0]:
+			var word := Toys.words(node, boards[i][0], Vector3(0.24, 0, 0.0145 * side), 0.0021, Color(0.05, 0.04, 0.03))
+			word.rotation.y = 0.0 if side > 0.0 else PI
+
+
+func cables() -> void:
+	var spots: Array[Transform3D] = []
+	for way: Array in [[0, 0.6, 17.5, -1.0, 1.62], [2, 0.6, 13.5, 1.0, 1.55], [5, 0.6, 24.0, 1.0, 1.75], [7, 0.8, 13.5, -1.0, 1.5]]:
+		var last := Vector3.INF
+		var s: float = way[1]
+		while s < way[2]:
+			var at := burrow.on_wall(way[0], s, way[3], way[4] - 0.10 * absf(sin(s * PI / 1.6)), 0.06).origin
+			if last != Vector3.INF:
+				var run := at - last
+				var side := run.cross(Vector3.UP).normalized()
+				spots.append(Transform3D(Basis(side, run, side.cross(run.normalized())), (at + last) / 2.0))
+			last = at
+			s += 0.2
+	var tube := CylinderMesh.new()
+	tube.top_radius = 0.013
+	tube.bottom_radius = 0.013
+	tube.height = 1.04
+	tube.radial_segments = 5
+	tube.rings = 1
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = tube
+	many.instance_count = spots.size()
+	for i in spots.size():
+		many.set_instance_transform(i, spots[i])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = many
+	node.material_override = main.toys.paint(Color(0.05, 0.05, 0.05))
+	map.add_child(node)
 
 
 func timbers(at: Vector3, half: float, high: float, material: Material, turn: float) -> void:
@@ -171,17 +273,20 @@ func timbers(at: Vector3, half: float, high: float, material: Material, turn: fl
 	Toys.box(node, Vector3(0, high, 0), Vector3(half * 2.0 + 0.3, 0.2, 0.2), material)
 
 
-func paths() -> NavigationMesh:
-	if mesh:
+func paths(again := false) -> NavigationMesh:
+	if mesh and not again:
+		return mesh
+	if not again and ResourceLoader.exists("res://tunnel/nav.res"):
+		mesh = load("res://tunnel/nav.res")
 		return mesh
 	mesh = NavigationMesh.new()
 	mesh.cell_size = 0.15
 	mesh.cell_height = 0.05
 	mesh.agent_radius = 0.3
-	mesh.agent_height = 1.8
+	mesh.agent_height = 1.75
 	mesh.agent_max_climb = 0.3
 	var source := NavigationMeshSourceGeometryData3D.new()
-	source.add_faces(faces, Transform3D())
+	source.add_faces(burrow.faces, Transform3D())
 	for body: StaticBody3D in map.find_children("*", "StaticBody3D", true, false):
 		var form: Shape3D = body.get_child(0).shape
 		if form is BoxShape3D and body != slab:
@@ -192,70 +297,51 @@ func paths() -> NavigationMesh:
 	return mesh
 
 
-func light(at: Vector3, colour: Color, energy: float, far: float, bulb := true) -> void:
-	var one := Toys.lamp(map, at, colour, energy, far)
-	one.shadow_enabled = true
-	one.shadow_bias = 0.06
-	one.set_meta("energy", energy)
-	lamps.append(one)
-	if bulb:
-		var cage := Toys.box(map, at + Vector3(0, 0.12, 0), Vector3(0.12, 0.05, 0.34), main.toys.glow(colour, 1.7))
-		bulbs.append(cage)
-		Toys.box(map, at + Vector3(0, 0.165, 0), Vector3(0.18, 0.04, 0.4), main.toys.paint(Color(0.2, 0.2, 0.2)))
-
-
 func paper(at: Vector3, turn: float, text: String, wide := 0.42, tone := Color(0.86, 0.82, 0.68)) -> void:
 	var node := Node3D.new()
 	node.position = at
 	node.rotation.y = turn
-	map.add_child(node)
+	here.add_child(node)
 	var size: Vector2 = main.hunt.write(node, text, Vector3(0, 0, 0.012), wide, 0.0012, Color(0.12, 0.10, 0.10))
 	main.hunt.board(node, Vector3(0, 0, 0), Vector3(wide + 0.08, size.y + 0.09, 0.01), tone)
 
 
 func scrawl(at: Vector3, turn: float, text: String, tone: Color, pixel := 0.006, tilt := 0.0) -> Label3D:
-	var node := Toys.words(map, text, at, pixel, tone)
-	node.shaded = true
+	var node := Toys.words(here, text, at, pixel, tone)
 	node.rotation = Vector3(0, turn, tilt)
+	signs.append([node, tone, here.transform * (at + Vector3(sin(turn), 0, cos(turn)) * 0.3)])
 	return node
+
+
+func pinned(way: int, s: float, side: float, y: float, out := 0.07) -> Node3D:
+	here = Node3D.new()
+	here.transform = burrow.on_wall(way, s, side, y, out)
+	map.add_child(here)
+	return here
 
 
 func furnish() -> void:
 	var toys: Toys = main.toys
 	var steel := toys.paint(Color(0.30, 0.31, 0.33))
-	var rust := toys.paint(Color(0.42, 0.25, 0.16))
-	var wood := work.skin("plank")
+	var wood := skin("plank")
 	var dark := toys.paint(Color(0.13, 0.13, 0.14))
-	var warm := Color(1.0, 0.82, 0.60)
-	for x: float in [7.0, 15.5, 24.5, 32.0, 39.5]:
-		light(Vector3(x, 2.72, 11.5), warm, 2.6, 8.5)
-	for z: float in [16.0, 21.0]:
-		light(Vector3(15.5, 2.4, z), warm, 1.5, 6.5)
-		light(Vector3(38.5, 2.4, z), warm, 1.5, 6.5)
-	light(Vector3(7.6, 3.0, 4.6), Color(1.0, 0.35, 0.70), 2.2, 7.5)
-	light(Vector3(11.8, 3.0, 5.4), Color(0.35, 0.80, 1.0), 2.0, 7.5)
-	light(Vector3(9.0, 2.45, 17.0), warm, 2.4, 7.5)
-	light(Vector3(22.5, 3.9, 17.0), Color(0.45, 0.82, 1.0), 2.6, 9.5)
-	light(Vector3(21.0, 2.3, 6.2), warm, 2.2, 7.0)
-	light(Vector3(34.0, 3.2, 5.8), Color(1.0, 0.88, 0.70), 2.6, 8.0)
-	light(Vector3(31.4, 2.26, 19.6), Color(0.45, 1.0, 0.62), 0.9, 6.0)
-	light(Vector3(1.4, 5.0, 11.5), Color(0.62, 0.82, 0.70), 2.8, 7.5, false)
-	light(Vector3(44.6, 4.2, 11.5), Color(1.0, 0.86, 0.62), 2.0, 7.0, false)
-	for z: float in [10.22, 10.42]:
-		var pipe := Toys.tube(map, Vector3(23.0, 2.38, z), 0.06, 40.0, rust if z < 10.3 else steel)
-		pipe.rotation.z = PI / 2.0
-	for shaft: Array in [[Vector3(0.14, 0, 11.5), 5.5, 1.0], [Vector3(45.86, 0, 11.5), 4.6, -1.0]]:
+	for shaft: Array in [["west", Vector3(0.10, 0, 11.5), 5.6], ["south", Vector3(45.90, 0, 11.5), 5.0]]:
+		enter(shaft[0])
 		for side: float in [-0.24, 0.24]:
-			Toys.box(map, shaft[0] + Vector3(0, shaft[1] / 2.0, side), Vector3(0.05, shaft[1], 0.05), steel)
-		for i in int(shaft[1] / 0.3):
-			Toys.box(map, shaft[0] + Vector3(0, 0.25 + i * 0.3, 0), Vector3(0.04, 0.04, 0.48), steel)
-	toys.spot(AT + Vector3(0.2, 1.3, 11.5), "Climb up to the west woods", travel.bind("woods"))
-	toys.spot(AT + Vector3(45.8, 1.3, 11.5), "Climb up to the south woods", travel.bind("south"))
-	scrawl(Vector3(15.0, 0.85, 10.02), 0.0, "hello, friend", Color(0.9, 0.9, 0.85, 0.85), 0.007, 0.05)
-	scrawl(Vector3(29.6, 1.35, 12.98), PI, "the cake is in the wall", Color(0.95, 0.35, 0.25, 0.8), 0.0045, -0.06)
-	scrawl(Vector3(25.6, 1.5, 12.98), PI, "42", Color(0.45, 0.8, 1.0, 0.85), 0.016, 0.1)
-	Toys.box(map, Vector3(16.6, 1.97, 10.42), Vector3(0.5, 0.75, 0.10), toys.paint(Color(0.30, 0.55, 0.72)))
-	paper(Vector3(17.3, 1.5, 10.02), 0.0, "Left behind: one towel. Its owner is out there without it. Do not panic, but do hurry.")
+			Toys.box(here, shaft[1] + Vector3(0, shaft[2] / 2.0, side), Vector3(0.05, shaft[2], 0.05), steel)
+		for i in int(shaft[2] / 0.3):
+			Toys.box(here, shaft[1] + Vector3(0, 0.25 + i * 0.3, 0), Vector3(0.04, 0.04, 0.48), steel)
+	toys.spot(rooms.west.to_global(Vector3(0.2, 1.3, 11.5)), "Climb up to the west woods", travel.bind("woods"))
+	toys.spot(rooms.south.to_global(Vector3(45.8, 1.3, 11.5)), "Climb up to the south woods", travel.bind("south"))
+	pinned(0, 9.6, -1.0, 1.0)
+	scrawl(Vector3.ZERO, 0.0, "hello, friend", Color(0.9, 0.9, 0.85, 0.85), 0.007, 0.05)
+	pinned(5, 5.6, 1.0, 1.25)
+	scrawl(Vector3.ZERO, 0.0, "the cake is in the wall", Color(0.95, 0.35, 0.25, 0.8), 0.0045, -0.06)
+	pinned(3, 5.2, 1.0, 1.2)
+	scrawl(Vector3.ZERO, 0.0, "42", Color(0.45, 0.8, 1.0, 0.85), 0.016, 0.1)
+	pinned(2, 8.6, 1.0, 1.35, 0.10)
+	Toys.box(here, Vector3(-0.5, 0.05, 0), Vector3(0.45, 0.72, 0.06), toys.paint(Color(0.26, 0.45, 0.56)))
+	paper(Vector3(0.12, 0, 0), 0.0, "Left behind: one towel. Its owner is out there without it. Do not panic, but do hurry.")
 	switches(toys, steel, dark)
 	arcade_room(toys, wood, dark)
 	workshop(toys, wood, steel)
@@ -264,54 +350,135 @@ func furnish() -> void:
 	museum(toys, wood)
 	secret(toys, wood, dark, steel)
 	frozen()
+	trim()
+	light_up()
+	enter("")
 	cave = Cave.new()
 	cave.map = self
 	map.add_child(cave)
+	weather()
+
+
+func weather() -> void:
+	fog = ShaderMaterial.new()
+	fog.shader = load("res://shaders/haze.gdshader")
+	fog.set_shader_parameter("blue_noise", load("res://textures/bluenoise.png"))
+	var sheet := QuadMesh.new()
+	sheet.size = Vector2(2, 2)
+	var veil := Toys.shape(map, Vector3(33, 0, 27), sheet, fog)
+	veil.custom_aabb = AABB(Vector3(-100, -100, -100), Vector3(200, 200, 200))
+	veil.sorting_offset = 200.0
+	veil.add_to_group("unbaked")
+	var speck := ShaderMaterial.new()
+	speck.shader = load("res://shaders/mote.gdshader")
+	speck.set_shader_parameter("span", Vector3(11, 5, 11))
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	var dust := MultiMesh.new()
+	dust.transform_format = MultiMesh.TRANSFORM_3D
+	dust.use_custom_data = true
+	dust.mesh = quad
+	dust.instance_count = 420
+	var random := RandomNumberGenerator.new()
+	random.seed = 3
+	for i in dust.instance_count:
+		dust.set_instance_transform(i, Transform3D())
+		dust.set_instance_custom_data(i, Color(random.randf(), random.randf(), random.randf(), random.randf()))
+	var cloud := MultiMeshInstance3D.new()
+	cloud.multimesh = dust
+	cloud.material_override = speck
+	cloud.custom_aabb = AABB(Vector3(-100, -100, -100), Vector3(300, 300, 300))
+	map.add_child(cloud)
+	var bead: Material = main.toys.glow(Color(0.75, 0.8, 0.85, 0.35), 0.5)
+	for one: Array in Burrow.head.drips:
+		var node := Toys.box(map, Vector3(one[0], one[1], one[2]), Vector3(0.008, 0.10, 0.008), bead)
+		node.add_to_group("unbaked")
+		node.visible = false
+		drops.append({"node": node, "top": one[1], "level": one[3], "wait": random.randf_range(0.5, 7.0), "speed": 0.0})
+
+
+func fall(delta: float) -> void:
+	for one: Dictionary in drops:
+		var node: MeshInstance3D = one.node
+		if one.wait > 0.0:
+			one.wait -= delta
+			if one.wait <= 0.0:
+				node.position.y = one.top
+				one.speed = 0.0
+				node.visible = true
+			continue
+		one.speed += 9.8 * delta
+		node.position.y -= one.speed * delta
+		if node.position.y < one.level:
+			node.visible = false
+			one.wait = randf_range(2.0, 9.0)
+			var away := node.global_position.distance_to(main.player.global_position)
+			if away < 12.0:
+				burrow.ring(node.global_position)
+				main.ears.at("drip%d" % randi_range(0, 3), node.global_position, -13.0)
+
+
+func wade() -> void:
+	var player: Player = main.player
+	var p := player.global_position
+	if player.grounded and Vector2(p.x - trod.x, p.z - trod.z).length() > 0.75:
+		trod = p
+		if burrow.water(p - AT) > 0.03:
+			burrow.ring(p, 1.6)
+
+
+func colour_signs() -> void:
+	for one: Array in signs:
+		var light: Color = burrow.light_at(one[2], power)
+		var level := clampf((light.r * 0.3 + light.g * 0.6 + light.b * 0.1) * 2.2, 0.02, 1.0)
+		one[0].modulate = Color(one[1].r * level, one[1].g * level, one[1].b * level, one[1].a)
 
 
 func switches(toys: Toys, steel: Material, dark: Material) -> void:
+	var box := pinned(0, 4.6, 1.0, 1.2, 0.08)
+	switch_at = box.global_position
 	var arm := Node3D.new()
-	arm.position = Vector3(3.4, 1.25, 12.94)
-	map.add_child(arm)
-	Toys.box(map, Vector3(3.4, 1.25, 12.97), Vector3(0.22, 0.34, 0.06), dark)
-	Toys.box(arm, Vector3(0, 0.1, -0.08), Vector3(0.035, 0.22, 0.035), steel)
-	Toys.ball(arm, Vector3(0, 0.22, -0.08), Vector3.ONE * 0.07, toys.paint(Color(0.75, 0.12, 0.1)))
+	box.add_child(arm)
+	Toys.box(box, Vector3(0, 0, -0.01), Vector3(0.22, 0.34, 0.06), dark)
+	Toys.box(arm, Vector3(0, 0.1, 0.08), Vector3(0.035, 0.22, 0.035), steel)
+	Toys.ball(arm, Vector3(0, 0.22, 0.08), Vector3.ONE * 0.07, toys.paint(Color(0.75, 0.12, 0.1)))
+	arm.add_to_group("unbaked")
 	toys.add("lamps", 1, 1, func(on: int, loud: bool) -> void:
 		arm.rotation.x = 0.0 if on else 0.9
-		for one in lamps:
-			one.visible = on == 1 or one.position.y > 4.15
-		for one in bulbs:
-			one.visible = on == 1
+		power = float(on)
+		works.power(on == 1)
+		RenderingServer.global_shader_parameter_set("deep_power", power)
+		colour_signs()
 		if loud:
 			main.ears.crash("lever", arm.global_position, -4.0))
-	toys.shared(AT + arm.position, func() -> String: return "Switch the lamps off" if toys.value("lamps") else "Switch the lamps on", toys.turn.bind("lamps"), 1.8)
+	toys.shared(switch_at, func() -> String: return "Switch the lamps off" if toys.value("lamps") else "Switch the lamps on", toys.turn.bind("lamps"), 1.8)
 
 
 func arcade_room(toys: Toys, wood: Material, dark: Material) -> void:
+	var room := enter("arcade")
 	arcade = Arcade.new()
 	arcade.main = main
 	arcade.position = Vector3(6.6, 0, 1.45)
-	map.add_child(arcade)
-	Toys.words(map, "FUN SOCIETY", Vector3(9.5, 2.62, 1.03), 0.012, Color(2.6, 0.5, 0.4))
+	room.add_child(arcade)
+	Toys.words(room, "FUN SOCIETY", Vector3(9.5, 2.55, 1.05), 0.010, Color(1.5, 0.42, 0.30))
 	scrawl(Vector3(9.5, 2.22, 1.03), 0.0, "closed. come in.", Color(0.9, 0.9, 0.85, 0.7), 0.004)
 	cycles = Cycles.new()
 	cycles.main = main
 	cycles.position = Vector3(8.4, 0, 1.45)
-	map.add_child(cycles)
-	Toys.box(map, Vector3(11.4, 0.9, 1.45), Vector3(0.72, 1.8, 0.7), toys.paint(Color(0.3, 0.22, 0.4)))
-	Toys.box(map, Vector3(11.4, 1.35, 1.81), Vector3(0.52, 0.5, 0.02), dark)
-	Toys.solid(map, Vector3(11.4, 0.9, 1.45), Vector3(0.72, 1.8, 0.7))
+	room.add_child(cycles)
+	Toys.box(room, Vector3(11.4, 0.9, 1.45), Vector3(0.72, 1.8, 0.7), toys.paint(Color(0.3, 0.22, 0.4)))
+	Toys.box(room, Vector3(11.4, 1.35, 1.81), Vector3(0.52, 0.5, 0.02), dark)
+	Toys.solid(room, Vector3(11.4, 0.9, 1.45), Vector3(0.72, 1.8, 0.7))
 	scrawl(Vector3(11.4, 1.35, 1.83), 0.0, "A STRANGE GAME.\nTHE ONLY WINNING MOVE\nIS TO SWEEP UP.", Color(0.4, 1.0, 0.5), 0.0017)
 	var stand := Vector3(12.9, 0, 1.6)
-	Toys.box(map, stand + Vector3(0, 0.45, 0), Vector3(0.8, 0.9, 0.6), toys.paint(Color(0.7, 0.12, 0.1)))
-	Toys.box(map, stand + Vector3(0, 1.72, 0), Vector3(0.84, 0.1, 0.64), toys.paint(Color(0.7, 0.12, 0.1)))
-	Toys.box(map, stand + Vector3(0, 1.3, 0), Vector3(0.76, 0.74, 0.56), toys.glow(Color(1.0, 0.85, 0.5, 0.12), 1.0))
-	Toys.solid(map, stand + Vector3(0, 0.9, 0), Vector3(0.84, 1.8, 0.64))
+	Toys.box(room, stand + Vector3(0, 0.45, 0), Vector3(0.8, 0.9, 0.6), toys.paint(Color(0.7, 0.12, 0.1)))
+	Toys.box(room, stand + Vector3(0, 1.72, 0), Vector3(0.84, 0.1, 0.64), toys.paint(Color(0.7, 0.12, 0.1)))
+	Toys.box(room, stand + Vector3(0, 1.3, 0), Vector3(0.76, 0.74, 0.56), toys.glow(Color(1.0, 0.85, 0.5, 0.12), 1.0))
+	Toys.solid(room, stand + Vector3(0, 0.9, 0), Vector3(0.84, 1.8, 0.64))
 	for i in 40:
-		Toys.ball(map, stand + Vector3(sin(i * 2.4) * 0.3, 0.96 + 0.03 * (i % 5), cos(i * 3.7) * 0.2), Vector3.ONE * 0.06, toys.paint(Color(0.98, 0.92, 0.72)))
-	Toys.words(map, "POPCORN", stand + Vector3(0, 0.62, 0.31), 0.004, Color(1.0, 0.9, 0.6))
-	Toys.lamp(map, stand + Vector3(0, 1.3, 0.5), Color(1.0, 0.8, 0.45), 0.9, 3.0)
-	toys.spot(AT + stand + Vector3(0, 1.2, 0.2), "Take some popcorn", popcorn, 1.9)
+		Toys.ball(room, stand + Vector3(sin(i * 2.4) * 0.3, 0.96 + 0.03 * (i % 5), cos(i * 3.7) * 0.2), Vector3.ONE * 0.06, toys.paint(Color(0.98, 0.92, 0.72)))
+	Toys.words(room, "POPCORN", stand + Vector3(0, 0.62, 0.31), 0.004, Color(1.0, 0.9, 0.6))
+	toys.spot(room.to_global(stand + Vector3(0, 1.2, 0.2)), "Take some popcorn", popcorn, 1.9)
 	for i in 3:
 		face(Vector3(13.94, 1.75, 3.2 + i * 0.75), -PI / 2.0)
 	sofa(Vector3(7.0, 0, 7.0), PI)
@@ -322,7 +489,7 @@ func face(at: Vector3, turn: float) -> Node3D:
 	var node := Node3D.new()
 	node.position = at
 	node.rotation.y = turn
-	map.add_child(node)
+	here.add_child(node)
 	var white: Material = main.toys.paint(Color(0.92, 0.88, 0.80))
 	var black: Material = main.toys.paint(Color(0.04, 0.04, 0.04))
 	var pink: Material = main.toys.paint(Color(0.85, 0.45, 0.40))
@@ -343,7 +510,7 @@ func sofa(at: Vector3, turn: float) -> void:
 	var node := Node3D.new()
 	node.position = at
 	node.rotation.y = turn
-	map.add_child(node)
+	here.add_child(node)
 	Toys.box(node, Vector3(0, 0.22, 0), Vector3(1.9, 0.44, 0.75), cloth)
 	Toys.box(node, Vector3(0, 0.6, -0.34), Vector3(1.9, 0.65, 0.18), cloth)
 	for x: float in [-0.98, 0.98]:
@@ -351,68 +518,69 @@ func sofa(at: Vector3, turn: float) -> void:
 	Toys.solid(node, Vector3(0, 0.22, 0), Vector3(1.9, 0.44, 0.75))
 	Toys.solid(node, Vector3(0, 0.6, -0.34), Vector3(1.9, 0.65, 0.18))
 	for x: float in [-0.5, 0.5]:
-		main.dunes.seats.append({"at": node.to_global(Vector3(x, 0.0, 0.08)), "yaw": turn})
+		main.dunes.seats.append({"at": node.to_global(Vector3(x, 0.0, 0.08)), "yaw": node.global_rotation.y})
 
 
 func workshop(toys: Toys, wood: Material, steel: Material) -> void:
-	Toys.box(map, Vector3(9.0, 1.25, 19.9), Vector3(2.6, 1.7, 0.08), wood)
+	var room := enter("shop")
+	Toys.box(room, Vector3(9.0, 1.25, 19.9), Vector3(2.6, 1.7, 0.08), wood)
 	for i in 4:
 		var at := Vector3(7.95 + i * 0.7, 0.72, 19.72)
 		var rod: Node3D = main.rods.make(i, false)
 		rod.position = at
-		map.add_child(rod)
+		room.add_child(rod)
 		for y: float in [0.05, 0.9]:
-			Toys.box(map, at + Vector3(0, y, 0.08), Vector3(0.09, 0.03, 0.16), steel)
-		toys.spot(AT + at + Vector3(0, 0.5, 0), "Take the %s rod" % Rods.NAMES[i], main.rods.take.bind(i), 2.0)
-	Toys.lamp(map, Vector3(9.0, 1.5, 19.0), Color(0.7, 0.75, 1.0), 0.8, 3.2)
+			Toys.box(room, at + Vector3(0, y, 0.08), Vector3(0.09, 0.03, 0.16), steel)
+		toys.spot(room.to_global(at + Vector3(0, 0.5, 0)), "Take the %s rod" % Rods.NAMES[i], main.rods.take.bind(i), 2.0)
 	paper(Vector3(6.9, 1.5, 19.98), PI, "Rods, blown by hand. An elegant tool for a more fragile age.")
 	paper(Vector3(11.2, 1.5, 19.98), PI, "Click to swing. Two rods that meet sing a note. No duels near the shelves!")
-	Toys.box(map, Vector3(5.6, 0.86, 17.0), Vector3(0.7, 0.07, 3.4), wood)
+	Toys.box(room, Vector3(5.6, 0.86, 17.0), Vector3(0.7, 0.07, 3.4), wood)
 	for z: float in [15.5, 18.5]:
-		Toys.box(map, Vector3(5.6, 0.42, z), Vector3(0.6, 0.84, 0.1), wood)
-	Toys.solid(map, Vector3(5.6, 0.44, 17.0), Vector3(0.7, 0.89, 3.4))
+		Toys.box(room, Vector3(5.6, 0.42, z), Vector3(0.6, 0.84, 0.1), wood)
+	Toys.solid(room, Vector3(5.6, 0.44, 17.0), Vector3(0.7, 0.89, 3.4))
 	for i in 8:
-		main.bottles.add_loose(30 + i, AT + Vector3(5.6 + 0.12 * sin(i * 2.1), 0.90, 15.6 + i * 0.4))
+		main.bottles.add_loose(30 + i, room.to_global(Vector3(5.6 + 0.12 * sin(i * 2.1), 0.90, 15.6 + i * 0.4)))
 	paper(Vector3(12.98, 1.5, 17.0), -PI / 2.0, "Practice bottles are on the bench. There is no try. There is only glass, or no glass.")
 
 
 func beam_room(toys: Toys, steel: Material, dark: Material) -> void:
-	var middle := PAD - AT
-	Toys.tube(map, middle - Vector3(0, 0.08, 0), 1.7, 0.12, steel)
+	var room := enter("beam")
+	var middle := Vector3(22.5, 0.14, 19.6)
+	Toys.tube(room, middle - Vector3(0, 0.08, 0), 1.7, 0.12, steel)
 	var step := CylinderShape3D.new()
 	step.radius = 1.7
 	step.height = 0.12
-	var body := Toys.solid(map, middle - Vector3(0, 0.08, 0), Vector3.ONE)
+	var body := Toys.solid(room, middle - Vector3(0, 0.08, 0), Vector3.ONE)
 	body.get_child(0).shape = step
 	var pale := Color(0.65, 0.85, 1.0)
 	for i in 6:
 		var way := Vector3(cos(i * TAU / 6.0), 0, sin(i * TAU / 6.0)) * 1.05
-		Toys.tube(map, middle + way, 0.34, 0.03, toys.glow(pale, 1.3))
-		Toys.tube(map, middle + way + Vector3(0, 3.98, 0), 0.3, 0.06, toys.glow(pale, 1.0))
-	Toys.box(map, Vector3(22.5, 2.1, 22.96), Vector3(5.0, 3.4, 0.06), dark)
+		Toys.tube(room, middle + way, 0.34, 0.03, toys.glow(pale, 1.3))
+		Toys.tube(room, middle + way + Vector3(0, 3.98, 0), 0.3, 0.06, toys.glow(pale, 1.0))
+	Toys.box(room, Vector3(22.5, 2.1, 22.96), Vector3(5.0, 3.4, 0.06), dark)
 	for i in 5:
-		Toys.box(map, Vector3(20.5 + i, 2.1, 22.90), Vector3(0.05, 3.4, 0.04), toys.glow(Color(0.25, 0.85, 1.0), 1.2))
-	Toys.box(map, Vector3(25.4, 0.5, 16.2), Vector3(1.3, 1.0, 0.5), steel)
-	Toys.solid(map, Vector3(25.4, 0.5, 16.2), Vector3(1.3, 1.0, 0.5))
+		Toys.box(room, Vector3(20.5 + i, 2.1, 22.90), Vector3(0.05, 3.4, 0.04), toys.glow(Color(0.35, 0.75, 1.0), 0.45))
+	Toys.box(room, Vector3(25.4, 0.5, 16.2), Vector3(1.3, 1.0, 0.5), steel)
+	Toys.solid(room, Vector3(25.4, 0.5, 16.2), Vector3(1.3, 1.0, 0.5))
 	var bars := [Color(1.0, 0.6, 0.25), Color(0.75, 0.55, 0.95), Color(0.45, 0.65, 1.0), Color(1.0, 0.8, 0.45), Color(0.95, 0.4, 0.35)]
 	for i in 12:
-		Toys.box(map, Vector3(24.88 + (i % 6) * 0.21, 1.02, 16.1 + 0.16 * (i / 6)), Vector3(0.17, 0.03, 0.11), toys.glow(bars[(i * 3 + i / 6) % 5], 1.1))
-	dial = Toys.words(map, "", Vector3(25.4, 1.45, 16.3), 0.0028, Color(1.0, 0.75, 0.4))
+		Toys.box(room, Vector3(24.88 + (i % 6) * 0.21, 1.02, 16.1 + 0.16 * (i / 6)), Vector3(0.17, 0.03, 0.11), toys.glow(bars[(i * 3 + i / 6) % 5], 1.1))
+	dial = Toys.words(room, "", Vector3(25.4, 1.45, 16.3), 0.0028, Color(1.0, 0.75, 0.4))
 	dial.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	toys.add("beam", 0, TARGETS.size() - 1, func(to: int, loud: bool) -> void:
 		dial.text = "beam to\n%s" % TARGETS[to][0]
 		if loud:
 			main.ears.crash("coin", dial.global_position, -8.0))
 	dial.text = "beam to\n%s" % TARGETS[0][0]
-	toys.shared(AT + Vector3(25.4, 1.05, 16.2), func() -> String: return "Aim the beam at %s" % TARGETS[(toys.value("beam") + 1) % TARGETS.size()][0], toys.turn.bind("beam"), 2.2)
+	toys.shared(room.to_global(Vector3(25.4, 1.05, 16.2)), func() -> String: return "Aim the beam at %s" % TARGETS[(toys.value("beam") + 1) % TARGETS.size()][0], toys.turn.bind("beam"), 2.2)
 	main.use.extra.append(func() -> Dictionary:
 		if on_pad(main.player.global_position) and not beaming and main.player.state == "ground":
 			return {"text": "Energise: everyone on the plate goes to %s" % TARGETS[toys.value("beam")][0], "do": energise}
 		return {})
 	var shirt := Vector3(18.1, 1.55, 18.0)
-	Toys.box(map, shirt, Vector3(0.05, 0.62, 0.5), toys.paint(Color(0.72, 0.08, 0.08)))
+	Toys.box(room, shirt, Vector3(0.05, 0.62, 0.5), toys.paint(Color(0.72, 0.08, 0.08)))
 	for z: float in [-0.32, 0.32]:
-		var sleeve := Toys.box(map, shirt + Vector3(0, 0.12, z), Vector3(0.05, 0.16, 0.3), toys.paint(Color(0.72, 0.08, 0.08)))
+		var sleeve := Toys.box(room, shirt + Vector3(0, 0.12, z), Vector3(0.05, 0.16, 0.3), toys.paint(Color(0.72, 0.08, 0.08)))
 		sleeve.rotation.x = signf(z) * 0.5
 	paper(Vector3(18.02, 0.95, 18.0), PI / 2.0, "Spare shirt, red. The last man said it was lucky.")
 	paper(Vector3(26.98, 1.6, 18.5), -PI / 2.0, "It scatters you and puts you together again. All of you. We counted. Mostly we counted.")
@@ -466,13 +634,15 @@ func land(to: int) -> void:
 
 
 func grain_store(toys: Toys, wood: Material) -> void:
+	var room := enter("store")
 	for one: Array in [[Vector3(18.6, 0.4, 3.6), 0.8], [Vector3(19.6, 0.35, 3.5), 0.7], [Vector3(18.55, 0.3, 4.6), 0.6], [Vector3(23.4, 0.45, 3.6), 0.9], [Vector3(23.5, 0.3, 4.7), 0.6]]:
-		Toys.box(map, one[0], Vector3.ONE * one[1], wood)
-		Toys.solid(map, one[0], Vector3.ONE * one[1])
+		Toys.box(room, one[0], Vector3.ONE * one[1], wood)
+		Toys.solid(room, one[0], Vector3.ONE * one[1])
 	var random := RandomNumberGenerator.new()
 	random.seed = 1967
 	for i in FURS:
 		var node := Node3D.new()
+		node.add_to_group("unbaked")
 		var x := random.randf_range(19.2, 23.0)
 		var z := random.randf_range(4.4, 7.9)
 		if i < 6:
@@ -488,7 +658,7 @@ func grain_store(toys: Toys, wood: Material) -> void:
 			var tuft := Toys.ball(node, Vector3(cos(a) * size * 0.42, size * (0.25 + 0.4 * (k % 3) / 2.0), sin(a) * size * 0.42), Vector3(size * 0.34, size * 0.26, size * 0.34), fur)
 			tuft.rotation.y = a
 		node.visible = i < 2
-		map.add_child(node)
+		room.add_child(node)
 		furs.append(node)
 		toys.shared(node, func() -> String: return "Stroke the furball" if node.visible else "", stroke.bind(i), 2.0)
 	toys.add("furs", 2, FURS, func(many: int, loud: bool) -> void:
@@ -498,11 +668,11 @@ func grain_store(toys: Toys, wood: Material) -> void:
 				if loud:
 					main.ears.at("squeak", furs[i].global_position, -8.0))
 	var lever := Vector3(18.05, 1.3, 7.6)
-	Toys.box(map, lever, Vector3(0.06, 0.3, 0.2), toys.paint(Color(0.2, 0.2, 0.2)))
-	Toys.box(map, lever + Vector3(0.08, 0.04, 0), Vector3(0.14, 0.05, 0.05), toys.paint(Color(0.8, 0.65, 0.1)))
-	toys.spot(AT + lever, func() -> String: return "Give them all away, but two" if toys.value("furs") > 2 else "", func() -> void:
+	Toys.box(room, lever, Vector3(0.06, 0.3, 0.2), toys.paint(Color(0.2, 0.2, 0.2)))
+	Toys.box(room, lever + Vector3(0.08, 0.04, 0), Vector3(0.14, 0.05, 0.05), toys.paint(Color(0.8, 0.65, 0.1)))
+	toys.spot(room.to_global(lever), func() -> String: return "Give them all away, but two" if toys.value("furs") > 2 else "", func() -> void:
 		toys.put("furs", 2)
-		main.ears.crash("lever", AT + lever, -2.0)
+		main.ears.crash("lever", room.to_global(lever), -2.0)
 		main.hud.announce("They went to good homes. Two stayed."), 1.9)
 	paper(Vector3(18.02, 1.75, 6.4), PI / 2.0, "They are no trouble. Do NOT stroke them. Do NOT feed them. There were two on Monday.")
 
@@ -520,53 +690,51 @@ func stroke(i: int) -> void:
 
 
 func museum(toys: Toys, wood: Material) -> void:
+	var room := enter("museum")
 	var places: Array[Vector3] = []
 	for row in 2:
 		var y := 0.95 + row * 0.62
-		Toys.box(map, Vector3(34.0, y - 0.03, 2.24), Vector3(5.6, 0.05, 0.44), wood)
+		Toys.box(room, Vector3(34.0, y - 0.03, 2.24), Vector3(5.6, 0.05, 0.44), wood)
 		for i in 6:
 			places.append(Vector3(31.6 + i * 0.96, y, 2.24))
 	for x: float in [31.15, 34.0, 36.85]:
-		Toys.box(map, Vector3(x, 0.95, 2.1), Vector3(0.06, 1.9, 0.16), wood)
-	Toys.solid(map, Vector3(34.0, 0.9, 2.2), Vector3(5.7, 1.8, 0.4))
-	Toys.words(map, "The Little Museum of Glass Animals", Vector3(34.0, 2.55, 2.03), 0.0042, Color(1.0, 0.88, 0.6))
-	var sign := Toys.words(map, "", Vector3(34.0, 2.27, 2.03), 0.0034, Color(1.0, 0.95, 0.8))
-	Toys.lamp(map, Vector3(32.6, 2.2, 3.4), Color(1.0, 0.9, 0.72), 1.1, 3.4)
-	Toys.lamp(map, Vector3(35.4, 2.2, 3.4), Color(1.0, 0.9, 0.72), 1.1, 3.4)
-	main.animals.set_out(places, map, sign)
+		Toys.box(room, Vector3(x, 0.95, 2.1), Vector3(0.06, 1.9, 0.16), wood)
+	Toys.solid(room, Vector3(34.0, 0.9, 2.2), Vector3(5.7, 1.8, 0.4))
+	Toys.words(room, "The Little Museum of Glass Animals", Vector3(34.0, 2.55, 2.03), 0.0042, Color(1.0, 0.88, 0.6))
+	var sign := Toys.words(room, "", Vector3(34.0, 2.27, 2.03), 0.0034, Color(1.0, 0.95, 0.8))
+	main.animals.set_out(places, room, sign)
 	paper(Vector3(37.98, 1.5, 5.0), -PI / 2.0, "Twelve animals got out. Woods, roofs, dunes, and two never left the tunnel. Look at an empty place and press E for a hint.")
-	Toys.box(map, Vector3(34.0, 0.22, 6.4), Vector3(1.8, 0.44, 0.45), wood)
-	Toys.solid(map, Vector3(34.0, 0.22, 6.4), Vector3(1.8, 0.44, 0.45))
+	Toys.box(room, Vector3(34.0, 0.22, 6.4), Vector3(1.8, 0.44, 0.45), wood)
+	Toys.solid(room, Vector3(34.0, 0.22, 6.4), Vector3(1.8, 0.44, 0.45))
 	for x: float in [33.6, 34.4]:
-		main.dunes.seats.append({"at": AT + Vector3(x, 0, 6.4), "yaw": PI})
+		main.dunes.seats.append({"at": room.to_global(Vector3(x, 0, 6.4)), "yaw": PI + room.rotation.y})
 
 
 func secret(toys: Toys, wood: Material, dark: Material, steel: Material) -> void:
-	slab = Toys.solid(map, Vector3(32.0, 1.05, 13.1), Vector3(2.0, 2.1, 0.2))
-	var wall := Toys.box(slab, Vector3.ZERO, Vector3(2.0, 2.1, 0.2), work.skin("brick"))
-	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var room := enter("secret")
+	slab = Toys.solid(room, Vector3(32.0, 1.05, 13.1), Vector3(2.0, 2.1, 0.2))
+	var wall := Toys.box(slab, Vector3.ZERO, Vector3(2.0, 2.1, 0.2), skin("brick"))
 	var brick := Toys.box(slab, Vector3(0.52, 0.18, -0.13), Vector3(0.23, 0.075, 0.09), toys.paint(Color(0.60, 0.33, 0.24)))
 	toys.add("wall", 0, 1, func(open: int, loud: bool) -> void:
 		var goal := -1.08 if open else 1.05
 		if loud:
-			main.ears.crash("grind", AT + Vector3(32.0, 1.0, 13.0), 0.0)
+			main.ears.crash("grind", room.to_global(Vector3(32.0, 1.0, 13.0)), 0.0)
 			brick.position.z = -0.08
 			var slide := create_tween()
 			slide.tween_property(slab, "position:y", goal, 2.3).set_trans(Tween.TRANS_SINE)
 		else:
 			slab.position.y = goal)
-	toys.spot(AT + Vector3(32.52, 1.23, 12.95), func() -> String: return "" if toys.value("wall") else "Push the loose brick", push, 1.9)
+	toys.spot(room.to_global(Vector3(32.52, 1.23, 12.95)), func() -> String: return "" if toys.value("wall") else "Push the loose brick", push, 1.9)
 	var desk := Vector3(31.4, 0, 21.4)
-	Toys.box(map, desk + Vector3(0, 0.74, 0), Vector3(1.6, 0.05, 0.7), wood)
+	Toys.box(room, desk + Vector3(0, 0.74, 0), Vector3(1.6, 0.05, 0.7), wood)
 	for x: float in [-0.74, 0.74]:
-		Toys.box(map, desk + Vector3(x, 0.37, 0), Vector3(0.05, 0.74, 0.66), wood)
-	Toys.solid(map, desk + Vector3(0, 0.38, 0), Vector3(1.6, 0.77, 0.7))
-	Toys.box(map, desk + Vector3(0, 1.05, 0.08), Vector3(0.62, 0.52, 0.5), toys.paint(Color(0.62, 0.58, 0.48)))
-	Toys.box(map, desk + Vector3(0, 1.06, -0.175), Vector3(0.52, 0.41, 0.01), toys.glow(Color(0.02, 0.07, 0.035), 1.0))
-	Toys.box(map, desk + Vector3(0, 0.785, -0.24), Vector3(0.5, 0.03, 0.17), toys.paint(Color(0.5, 0.47, 0.4)))
-	screen = Toys.words(map, LINES[0], desk + Vector3(0, 1.06, -0.183), 0.00068, Color(0.45, 1.7, 0.65), 0.0)
+		Toys.box(room, desk + Vector3(x, 0.37, 0), Vector3(0.05, 0.74, 0.66), wood)
+	Toys.solid(room, desk + Vector3(0, 0.38, 0), Vector3(1.6, 0.77, 0.7))
+	Toys.box(room, desk + Vector3(0, 1.05, 0.08), Vector3(0.62, 0.52, 0.5), toys.paint(Color(0.62, 0.58, 0.48)))
+	Toys.box(room, desk + Vector3(0, 1.06, -0.175), Vector3(0.52, 0.41, 0.01), toys.glow(Color(0.02, 0.07, 0.035), 1.0))
+	Toys.box(room, desk + Vector3(0, 0.785, -0.24), Vector3(0.5, 0.03, 0.17), toys.paint(Color(0.5, 0.47, 0.4)))
+	screen = Toys.words(room, LINES[0], desk + Vector3(0, 1.06, -0.183), 0.00068, Color(0.45, 1.7, 0.65), 0.0)
 	screen.rotation.y = PI
-	Toys.lamp(map, desk + Vector3(0, 1.1, -0.6), Color(0.35, 1.0, 0.5), 0.8, 2.6)
 	mask = face(Vector3(31.4, 1.85, 21.93), PI)
 	toys.add("root", 0, LINES.size() - 1, func(line: int, loud: bool) -> void:
 		typed = 0.0 if loud else 1000.0
@@ -574,38 +742,35 @@ func secret(toys: Toys, wood: Material, dark: Material, steel: Material) -> void
 			main.ears.crash("keys", screen.global_position, -4.0)
 			if line == LINES.size() - 2:
 				brown = 6.0)
-	toys.spot(AT + desk + Vector3(0, 1.05, -0.2), "Type", type, 1.9)
-	Toys.box(map, Vector3(29.0, 0.4, 18.3), Vector3(0.8, 0.8, 0.8), wood)
-	Toys.solid(map, Vector3(29.0, 0.4, 18.3), Vector3(0.8, 0.8, 0.8))
-	Toys.tube(map, Vector3(29.0, 0.82, 18.3), 0.24, 0.02, toys.paint(Color(0.85, 0.85, 0.82)))
-	Toys.tube(map, Vector3(29.0, 0.9, 18.3), 0.18, 0.14, toys.paint(Color(0.24, 0.12, 0.07)))
-	Toys.tube(map, Vector3(29.0, 0.975, 18.3), 0.18, 0.015, toys.paint(Color(0.95, 0.90, 0.85)))
-	Toys.ball(map, Vector3(29.0, 1.0, 18.3), Vector3.ONE * 0.05, toys.paint(Color(0.8, 0.08, 0.08)))
-	toys.spot(AT + Vector3(29.0, 0.95, 18.3), "Taste the cake", func() -> void:
+	toys.spot(room.to_global(desk + Vector3(0, 1.05, -0.2)), "Type", type, 1.9)
+	Toys.box(room, Vector3(29.0, 0.4, 18.3), Vector3(0.8, 0.8, 0.8), wood)
+	Toys.solid(room, Vector3(29.0, 0.4, 18.3), Vector3(0.8, 0.8, 0.8))
+	Toys.tube(room, Vector3(29.0, 0.82, 18.3), 0.24, 0.02, toys.paint(Color(0.85, 0.85, 0.82)))
+	Toys.tube(room, Vector3(29.0, 0.9, 18.3), 0.18, 0.14, toys.paint(Color(0.24, 0.12, 0.07)))
+	Toys.tube(room, Vector3(29.0, 0.975, 18.3), 0.18, 0.015, toys.paint(Color(0.95, 0.90, 0.85)))
+	Toys.ball(room, Vector3(29.0, 1.0, 18.3), Vector3.ONE * 0.05, toys.paint(Color(0.8, 0.08, 0.08)))
+	toys.spot(room.to_global(Vector3(29.0, 0.95, 18.3)), "Taste the cake", func() -> void:
 		main.hud.announce("It is real. Somebody owes somebody an apology.")
-		main.ears.at("squeak", AT + Vector3(29.0, 0.95, 18.3), -14.0)
+		main.ears.at("squeak", room.to_global(Vector3(29.0, 0.95, 18.3)), -14.0)
 		main.feats.mark("eggs", "cake"), 1.9)
 	for i in 6:
-		Toys.box(map, Vector3(28.35, 0.35 + i * 0.33, 20.6), Vector3(0.6, 0.27, 0.8), steel)
+		Toys.box(room, Vector3(28.35, 0.35 + i * 0.33, 20.6), Vector3(0.6, 0.27, 0.8), steel)
 		for k in 5:
-			Toys.box(map, Vector3(28.66, 0.35 + i * 0.33, 20.35 + k * 0.1), Vector3(0.01, 0.03, 0.03), toys.glow([Color(0.3, 1.0, 0.4), Color(1.0, 0.6, 0.2)][(i * k) % 2], 1.6))
-	Toys.solid(map, Vector3(28.35, 1.1, 20.6), Vector3(0.6, 2.2, 0.8))
+			Toys.box(room, Vector3(28.66, 0.35 + i * 0.33, 20.35 + k * 0.1), Vector3(0.01, 0.03, 0.03), toys.glow([Color(0.3, 1.0, 0.4), Color(1.0, 0.6, 0.2)][(i * k) % 2], 1.6))
+	Toys.solid(room, Vector3(28.35, 1.1, 20.6), Vector3(0.6, 2.2, 0.8))
 
 
 func frozen() -> void:
-	var metal := StandardMaterial3D.new()
-	metal.albedo_color = Color(0.20, 0.21, 0.23)
-	metal.metallic = 0.55
-	metal.roughness = 0.42
-	var at := Vector3(41.4, 0, 12.97)
-	Toys.box(map, at + Vector3(0, 1.2, -0.02), Vector3(1.05, 2.25, 0.12), metal)
-	Toys.box(map, at + Vector3(0, 1.2, 0.0), Vector3(1.25, 2.4, 0.1), main.toys.paint(Color(0.10, 0.10, 0.11)))
+	var room := pinned(5, 17.0, 1.0, 0.0, 0.10)
+	var metal: Material = main.toys.paint(Color(0.21, 0.21, 0.22))
+	var at := Vector3.ZERO
+	Toys.box(room, at + Vector3(0, 1.0, 0.02), Vector3(0.95, 1.95, 0.12), metal)
+	Toys.box(room, at + Vector3(0, 1.0, 0.0), Vector3(1.12, 2.08, 0.1), main.toys.paint(Color(0.10, 0.10, 0.11)))
 	for i in 4:
-		Toys.box(map, at + Vector3(0.58, 0.7 + i * 0.16, -0.055), Vector3(0.05, 0.08, 0.02), main.toys.glow([Color(1.0, 0.3, 0.2), Color(0.4, 1.0, 0.5)][i % 2], 1.3))
+		Toys.box(room, at + Vector3(0.52, 0.7 + i * 0.16, 0.055), Vector3(0.05, 0.08, 0.02), main.toys.glow([Color(1.0, 0.3, 0.2), Color(0.4, 1.0, 0.5)][i % 2], 1.3))
 	var body := Body.new(Color.WHITE)
-	body.position = at + Vector3(0, 0.33, -0.13)
-	body.rotation.y = PI
-	map.add_child(body)
+	body.position = at + Vector3(0, 0.12, 0.13)
+	room.add_child(body)
 	for called: String in body.parts:
 		body.parts[called].material_override = metal
 	body.parts["UpperArmL"].rotation = Vector3(-1.0, 0, 0.35)
@@ -613,9 +778,9 @@ func frozen() -> void:
 	body.parts["ForeArmL"].rotation = Vector3(-0.7, 0, 0)
 	body.parts["ForeArmR"].rotation = Vector3(-0.9, 0, 0)
 	body.parts["Head"].rotation = Vector3(0.05, 0.15, 0)
-	paper(Vector3(42.5, 1.5, 12.98), PI, "Glazed smuggler, 1983. Collector's item. Property of a very large customer. Do not thaw.")
-	main.toys.spot(AT + at + Vector3(0, 1.4, 0), "Knock on it", func() -> void:
-		main.ears.knock("metal", AT + at + Vector3(0, 1.4, -0.1), 5.0)
+	paper(Vector3(0.95, 1.3, 0.04), 0.0, "Glazed smuggler, 1983. Collector's item. Property of a very large customer. Do not thaw.")
+	main.toys.spot(room.to_global(Vector3(0, 1.4, 0.1)), "Knock on it", func() -> void:
+		main.ears.knock("metal", room.to_global(Vector3(0, 1.4, 0.2)), 5.0)
 		main.hud.announce("Hollow. Did something say \"I know\"?")
 		main.feats.mark("eggs", "frozen"), 1.9)
 
@@ -634,8 +799,8 @@ func type() -> void:
 
 
 func popcorn() -> void:
-	main.ears.at("ball", AT + Vector3(12.9, 1.2, 1.7), -16.0)
-	main.toys.sparkle(AT + Vector3(12.9, 1.0, 2.0), Color(0.6, 0.5, 0.3), 16, 0.5, 0.7)
+	main.ears.at("ball", rooms.arcade.to_global(Vector3(12.9, 1.2, 1.7)), -16.0)
+	main.toys.sparkle(rooms.arcade.to_global(Vector3(12.9, 1.0, 2.0)), Color(0.6, 0.5, 0.3), 16, 0.5, 0.7)
 	main.hud.announce(["Salty.", "Still warm. Who made it?", "Sweet. That one was sweet.", "You could do this all day."].pick_random())
 	main.feats.mark("eggs", "popcorn")
 
@@ -678,9 +843,9 @@ func travel(to: String) -> void:
 	await fade.finished
 	match to:
 		"west":
-			arrive(WEST, -PI / 2.0)
+			arrive(WEST, -2.3)
 		"east":
-			arrive(EAST, PI / 2.0)
+			arrive(EAST, 2.4)
 		"woods":
 			dunes.arrive(false, hatches.get_child(0).position + Vector3(-1.3, 0, 0.3), PI / 2.0)
 		"south":
@@ -720,7 +885,7 @@ func arrive(at: Vector3, yaw: float) -> void:
 	var player: Player = main.player
 	player.trail.clear()
 	player.velocity = Vector3.ZERO
-	player.edge = Rect2(AT.x + 0.3, 0.3, 45.4, 31.4)
+	player.edge = Rect2(AT.x + 0.3, 0.3, 65.4, 53.4)
 	player.home = WEST
 	main.dunes.dress(false)
 	dress(true)
@@ -744,12 +909,7 @@ func dress(on: bool) -> void:
 
 
 func place_of(p: Vector3) -> String:
-	var here := p - AT
-	for i in range(ROOMS.size() - 1, -1, -1):
-		var r: Rect2i = ROOMS[i][0]
-		if ROOMS[i][2] and here.x >= r.position.x and here.x < r.end.x and here.z >= r.position.y and here.z < r.end.y:
-			return "tunnel" if ROOMS[i][2] == "corridor" else ROOMS[i][2]
-	return "tunnel"
+	return burrow.name_of(p - AT)
 
 
 func _process(delta: float) -> void:
@@ -757,22 +917,20 @@ func _process(delta: float) -> void:
 	if not map.visible:
 		return
 	air.glow_enabled = main.quality.level > 0
-	shadow_in -= delta
-	if shadow_in < 0.0:
-		shadow_in = 0.4
-		for one in lamps:
-			one.shadow_enabled = main.quality.level > 0 and one.global_position.distance_to(main.player.global_position) < (11.0 if main.quality.level == 2 else 6.0)
+	fog.set_shader_parameter("steps", [6, 10, 16][main.quality.level])
+	if signs and signs[0][0].has_meta("dim") == false:
+		signs[0][0].set_meta("dim", true)
+		colour_signs()
+	fall(delta)
+	wade()
 	typed += delta * 60.0
 	screen.text = LINES[main.toys.value("root")].left(int(typed))
 	brown = maxf(0.0, brown - delta)
-	for i in lamps.size():
-		var one := lamps[i]
-		var flicker := 1.0
-		if i == 1 or i == 6:
-			flicker = 0.25 if fmod(time * 1.7 + sin(time * 0.9) * 2.0, 5.0) < 0.35 and sin(time * 60.0) > -0.3 else 1.0
-		if brown > 0.0:
-			flicker = 0.15 + 0.85 * absf(sin(time * 9.0 + i)) if brown > 1.0 else 1.0 - brown
-		one.light_energy = float(one.get_meta("energy")) * flicker
+	var dip := 1.0 - 0.10 * smoothstep(0.93, 1.0, sin(time * 0.7) * sin(time * 1.9 + 1.0)) * absf(sin(time * 31.0))
+	if brown > 0.0:
+		dip = 0.12 + 0.88 * absf(sin(time * 9.0)) if brown > 1.0 else 1.0 - brown
+	RenderingServer.global_shader_parameter_set("deep_power", power * dip)
+	fire.light_energy = 0.45 + 0.20 * sin(time * 7.3) * sin(time * 3.1 + 1.0) + 0.10 * sin(time * 17.0)
 	mask.position.x = 31.4 + (0.05 * sin(time * 30.0) if brown > 1.0 else 0.0)
 	for i in furs.size():
 		if furs[i].visible:

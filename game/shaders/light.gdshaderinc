@@ -11,6 +11,28 @@ global uniform vec3 focus_high;
 
 global uniform vec4 site;
 
+global uniform sampler3D deep_lamps : repeat_disable, filter_linear;
+global uniform sampler3D deep_rest : repeat_disable, filter_linear;
+global uniform sampler3D deep_aim : repeat_disable, filter_linear;
+global uniform vec3 deep_low;
+global uniform vec3 deep_size;
+global uniform float deep_power;
+
+const float DEEP_DOWN = -400.0;
+
+vec3 deep_at(vec3 p) {
+	vec3 u = (p - deep_low) / deep_size;
+	return textureLod(deep_lamps, u, 0.0).rgb * deep_power + textureLod(deep_rest, u, 0.0).rgb;
+}
+
+vec3 deep_towards(vec3 p, vec3 n) {
+	vec3 u = (p + n * 0.2 - deep_low) / deep_size;
+	vec3 aim = textureLod(deep_aim, u, 0.0).rgb;
+	float strong = min(length(aim), 1.0);
+	float face = dot(aim / max(strong, 0.001), n);
+	return deep_at(p + n * 0.2) * (1.0 - strong + strong * 4.0 * mix(max(face, 0.0), 0.25 + 0.25 * face, 0.25));
+}
+
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 vec3 seen(vec3 colour) {
 	return colour * (colour * (colour * 0.305306011 + 0.682171111) + 0.012522878);
@@ -134,6 +156,9 @@ vec3 under_trees(vec3 light, vec3 p) {
 }
 
 vec3 ambient_at(vec3 p) {
+	if (p.x < DEEP_DOWN) {
+		return deep_at(p);
+	}
 	if (p.x > OPEN_AIR) {
 		return OPEN_SKY;
 	}
@@ -141,11 +166,17 @@ vec3 ambient_at(vec3 p) {
 }
 
 vec4 ambient_and_room(vec3 p) {
+	if (p.x < DEEP_DOWN) {
+		return vec4(deep_at(p), 1.0);
+	}
 	vec4 a = textureLod(amb_volume, volume_uv(p), 0.0);
 	return vec4(under_trees(a.rgb, p), a.a);
 }
 
 vec3 ambient_towards(vec3 p, vec3 n) {
+	if (p.x < DEEP_DOWN) {
+		return deep_towards(p, n);
+	}
 	if (p.x > OPEN_AIR) {
 		return OPEN_SKY * (0.8 + 0.35 * n.y) + vec3(0.10, 0.085, 0.06) * (0.5 - 0.5 * n.y);
 	}

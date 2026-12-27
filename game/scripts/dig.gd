@@ -31,6 +31,50 @@ func walk_to(p: Vector3, limit := 900) -> bool:
 	return false
 
 
+const OLD := {"west": Rect2(0, 10, 3, 3), "south": Rect2(43, 10, 3, 3), "arcade": Rect2(5, 1, 9, 8), "shop": Rect2(5, 14, 8, 6), "beam": Rect2(18, 14, 9, 9), "store": Rect2(18, 3, 6, 6), "museum": Rect2(30, 2, 8, 7), "secret": Rect2(28, 10, 7, 12)}
+
+
+func moved(p: Vector3) -> Vector3:
+	for called: String in OLD:
+		if OLD[called].has_point(Vector2(p.x, p.z)):
+			return main.under.rooms[called].to_global(p)
+	push_error("no room for %s" % p)
+	return p
+
+
+func path_to(goal: Vector3) -> PackedVector3Array:
+	var map := NavigationServer3D.map_create()
+	NavigationServer3D.map_set_cell_size(map, 0.15)
+	NavigationServer3D.map_set_cell_height(map, 0.05)
+	NavigationServer3D.map_set_active(map, true)
+	var region := NavigationServer3D.region_create()
+	NavigationServer3D.region_set_map(region, map)
+	NavigationServer3D.region_set_transform(region, Transform3D(Basis(), Under.AT))
+	NavigationServer3D.region_set_navigation_mesh(region, main.under.paths())
+	while NavigationServer3D.map_get_iteration_id(map) == 0:
+		await get_tree().physics_frame
+	for i in 3:
+		await get_tree().physics_frame
+	var out := NavigationServer3D.map_get_path(map, main.player.global_position, goal, true)
+	NavigationServer3D.free_rid(region)
+	NavigationServer3D.free_rid(map)
+	return out
+
+
+func roam(goals: Dictionary) -> Array:
+	var failed: Array = []
+	for called: String in goals:
+		var goal: Vector3 = goals[called]
+		var way := await path_to(goal)
+		var there := not way.is_empty() and Vector2(way[-1].x - goal.x, way[-1].z - goal.z).length() < 0.8
+		for p in way:
+			there = there and await walk_to(p, 500)
+		if not there:
+			failed.append([called, main.player.global_position - Under.AT, way[-1] - Under.AT if way else Vector3.INF])
+			await stand(goal + Vector3(0, 0.2, 0), 0.0)
+	return failed
+
+
 func run() -> void:
 	await ticks(30)
 	if main.argument("pics"):
@@ -54,32 +98,29 @@ func run() -> void:
 	main.use.use()
 	await ticks(120)
 	check("arrives in the tunnel", Under.below(player.global_position) and player.grounded and under.map.visible and not main.look.visible, player.global_position)
-	check("the place has a name", main.place_at(player.global_position) == "shaft under the west woods" and main.place_at(at + Vector3(20, 0, 11.5)) == "tunnel", main.place_at(player.global_position))
-	var failed: Array = []
-	for p: Vector3 in [Vector3(10, 0, 11.5), Vector3(10, 0, 5), Vector3(10, 0, 11.5), Vector3(9, 0, 11.5), Vector3(9, 0, 17), Vector3(9, 0, 11.5), Vector3(21, 0, 11.5), Vector3(21, 0, 6), Vector3(21, 0, 11.5), Vector3(22, 0, 11.5), Vector3(22, 0, 16.8), Vector3(22, 0, 11.5), Vector3(34, 0, 11.5), Vector3(34, 0, 5), Vector3(34, 0, 11.5), Vector3(44, 0, 11.5)]:
-		if not await walk_to(at + p, 700):
-			failed.append(p)
-			await stand(at + p + Vector3(0, 0.1, 0), 0.0)
+	check("the place has a name", main.place_at(player.global_position) == "shaft under the west woods" and main.place_at(at + under.burrow.on_floor(0, 9.0)) == "tunnel", main.place_at(player.global_position))
+	var b: Burrow = under.burrow
+	var failed := await roam({"arcade": moved(Vector3(10, 0, 5)), "store": moved(Vector3(21, 0, 6.4)), "museum": moved(Vector3(33, 0, 4.4)), "beam": moved(Vector3(22, 0, 16.8)), "fire": at + b.on_floor(1, 6.2), "shop": moved(Vector3(9, 0, 17)), "south": moved(Vector3(44.4, 0, 11.5))})
 	check("all rooms can be walked through", failed.is_empty(), failed)
-	check("the way up to the south woods", await offered("south woods", at + Vector3(45.8, 1.3, 11.5), at + Vector3(44.6, 0.05, 11.5)), main.use.words())
-	check("a wall is closed", not await walk_to(at + Vector3(32, 0, 15), 200), player.global_position)
-	check("a brick is loose", await offered("loose brick", at + Vector3(32.52, 1.23, 12.95), at + Vector3(32.3, 0.05, 11.7)), main.use.words())
+	check("the way up to the south woods", await offered("south woods", moved(Vector3(45.8, 1.3, 11.5)), moved(Vector3(44.6, 0.05, 11.5))), main.use.words())
+	check("a wall is closed", not await walk_to(moved(Vector3(32, 0, 15)), 200), player.global_position)
+	check("a brick is loose", await offered("loose brick", moved(Vector3(32.52, 1.23, 12.95)), moved(Vector3(32.3, 0.05, 11.7))), main.use.words())
 	main.use.use()
 	await ticks(180)
-	await stand(at + Vector3(32, 0.05, 11.7), PI)
-	check("behind it is a room", await walk_to(at + Vector3(32, 0, 15), 400) and await walk_to(at + Vector3(31.4, 0, 19.5), 400), player.global_position)
-	check("the terminal can be used", await offered("Type", at + Vector3(31.4, 1.05, 21.2), at + Vector3(31.4, 0.05, 20.2)), main.use.words())
+	await stand(moved(Vector3(32, 0.05, 11.7)), PI)
+	check("behind it is a room", await walk_to(moved(Vector3(32, 0, 15)), 400) and await walk_to(moved(Vector3(31.4, 0, 19.5)), 400), player.global_position)
+	check("the terminal can be used", await offered("Type", moved(Vector3(31.4, 1.05, 21.2)), moved(Vector3(31.4, 0.05, 20.2))), main.use.words())
 	for i in Under.LINES.size() - 1:
 		main.use.use()
 		await ticks(10)
 	check("it tells its story", toys.value("root") == Under.LINES.size() - 1 and under.brown > 0.0, toys.value("root"))
-	check("the cake", await offered("cake", at + Vector3(29.0, 0.95, 18.3), at + Vector3(30.0, 0.05, 18.6)), main.use.words())
-	check("a rod can be taken", await offered("rod", at + Vector3(8.65, 1.22, 19.72), at + Vector3(8.65, 0.05, 18.4)), main.use.words())
+	check("the cake", await offered("cake", moved(Vector3(29.0, 0.95, 18.3)), moved(Vector3(30.0, 0.05, 18.6))), main.use.words())
+	check("a rod can be taken", await offered("rod", moved(Vector3(8.65, 1.22, 19.72)), moved(Vector3(8.65, 0.05, 18.4))), main.use.words())
 	main.stones.news.clear()
 	main.use.use()
 	check("holds the rod", main.rods.held >= 0 and "Swing" in main.use.words() and main.stones.news.any(func(one: Dictionary) -> bool: return one.k == "rod"), main.use.words())
-	var bench := at + Vector3(5.6, 1.0, 16.8)
-	await look_at_spot(bench, at + Vector3(6.7, 0.05, 16.8))
+	var bench := moved(Vector3(5.6, 1.0, 16.8))
+	await look_at_spot(bench, moved(Vector3(6.7, 0.05, 16.8)))
 	var whole := main.bottles.all.values().filter(func(one: Dictionary) -> bool: return one.state == "broken").size() as int
 	main.use.click(true)
 	await ticks(40)
@@ -87,8 +128,8 @@ func run() -> void:
 	check("a swing breaks bottles", after > whole, [whole, after])
 	main.use.put_or_pick()
 	check("puts it away", main.rods.held == -1 and not player.body.armed, main.rods.held)
-	main.crew.hear({"id": "x", "name": "Mia", "path": [[at.x + 9.0, 0.05, at.z + 16.0, 0, 0, 0]]})
-	await stand(at + Vector3(9, 0.05, 17.5), 0.0)
+	main.crew.hear({"id": "x", "name": "Mia", "path": [[moved(Vector3(9, 0, 16)).x, 0.05, moved(Vector3(9, 0, 16)).z, 0, 0, 0]]})
+	await stand(moved(Vector3(9, 0.05, 17.5)), 0.0)
 	main.stones.hear({"k": "rod", "c": 2.0}, "x")
 	check("others show their rod", main.rods.carried.size() == 1 and main.crew.people.x.body.armed, main.rods.carried.size())
 	main.rods.take(0)
@@ -99,7 +140,7 @@ func run() -> void:
 	main.stones.hear({"k": "rod", "c": -1.0}, "x")
 	check("others put it away", main.rods.carried.is_empty(), main.rods.carried.size())
 	main.rods.drop()
-	check("a furball can be stroked", await offered("Stroke", under.furs[0].global_position + Vector3(0, 0.1, 0), at + Vector3(20.9, 0.05, 6.9)), main.use.words())
+	check("a furball can be stroked", await offered("Stroke", under.furs[0].global_position + Vector3(0, 0.1, 0), moved(Vector3(20.9, 0.05, 6.9))), main.use.words())
 	var furs := toys.value("furs")
 	main.use.use()
 	check("then there is one more", toys.value("furs") == furs + 1 and under.furs[furs].visible, toys.value("furs"))
@@ -112,12 +153,12 @@ func run() -> void:
 	toys.hear({"id": "furs", "v": 9000.0})
 	check("nonsense is held back", toys.value("furs") == Under.FURS, toys.value("furs"))
 	check("a newcomer hears of it all", toys.history().size() == 3, toys.history())
-	check("the lamps have a switch", await offered("lamps off", at + Vector3(3.4, 1.25, 12.94), at + Vector3(3.4, 0.05, 11.8)), main.use.words())
+	check("the lamps have a switch", await offered("lamps off", under.switch_at, at + b.on_floor(0, 4.6)), main.use.words())
 	main.use.use()
-	check("it gets dark", not under.lamps[0].visible, under.lamps[0].visible)
+	check("it gets dark", under.power == 0.0 and not under.works.glowing[0].visible, under.power)
 	main.use.look()
 	main.use.use()
-	check("the arcade machine can be played", await offered("Pane Game", at + Vector3(6.6, 1.25, 1.65), at + Vector3(6.6, 0.05, 2.7)), main.use.words())
+	check("the arcade machine can be played", await offered("Pane Game", moved(Vector3(6.6, 1.25, 1.65)), moved(Vector3(6.6, 0.05, 2.7))), main.use.words())
 	main.use.use()
 	var arcade: Arcade = under.arcade
 	arcade.step(0.016, 0.0, true)
@@ -139,7 +180,7 @@ func run() -> void:
 				sat += int(player.state == "sit")
 				player.stand_up()
 	check("sofa and bench are seats", sat == 4, sat)
-	check("the museum gives hints", await offered("empty place", at + Vector3(33.52, 1.05, 2.24), at + Vector3(33.52, 0.05, 3.5)), main.use.words())
+	check("the museum gives hints", await offered("empty place", moved(Vector3(33.52, 1.05, 2.24)), moved(Vector3(33.52, 0.05, 3.5))), main.use.words())
 	player.edge = Rect2(-1000, -1000, 2000, 2000)
 	await ticks(10)
 	main.dunes.open()
@@ -191,11 +232,11 @@ func run() -> void:
 	mate.jump(Vector3(48.0, 0.0, -30.0))
 	var said: Dictionary = await mcp.run("go_to", {"target": "tunnel"})
 	check("the agent finds the tunnel", Under.below(mate.global_position), said.content[0].text)
-	said = await mcp.run("go_to", {"target": "%f,0,%f" % [at.x + 34.0, at.z + 5.0]})
-	check("it walks to the museum", mate.global_position.distance_to(at + Vector3(34, 0, 5)) < 1.5, [mate.global_position, said.content[0].text])
+	said = await mcp.run("go_to", {"target": "%f,0,%f" % [moved(Vector3(34, 0, 5)).x, moved(Vector3(34, 0, 5)).z]})
+	check("it walks to the museum", mate.global_position.distance_to(moved(Vector3(34, 0, 5))) < 1.5, [mate.global_position, said.content[0].text])
 	said = await mcp.run("go_to", {"target": "factory"})
 	check("and climbs out", not Under.below(mate.global_position), said.content[0].text)
-	mate.jump(at + Vector3(4.2, 0, 11.8))
+	mate.jump(at + b.on_floor(0, 4.2))
 	said = await mcp.run("use", {})
 	check("the agent sees what it can use", "lamps" in said.content[0].text, said.content[0].text)
 	var lit := toys.value("lamps")
@@ -224,8 +265,8 @@ func run() -> void:
 	await ticks(30)
 	check("and gets up again", not mate.seated and mate.global_position.y > 9.0, mate.global_position)
 	await mcp.run("follow", {"on": false})
-	under.arrive(at + Vector3(5.2, 0.05, 11.8), 0.0)
-	mate.jump(at + Vector3(4.2, 0, 11.8))
+	under.arrive(at + b.on_floor(0, 5.2) + Vector3(0, 0.05, 0), 0.0)
+	mate.jump(at + b.on_floor(0, 4.2))
 	await mcp.run("act", {"how": "dance"})
 	await ticks(10)
 	check("the agent dances", mate.state == "dance", mate.state)
@@ -255,7 +296,7 @@ func pictures(folder: String) -> void:
 	var under: Under = main.under
 	var wood: Vector3 = under.hatches.get_child(0).position
 	var trap: Vector3 = under.hatches.get_child(1).position
-	if not wanted or wanted == "out":
+	if wanted == "out":
 		await stand(wood + Vector3(-2.0, 0.2, 1.0), 0.0)
 		await shot(folder, "hatch", wood + Vector3(-2.6, 1.7, 2.6), wood + Vector3(0.2, 0.2, 0))
 		await stand(trap + Vector3(-2.0, 0.1, 1.0), 0.0)
@@ -271,18 +312,35 @@ func pictures(folder: String) -> void:
 	for called: String in ["owl", "cat", "fox", "swan", "dragon", "whale", "mouse"]:
 		main.animals.found[called] = true
 	main.animals.show_shelf()
+	var b: Burrow = under.burrow
+	var arcade: Node3D = under.rooms.arcade
+	var shop: Node3D = under.rooms.shop
+	var beam: Node3D = under.rooms.beam
+	var store: Node3D = under.rooms.store
+	var museum: Node3D = under.rooms.museum
+	var secret: Node3D = under.rooms.secret
+	var up := Vector3(0, 1.6, 0)
 	for one: Array in [
-		["corridor", Vector3(3.6, 1.7, 11.5), Vector3(20, 1.2, 11.4), Vector3(8.5, 0.05, 11.8)],
-		["arcade", Vector3(12.0, 1.8, 7.6), Vector3(8.6, 1.3, 1.5), Vector3(7.0, 0.05, 2.7)],
-		["machine", Vector3(6.75, 1.5, 2.6), Vector3(6.6, 1.3, 1.4), Vector3(9.5, 0.05, 5.0)],
-		["workshop", Vector3(11.6, 1.8, 15.0), Vector3(8.4, 1.0, 19.8), Vector3(8.2, 0.05, 18.0)],
-		["beam", Vector3(19.0, 2.0, 14.8), Vector3(23.2, 1.2, 19.8), Vector3(22.5, 0.2, 19.6)],
-		["furs", Vector3(22.9, 1.7, 8.4), Vector3(19.8, 0.4, 4.4), Vector3(22.8, 0.05, 6.4)],
-		["museum", Vector3(34.6, 1.7, 5.6), Vector3(33.8, 1.3, 2.2), Vector3(31.2, 0.05, 4.8)],
-		["secret", Vector3(33.6, 1.75, 17.9), Vector3(30.8, 1.0, 21.3), Vector3(32.6, 0.05, 20.6)],
-		["screen", Vector3(31.4, 1.2, 20.55), Vector3(31.4, 1.05, 21.3), Vector3(33.6, 0.05, 18.6)],
+		["shaft", Vector3(5.9, 1.7, 21.3), Vector3(4.2, 2.2, 19.2), Vector3(5.2, 0.05, 19.8)],
+		["corridor", b.on_floor(0, 3.6) + up, b.on_floor(0, 9.0) + Vector3(0, 1.1, 0), b.on_floor(0, 10.6, 0.4)],
+		["bend", b.on_floor(0, 11.4) + up, b.on_floor(0, 17.0) + Vector3(0, 1.0, 0), b.on_floor(0, 15.0, 0.3)],
+		["cellar", Vector3(21.6, 1.6, 22.2), Vector3(29.5, 0.9, 25.6), Vector3(26.2, 0.0, 22.6)],
+		["cellar2", Vector3(33.0, 1.6, 25.8), Vector3(25.0, 0.8, 22.4), Vector3(28.6, 0.0, 25.6)],
+		["fire", b.on_floor(1, 1.6) + up, b.on_floor(1, 7.0) + Vector3(0, 0.7, 0), Vector3(20, 0.1, 22)],
+		["toarcade", b.on_floor(2, 3.0) + up, b.on_floor(2, 9.0) + Vector3(0, 1.0, 0), b.on_floor(2, 7.2, 0.3)],
+		["east", b.on_floor(5, 9.4) + up, b.on_floor(5, 15.0) + Vector3(0, 1.0, 0), b.on_floor(5, 13.0, 0.3)],
+		["south", b.on_floor(7, 3.0) + up, b.on_floor(7, 9.0) + Vector3(0, 1.0, 0), b.on_floor(7, 7.6, 0.3)],
+		["mine", b.on_floor(9, 2.0) + up, b.on_floor(9, 9.0) + Vector3(0, 1.0, 0), b.on_floor(9, 7.0, 0.6)],
+		["cave", Vector3(20.6, 0.3, 43.0), Vector3(31.0, -1.3, 46.8), Vector3(26.0, -1.5, 43.0)],
+		["cave2", Vector3(38.6, 0.2, 45.0), Vector3(25.0, -1.2, 45.8), Vector3(33.6, -1.5, 44.3)],
+		["arcade", arcade.transform * Vector3(12.0, 1.8, 7.6), arcade.transform * Vector3(8.6, 1.3, 1.5), arcade.transform * Vector3(7.0, 0.05, 2.7)],
+		["workshop", shop.transform * Vector3(11.6, 1.8, 15.0), shop.transform * Vector3(8.4, 1.0, 19.8), shop.transform * Vector3(8.2, 0.05, 18.0)],
+		["beam", beam.transform * Vector3(19.0, 2.0, 14.8), beam.transform * Vector3(23.2, 1.2, 19.8), beam.transform * Vector3(22.5, 0.2, 19.6)],
+		["furs", store.transform * Vector3(22.9, 1.7, 8.4), store.transform * Vector3(19.8, 0.4, 4.4), store.transform * Vector3(22.8, 0.05, 6.4)],
+		["museum", museum.transform * Vector3(34.6, 1.7, 5.6), museum.transform * Vector3(33.8, 1.3, 2.2), museum.transform * Vector3(31.2, 0.05, 4.8)],
+		["secret", secret.transform * Vector3(33.6, 1.75, 17.9), secret.transform * Vector3(30.8, 1.0, 21.3), secret.transform * Vector3(32.6, 0.05, 20.6)],
 	]:
-		if wanted and wanted != one[0]:
+		if wanted and not one[0] in wanted.split(","):
 			continue
 		await stand(at + one[3], 0.6)
 		if one[0] == "workshop":

@@ -13,11 +13,7 @@ func run() -> void:
 	var at := Under.AT
 	under.arrive(Under.WEST, 0.0)
 	await ticks(10)
-	var failed: Array = []
-	for p: Vector3 in [Vector3(14.6, 0, 11.4), Vector3(14.6, 0, 22), Vector3(14.6, 0, 25), Vector3(27, 0, 29.6), Vector3(39.4, 0, 25), Vector3(39.4, 0, 14), Vector3(41, 0, 11.4)]:
-		if not await walk_to(at + p, 900):
-			failed.append([p, player.global_position - at])
-			await stand(at + p + Vector3(0, 0.1, 0), 0.0)
+	var failed := await roam({"down the west line": at + under.burrow.on_floor(9, 13.0, 0.5), "cave": at + Vector3(24.0, -1.6, 45.6), "shore": at + Vector3(36.6, -1.7, 43.8), "up the east line": at + under.burrow.on_floor(10, 6.0, 0.4), "cellar": at + Vector3(27.0, 0.0, 22.4)})
 	check("the mine line and the cave can be walked", failed.is_empty(), failed)
 	var clear := true
 	var long := cave.line.get_baked_length()
@@ -28,9 +24,9 @@ func run() -> void:
 			if not player.cast(here * Vector3(0, 0.8, 0), side).is_empty() or not player.cast(side, side + here.basis.z * 0.5).is_empty():
 				clear = false
 				print("blocked at ", here.origin - at)
-	check("nothing blocks the cart", clear and long > 60.0, long)
+	check("nothing blocks the cart", clear and long > 40.0, long)
 	var spot: Vector3 = cave.cart.global_position
-	check("the cart can be boarded", await offered("mine cart", spot, spot + Vector3(-1.3, 0.05, -0.9)), main.use.words())
+	check("the cart can be boarded", await offered("mine cart", spot, spot + cave.cart.global_basis * Vector3(0.75, 0.05, 1.5)), main.use.words())
 	main.stones.news.clear()
 	main.use.use()
 	check("sits in the cart", cave.seat == 0 and player.state == "sit" and main.stones.news.any(func(one: Dictionary) -> bool: return one.k == "seat"), [cave.seat, player.state])
@@ -44,7 +40,7 @@ func run() -> void:
 	check("pumping makes it fast", cave.pace > 4.5 and cave.pace <= Cave.FAST, cave.pace)
 	await ticks(60 * 4)
 	check("the rider moves along", player.global_position.distance_to(cave.cart.global_position) < 0.8 and player.global_position.distance_to(spot) > 5.0, player.global_position)
-	main.crew.hear({"id": "x", "name": "Mia", "path": [[at.x + 9.0, 0.05, at.z + 11.0, 0, 4, 0]]})
+	main.crew.hear({"id": "x", "name": "Mia", "path": [[at.x + 27.0, 0.05, at.z + 24.0, 0, 4, 0]]})
 	main.stones.hear({"k": "seat", "n": 1.0}, "x")
 	await ticks(5)
 	check("a friend rides along", main.crew.people.x.body.global_position.distance_to(cave.cart.global_position) < 1.0 and cave.free_seat() == 2, main.crew.people.x.body.global_position)
@@ -83,7 +79,7 @@ func run() -> void:
 	cycles.steer(main.me, Vector2i(0, 1))
 	await ticks(10)
 	check("one can steer", not cycles.riders.has(main.me) or not cycles.riders[main.me].alive or cycles.riders[main.me].way == Vector2i(0, 1), cycles.riders[main.me].way)
-	for i in 60 * 40:
+	for i in 60 * 90:
 		if cycles.phase != "run":
 			break
 		await get_tree().physics_frame
@@ -181,8 +177,8 @@ func pictures(folder: String) -> void:
 	var at := Under.AT
 	var wanted: String = main.argument("only")
 	main.under.arrive(Under.WEST, 0.0)
-	cave.along = 50.0
-	await stand(cave.to_global(cave.frame(50.0).origin) + Vector3(0, 0.1, -1.2), 0.0)
+	cave.along = 9.0
+	await stand(cave.to_global(cave.frame(9.0).origin) + Vector3(0, 0.1, -1.2), 0.0)
 	cave.board()
 	await ticks(20)
 	if wanted == "race":
@@ -197,11 +193,10 @@ func pictures(folder: String) -> void:
 		get_tree().quit()
 		return
 	if not wanted or wanted == "cave":
-		await shot(folder, "cave", at + Vector3(17.6, 2.1, 25.2), at + Vector3(29.0, 1.1, 29.6))
 		var here := cave.cart.global_position
-		await shot(folder, "cart", here + Vector3(-1.9, 1.6, -1.8), here + Vector3(0.2, 0.7, 0))
+		await shot(folder, "cart", here + cave.cart.global_basis * Vector3(-0.35, 1.15, 2.5), here + Vector3(0, 0.7, 0))
 		cave.party = 7.0
-		await shot(folder, "crystals", at + Vector3(25.2, 1.7, 26.6), at + Vector3(25.2, 1.2, 31.0))
+		await shot(folder, "crystals", at + Vector3(29.0, 0.0, 42.6), at + Vector3(32.4, -1.2, 46.4))
 	cave.leave()
 	main.dunes.arrive(false)
 	await ticks(10)

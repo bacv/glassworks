@@ -217,7 +217,7 @@ func pictures(folder: String) -> void:
 		["booth", box + Vector3(3.6, 1.7, 3.6), box + Vector3(0, 1.3, 0), box + Vector3(-0.4, 0.1, 2.0)],
 		["swing", frame.to_global(Vector3(3.4, 1.6, 3.2)), frame.to_global(Vector3(0, 1.2, 0)), frame.to_global(Vector3(0, 0.1, 1.2))],
 		["phone", play.ring.position + Vector3(1.3, 0.7, 1.3), play.ring.position, play.ring.position + Vector3(-1.5, -0.8, 0.5)],
-		["frozen", Under.AT + Vector3(40.2, 1.7, 10.6), Under.AT + Vector3(41.7, 1.25, 12.95), Vector3.INF],
+		["frozen", Under.AT + main.under.burrow.on_floor(5, 15.2, -0.6) + Vector3(0, 1.6, 0), Under.AT + main.under.burrow.on_wall(5, 17.0, 1.0, 1.1).origin, Vector3.INF],
 	]:
 		if wanted and wanted != one[0]:
 			continue

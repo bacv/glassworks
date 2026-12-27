@@ -529,7 +529,7 @@ func fade_booth(on: bool) -> void:
 func enter_booth() -> void:
 	main.feats.mark("eggs", "booth")
 	main.hud.announce("It is bigger on the inside. It is a tunnel.")
-	main.under.step_through(Under.AT + Vector3(24.6, 0.05, 21.4), PI * 0.75)
+	main.under.step_through(Under.AT + Vector3(57.6, 0.05, 33.3), PI * 0.75 + 0.419)
 
 
 func build_swing() -> void:

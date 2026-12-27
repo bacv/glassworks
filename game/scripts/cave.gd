@@ -1,15 +1,13 @@
 class_name Cave
 extends Node3D
 
-const CORNERS := [Vector3(15.5, 0, 11.5), Vector3(38.5, 0, 11.5), Vector3(38.5, 0, 27.8), Vector3(15.5, 0, 27.8)]
-const BEND := 1.5
 const FAST := 7.5
 const PUMP := 1.1
 const SEATS := [Vector3(0, 0.24, 0.0), Vector3(0, 0.24, -0.66), Vector3(0, 0.24, -1.26)]
 const TONES := [Color(0.45, 0.65, 1.0), Color(0.4, 1.0, 0.85), Color(0.75, 0.55, 1.0), Color(1.0, 0.6, 0.85), Color(1.0, 0.85, 0.5)]
 const PITCH := [0.5, 0.749, 1.0, 1.122, 1.26]
 const TUNE := [3, 4, 2, 0, 1]
-const CRYSTALS := [Vector3(20.0, 0, 30.6), Vector3(22.6, 0, 31.0), Vector3(25.2, 0, 31.2), Vector3(27.8, 0, 31.0), Vector3(30.4, 0, 30.6)]
+const CRYSTALS := [Vector3(27.4, -2.0, 47.0), Vector3(29.7, -2.05, 46.1), Vector3(32.0, -2.05, 45.8), Vector3(34.3, -2.05, 46.1), Vector3(36.6, -2.0, 47.0)]
 
 var main: Node3D
 var map: Node3D
@@ -25,7 +23,7 @@ var knocked := 0.0
 var rumble: AudioStreamPlayer3D
 var shapes: Array[Node3D] = []
 var lights: Array[OmniLight3D] = []
-var skins: Array[StandardMaterial3D] = []
+var skins: Array[ShaderMaterial] = []
 var struck: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
 var played: Array[int] = []
 var party := 0.0
@@ -43,18 +41,14 @@ func _ready() -> void:
 func lay_line() -> void:
 	line = Curve3D.new()
 	line.bake_interval = 0.1
-	for i in 5:
-		var at: Vector3 = CORNERS[i % 4]
-		var back: Vector3 = (CORNERS[(i + 3) % 4] - at).normalized()
-		var on: Vector3 = (CORNERS[(i + 1) % 4] - at).normalized()
-		if i == 0:
-			line.add_point(at + on * BEND, Vector3.ZERO, Vector3.ZERO)
-		elif i < 4:
-			line.add_point(at + back * BEND, Vector3.ZERO, -back * BEND * 0.55)
-			line.add_point(at + on * BEND, -on * BEND * 0.55, Vector3.ZERO)
-		else:
-			line.add_point(at + back * BEND, Vector3.ZERO, -back * BEND * 0.55)
-			line.add_point(at + on * BEND, -on * BEND * 0.55, Vector3.ZERO)
+	var stops: Array = Burrow.head.rail
+	var many := stops.size() / 2
+	for i in many + 1:
+		var at := func(k: int) -> Vector3:
+			var p: Array = stops[posmod(k, many) * 2]
+			return Vector3(p[0], p[1], p[2])
+		var bend: Vector3 = (at.call(i + 1) - at.call(i - 1)) / 6.0
+		line.add_point(at.call(i), -bend, bend)
 	var long := line.get_baked_length()
 	var wood := BoxMesh.new()
 	wood.size = Vector3(1.15, 0.06, 0.16)
@@ -82,13 +76,15 @@ func lay_line() -> void:
 func frame(s: float) -> Transform3D:
 	var long := line.get_baked_length()
 	var at := line.sample_baked(fposmod(s, long))
-	var ahead := line.sample_baked(fposmod(s + 0.15, long)) - line.sample_baked(fposmod(s - 0.15, long))
-	return Transform3D(Basis(Vector3.UP, atan2(ahead.x, ahead.z)), at)
+	var ahead := (line.sample_baked(fposmod(s + 0.15, long)) - line.sample_baked(fposmod(s - 0.15, long))).normalized()
+	var side := Vector3.UP.cross(ahead).normalized()
+	return Transform3D(Basis(side, ahead.cross(side), ahead), at)
 
 
 func build_cart() -> void:
 	var toys: Toys = map.main.toys
 	cart = Node3D.new()
+	cart.add_to_group("unbaked")
 	add_child(cart)
 	var iron: Material = toys.paint(Color(0.34, 0.20, 0.13))
 	var dark: Material = toys.paint(Color(0.14, 0.13, 0.13))
@@ -103,7 +99,7 @@ func build_cart() -> void:
 	for z: float in [-0.12, -0.78, -1.36]:
 		Toys.box(cart, Vector3(0, 0.62, z), Vector3(0.8, 0.05, 0.22), toys.paint(Color(0.36, 0.26, 0.17)))
 	Toys.box(cart, Vector3(0, 0.8, 0.74), Vector3(0.12, 0.2, 0.12), toys.glow(Color(1.0, 0.8, 0.45), 1.8))
-	lantern = Toys.lamp(cart, Vector3(0, 0.95, 1.0), Color(1.0, 0.78, 0.45), 1.6, 7.0)
+	lantern = Toys.lamp(cart, Vector3(0, 0.95, 1.0), Color(1.0, 0.70, 0.38), 1.2, 7.0)
 	rumble = toys.sound(cart, "cart", Vector3(0, 0.3, 0), 5.0, 32.0, true)
 	cart.transform = frame(along)
 	toys.spot(cart, func() -> String: return "Climb into the mine cart" if seat < 0 and free_seat() >= 0 else "", board, 2.1)
@@ -204,14 +200,9 @@ func grow() -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = 1977
 	for tone: Color in TONES:
-		var skin := StandardMaterial3D.new()
-		skin.albedo_color = Color(tone, 0.75)
-		skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		skin.roughness = 0.08
-		skin.metallic_specular = 0.9
-		skin.emission_enabled = true
-		skin.emission = tone
-		skin.emission_energy_multiplier = 0.5
+		var skin := ShaderMaterial.new()
+		skin.shader = load("res://shaders/crystal.gdshader")
+		skin.set_shader_parameter("tone", tone)
 		skins.append(skin)
 	for i in CRYSTALS.size():
 		var node := Node3D.new()
@@ -222,33 +213,29 @@ func grow() -> void:
 		for k in 4:
 			var a := k * 1.7 + i
 			spike(node, Vector3(cos(a) * 0.28, 0, sin(a) * 0.28), tall * random.randf_range(0.25, 0.5), 0.13, Vector3(sin(a) * 0.45, 0, -cos(a) * 0.45), skins[i])
-		var light := Toys.lamp(node, Vector3(0, 1.4, -0.9), TONES[i], 0.9, 5.5)
+		var light := Toys.lamp(node, Vector3(0, 1.4, -0.9), TONES[i], 0.0, 6.5)
 		lights.append(light)
-		Toys.words(node, str(i + 1), Vector3(0, 0.55, -0.52), 0.006, Color(1.6, 1.6, 1.6)).rotation.y = PI
+		Toys.words(node, str(i + 1), Vector3(0, 0.75, -0.42), 0.006, Color(1.1, 1.1, 1.1)).rotation.y = PI
 		shapes.append(node)
 		var post := Toys.solid(node, Vector3(0, 0.9, 0), Vector3(0.6, 1.8, 0.6))
 		post.name = "crystal"
 		toys.shared(node.global_position + Vector3(0, 1.1, 0), "Strike crystal %d" % (i + 1), strike.bind(i), 2.3)
-	for i in 44:
-		var on_wall := i % 3
-		var at := Vector3(random.randf_range(17.6, 36.4), 0, random.randf_range(29.4, 31.7))
-		if on_wall == 1:
-			at = Vector3(random.randf_range(18.0, 36.0), 0, random.randf_range(24.15, 25.4))
-		elif on_wall == 2:
-			at = Vector3(random.randf_range(14.4, 39.6), 5.5, random.randf_range(24.4, 31.6))
-		if CRYSTALS.any(func(p: Vector3) -> bool: return Vector2(p.x - at.x, p.z - at.z).length() < 1.1) and at.y < 1.0:
-			continue
-		var lean := Vector3(random.randf_range(-0.4, 0.4), 0, random.randf_range(-0.4, 0.4))
-		if at.y > 1.0:
-			lean.x += PI
-		spike(self, at, random.randf_range(0.3, 1.1 if at.y < 1.0 else 1.7), random.randf_range(0.06, 0.16), lean, skins[random.randi() % skins.size()])
-	Toys.lamp(self, Vector3(18.0, 3.6, 26.4), Color(0.5, 0.65, 1.0), 3.0, 10.0)
-	Toys.lamp(self, Vector3(35.0, 3.6, 26.4), Color(0.85, 0.55, 1.0), 3.0, 10.0)
-	Toys.lamp(self, Vector3(26.5, 4.2, 25.6), Color(0.45, 1.0, 0.9), 2.4, 10.0)
-	map.scrawl(Vector3(26.5, 1.7, 24.03), 0.0, "we played  4 5 3 1 2\nand something answered", Color(0.95, 0.95, 0.9, 0.8), 0.0055)
+	for one: Array in Burrow.head.spikes:
+		var out := Vector3(one[3], one[4], one[5]).normalized()
+		var holder := Node3D.new()
+		holder.position = Vector3(one[0], one[1], one[2]) - out * 0.12
+		holder.quaternion = Quaternion(Vector3.UP, out) if out.y > -0.99 else Quaternion(Vector3.RIGHT, PI)
+		add_child(holder)
+		spike(holder, Vector3.ZERO, one[6], one[7], Vector3(random.randf_range(-0.2, 0.2), 0, random.randf_range(-0.2, 0.2)), skins[int(one[8])])
+		for k in 6:
+			var a := k * 1.05 + random.randf_range(-0.3, 0.3)
+			var lean := random.randf_range(0.35, 0.95)
+			spike(holder, Vector3(sin(a), 0, cos(a)) * one[7] * 1.1, one[6] * random.randf_range(0.25, 0.65), one[7] * random.randf_range(0.4, 0.75), Vector3(cos(a) * lean, 0, -sin(a) * lean), skins[int(one[8])])
+	map.pinned(10, 13.6, 1.0, -0.35, 0.14)
+	map.scrawl(Vector3.ZERO, 0.0, "we played  4 5 3 1 2\nand something answered", Color(0.95, 0.95, 0.9, 0.8), 0.0055)
 
 
-func spike(to: Node3D, at: Vector3, tall: float, wide: float, lean: Vector3, skin: Material) -> void:
+func spike(to: Node3D, at: Vector3, tall: float, wide: float, lean: Vector3, skin: Material) -> Node3D:
 	var holder := Node3D.new()
 	holder.position = at
 	holder.rotation = lean
@@ -266,7 +253,9 @@ func spike(to: Node3D, at: Vector3, tall: float, wide: float, lean: Vector3, ski
 	tip.height = tall * 0.22
 	tip.radial_segments = 6
 	tip.rings = 1
-	Toys.shape(holder, Vector3(0, tall * 0.89, 0), tip, skin)
+	Toys.shape(holder, Vector3(0, tall * 0.89, 0), tip, skin).add_to_group("unbaked")
+	holder.add_to_group("unbaked")
+	return holder
 
 
 func strike(i: int) -> void:
@@ -291,7 +280,7 @@ func answer() -> void:
 	party = 9.0
 	played.clear()
 	await get_tree().create_timer(1.3).timeout
-	var deep: AudioStreamPlayer3D = map.main.toys.sound(self, "answer", Vector3(26.5, 3.0, 28.0), 12.0, 70.0)
+	var deep: AudioStreamPlayer3D = map.main.toys.sound(self, "answer", Vector3(31.0, 2.0, 46.0), 12.0, 70.0)
 	deep.finished.connect(deep.queue_free)
 	deep.play()
 	if Under.below(map.main.player.global_position):
@@ -306,6 +295,8 @@ func _physics_process(delta: float) -> void:
 	if seat >= 0 and not player.driven and absf(player.wish.y) > 0.3:
 		pump(-player.wish.y)
 	pace = maxf(0.0, pace - delta * (0.22 + pace * 0.05))
+	if pace > 0.4:
+		pace = clampf(pace - frame(along).basis.z.y * 5.0 * delta, 0.4, FAST)
 	along = fposmod(along + pace * delta, line.get_baked_length())
 	if seat >= 0:
 		laps += pace * delta
@@ -357,5 +348,5 @@ func _process(delta: float) -> void:
 		var show := struck[i]
 		if party > 0.0 and party < 7.6:
 			show = 0.5 + 0.5 * sin(time * 7.0 + i * 1.3)
-		skins[i].emission_energy_multiplier = 0.5 + 0.12 * sin(time * 0.8 + i) + show * 2.6
-		lights[i].light_energy = 0.9 + show * 3.2
+		skins[i].set_shader_parameter("strength", 0.22 + 0.06 * sin(time * 0.8 + i) + show * 2.6)
+		lights[i].light_energy = show * 3.2
