@@ -57,6 +57,14 @@ fn found(config: &str, store: &Path) -> Option<PathBuf> {
     }
 }
 
+fn plain(why: String) -> String {
+    if why.contains("object_unavailable") {
+        "The Blockchain module is not loaded. Install Blockchain in Basecamp, or open it once, and try again.".to_owned()
+    } else {
+        format!("The node did not start: {why}")
+    }
+}
+
 pub fn wake(config: &str, deployment: &str, store: &Path) -> Result<(), String> {
     let mut now = state();
     if *now == Wake::Starting {
@@ -72,7 +80,7 @@ pub fn wake(config: &str, deployment: &str, store: &Path) -> Result<(), String> 
         *state() = match result {
             Ok(_) => Wake::Started,
             Err(why) if why.contains("already running") => Wake::Started,
-            Err(why) => Wake::Failed(why),
+            Err(why) => Wake::Failed(plain(why)),
         };
     });
     Ok(())
@@ -90,6 +98,13 @@ pub fn woken() -> Wake {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_module_is_said_in_plain_words() {
+        let said = plain("call failed: {\"code\":\"object_unavailable\"}".to_owned());
+        assert!(said.starts_with("The Blockchain module is not loaded."));
+        assert!(plain("bad config".to_owned()).contains("bad config"));
+    }
 
     #[test]
     fn only_a_node_that_is_set_up_is_started() {
