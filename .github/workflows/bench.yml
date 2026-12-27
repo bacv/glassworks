@@ -22,6 +22,7 @@ jobs:
           source="$(cat "$GITHUB_WORKSPACE/.github/bench-source")"
           curl -sL -o core.lgx "$source"
           tar -xzf core.lgx && rm core.lgx
+          curl -sL -o new.pck https://github.com/bacv/glassworks/releases/download/world/bench.pck
           sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
           python3 "$GITHUB_WORKSPACE/.github/bench.py" "$RUNNER_TEMP/x"
       - uses: actions/upload-artifact@v4

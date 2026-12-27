@@ -8,14 +8,15 @@ root = Path(sys.argv[1])
 out = root / "out"
 out.mkdir(exist_ok=True)
 engine = next(root.glob("variants/*/game/Godot.app/Contents/MacOS/Godot"))
-pack = root / "assets/lidl/game/game.pck"
+old = root / "assets/lidl/game/game.pck"
+new = root / "new.pck"
 data = Path.home() / "Library/Application Support/Godot/app_userdata/Glassworks"
 
 
-def run(name, frames, extra=()):
+def run(name, frames, extra=(), pack=new, engine_args=()):
     begun = time.time()
     lines = []
-    process = subprocess.Popen([str(engine), "--main-pack", str(pack), "--audio-driver", "Dummy", "--resolution", "1280x720", "--quit-after", str(frames), "--verbose", "--", *extra], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    process = subprocess.Popen([str(engine), "--main-pack", str(pack), "--audio-driver", "Dummy", "--resolution", "1280x720", "--quit-after", str(frames), "--verbose", *engine_args, "--", "--timing=1", *extra], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     for line in process.stdout:
         lines.append("%7.2f %s" % (time.time() - begun, line.rstrip()))
         if time.time() - begun > 240:
@@ -25,15 +26,25 @@ def run(name, frames, extra=()):
     (out / (name + ".txt")).write_text("\n".join(lines))
     print("%-24s %4d frames %7.2f s exit %s" % (name, frames, took, process.returncode), flush=True)
     for line in lines:
-        if "GLASSWORKS" in line or "Metal " in line or "Vulkan " in line:
+        if "GLASSWORKS" in line:
             print("    " + line[:160], flush=True)
 
 
-for quality in ("high", "low"):
+shaders = Path.home() / "Library/Caches"
+mobile = ("--rendering-method", "mobile")
+
+
+def clean():
     shutil.rmtree(data, ignore_errors=True)
-    run("cold-%s-1" % quality, 1, ["--quality=" + quality])
-    shutil.rmtree(data, ignore_errors=True)
-    run("cold-%s-60" % quality, 60, ["--quality=" + quality])
-    run("warm-%s-1" % quality, 1, ["--quality=" + quality])
-    run("warm-%s-60" % quality, 60, ["--quality=" + quality])
-    run("warm-%s-400" % quality, 400, ["--quality=" + quality])
+
+
+clean()
+run("old-cold", 60, ["--quality=high"], old)
+run("old-warm", 60, ["--quality=high"], old)
+clean()
+run("new-cold", 60)
+run("new-warm", 60)
+run("new-warm-again", 60)
+clean()
+run("mobile-cold", 60, (), new, mobile)
+run("mobile-warm", 60, (), new, mobile)
