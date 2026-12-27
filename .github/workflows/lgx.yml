@@ -1,0 +1,147 @@
+name: lgx
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    tags: ['v*']
+
+concurrency:
+  group: lgx-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.variant }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: darwin-arm64
+            runner: macos-15
+          - variant: linux-amd64
+            runner: ubuntu-24.04
+          - variant: linux-arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the baked world is committed
+        run: |
+          missing=0
+          for f in game/light/volume.json game/light/sun.bin game/light/amb.bin game/light/dir.bin game/world/world.glb game/world/slots.json game/tunnel/shell.bin game/hunt.json; do
+            if [ ! -s "$f" ]; then echo "::error::missing $f"; missing=1; fi
+          done
+          cmp flake.lock module/flake.lock || { echo "::error::module/flake.lock differs from flake.lock"; missing=1; }
+          exit $missing
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            accept-flake-config = true
+            extra-substituters = https://cache.nix.logos.co/public
+            extra-trusted-public-keys = public:zaDAOkd+E3cQyFm9J7qejQYd9HoLJc1SJvnk68hNWeI=
+
+      - name: Build both packages
+        run: |
+          (cd app && nix build --print-build-logs .#lgx-portable -o "$RUNNER_TEMP/app")
+          (cd module && nix build --print-build-logs .#lgx-portable -o "$RUNNER_TEMP/module")
+          mkdir dist
+          cp -L "$RUNNER_TEMP"/app/*.lgx "dist/glassworks_ui-${{ matrix.variant }}.lgx"
+          cp -L "$RUNNER_TEMP"/module/*.lgx "dist/glassworks_core-${{ matrix.variant }}.lgx"
+          ls -la dist
+
+      - name: Start the packaged game and its voice
+        run: |
+          mkdir "$RUNNER_TEMP/try"
+          tar -xzf "dist/glassworks_core-${{ matrix.variant }}.lgx" -C "$RUNNER_TEMP/try"
+          pack=$(find "$RUNNER_TEMP/try" -name game.pck | head -1)
+          game=$(dirname "$pack")
+          engine=$game/godot
+          [ -d "$game/Godot.app" ] && engine=$game/Godot.app/Contents/MacOS/Godot
+          printf '1\t3\t%s\thəlˈO, ðɪs ɪz ðə ɡlˈæswˌɜɹks spˈikɪŋ.\n' "$RUNNER_TEMP/said.wav" | "$game/voice/mouth" "$game/voice" 2 | tee said.txt
+          grep -q "^made 1 " said.txt
+          "$engine" --headless --main-pack "$pack" --fixed-fps 60 -- --run=clues > clues.txt 2>&1 || { grep -E "FAIL|ERROR" clues.txt | head -40; exit 1; }
+          grep "^CLUES OK" clues.txt
+        timeout-minutes: 20
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.variant }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  merge:
+    name: one package for all systems
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            accept-flake-config = true
+            extra-substituters = https://cache.nix.logos.co/public
+            extra-trusted-public-keys = public:zaDAOkd+E3cQyFm9J7qejQYd9HoLJc1SJvnk68hNWeI=
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: parts
+          merge-multiple: true
+
+      - name: Merge and verify
+        run: |
+          nix build github:logos-co/logos-package#lgx --out-link "$RUNNER_TEMP/lgx"
+          version=$(jq -r .version module/metadata.json)
+          test "$version" = "$(jq -r .version app/metadata.json)"
+          echo "version=$version" >> "$GITHUB_ENV"
+          mkdir dist
+          for name in glassworks_core glassworks_ui; do
+            out=dist/$name-$version.lgx
+            "$RUNNER_TEMP/lgx/bin/lgx" merge parts/$name-*.lgx -o "$out" -y
+            "$RUNNER_TEMP/lgx/bin/lgx" verify "$out"
+            "$RUNNER_TEMP/lgx/bin/lgx" manifest "$out" --json | jq -c '[.name, .version, (.hashes | keys | map(select(startswith("variants/"))))]' | tee found.json
+            for variant in darwin-arm64 linux-amd64 linux-arm64; do grep -q "variants/$variant" found.json; done
+          done
+          cd dist && sha256sum *.lgx > SHA256SUMS && ls -la && cat SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glassworks-lgx
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF_NAME" = "v$version"
+          cat > notes.md <<'E'
+          Glassworks, a treasure hunt for several players in an abandoned glass factory, for Logos Basecamp.
+
+          Each package holds the builds for macOS on Apple Silicon, Linux x86_64 and Linux arm64.
+
+          The easy way is to add this package repository in Basecamp, which also brings updates:
+
+          ```
+          https://raw.githubusercontent.com/bacv/logos-modules/main/logos-repo.json
+          ```
+
+          By hand: install `delivery_module` from the Logos catalog, then `glassworks_core`, then `glassworks_ui`, and restart Basecamp.
+          E
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "Glassworks $version" --notes-file notes.md
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber

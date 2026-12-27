@@ -124,7 +124,7 @@
         module-portable = game.packages.${system}.install-portable;
         module-lgx = game.packages.${system}.lgx;
         module-lgx-portable = game.packages.${system}.lgx-portable;
-      }) app.packages;
+      }) (builtins.intersectAttrs release app.packages);
       inherit (app) apps devShells;
     };
 }

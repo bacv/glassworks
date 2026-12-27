@@ -16,8 +16,12 @@ On x86_64 the CPU needs ADX (Intel Broadwell or newer, AMD Zen or newer). A modu
 
 Install these in Basecamp, then open Glassworks and press Play. The game opens in its own window.
 
-- `delivery_module` from the package catalog, with the modules it asks for
-- `glassworks_core` and `glassworks_ui` from this repository
+1. Add this package repository: `https://raw.githubusercontent.com/bacv/logos-modules/main/logos-repo.json`
+2. Install `delivery_module` from the Logos catalog, with the modules it asks for
+3. Install `glassworks_core`, then `glassworks_ui`, and restart Basecamp
+
+One package holds the builds for macOS on Apple Silicon, Linux x86_64 and Linux arm64. The same files are on the
+[releases page](https://github.com/bacv/treasure-hunt/releases) for installing by hand.
 
 | Key | |
 |---|---|
