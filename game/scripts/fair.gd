@@ -1,12 +1,12 @@
 class_name Fair
 extends Node3D
 
-const BOXES := [Vector3(27.0, 0, -3.2), Vector3(-587.7, 0, 15.2), Vector3(-36.8, 0, -73.6)]
+const BOXES := [Vector3(27.0, 0, -3.2), Vector3(-577.9, 0, 18.4), Vector3(-36.8, 0, -73.6)]
 const THROWER := Vector3(20.0, 0, -86.0)
 const PLATES := 5
 const FUSE := Vector3(100.0, 0, -14.0)
 const CODE := [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]
-const HOOD := Vector3(-560.5, 0, 11.5)
+const HOOD := Vector3(-565.86, 0, 26.3)
 
 var main: Node3D
 var boxed := false

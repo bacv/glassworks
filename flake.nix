@@ -1,5 +1,5 @@
 {
-  description = "Glassworks: a treasure hunt in an abandoned glass factory, for Logos Basecamp";
+  description = "Glassworks: a game in an abandoned glass factory, for Logos Basecamp";
 
   nixConfig = {
     extra-substituters = [ "https://cache.nix.logos.co/public" ];
@@ -39,7 +39,7 @@
       pack = pkgs:
         pkgs.runCommand "glassworks-world" {
           pck = pkgs.fetchurl {
-            url = "https://github.com/bacv/treasure-hunt/releases/download/world/${world.file}";
+            url = "https://github.com/bacv/glassworks/releases/download/world/${world.file}";
             inherit (world) sha256;
           };
         } ''

@@ -134,7 +134,7 @@ jobs:
         run: |
           test "$GITHUB_REF_NAME" = "v$version"
           cat > notes.md <<'E'
-          Glassworks, a treasure hunt for several players in an abandoned glass factory, for Logos Basecamp.
+          Glassworks, a game for several players in an abandoned glass factory, for Logos Basecamp.
 
           Each package holds the builds for macOS on Apple Silicon, Linux x86_64 and Linux arm64.
 

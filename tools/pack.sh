@@ -16,7 +16,7 @@ mv "$out/game.pck" "$out/$file"
 printf '{\n  "tree": "%s",\n  "file": "%s",\n  "sha256": "%s"\n}\n' "$(bash tools/tree.sh game tracked)" "$file" "$sum" > world.json
 if command -v nix-store > /dev/null; then nix-store --add-fixed sha256 "$out/$file"; fi
 if [[ ${1:-} == upload ]]; then
-  repo=bacv/treasure-hunt
+  repo=bacv/glassworks
   gh release view world -R $repo > /dev/null 2>&1 || gh release create world -R $repo --prerelease --title "World files for the build" --notes "Exported once by tools/pack.sh, so that every system gets the same world. The build fetches them by checksum. To play, take the newest release instead."
   gh release upload world "$out/$file" -R $repo --clobber
 fi

@@ -1,6 +1,6 @@
 # Glassworks
 
-A treasure hunt for several players in an abandoned glass factory. It runs from Logos Basecamp on Linux and macOS.
+A game for several players in an abandoned glass factory. It runs from Logos Basecamp on Linux and macOS.
 
 Somewhere in the building is one item that holds the treasure. Five locks in the factory each keep one true clue about it. The
 notes, graffiti and scrawls on the walls tell how to open them. The notebook sorts what you have read, gives hints in steps,
@@ -21,7 +21,7 @@ Install these in Basecamp, then open Glassworks and press Play. The game opens i
 3. Install `glassworks_core`, then `glassworks_ui`, and restart Basecamp
 
 One package holds the builds for macOS on Apple Silicon, Linux x86_64 and Linux arm64. The same files are on the
-[releases page](https://github.com/bacv/treasure-hunt/releases) for installing by hand.
+[releases page](https://github.com/bacv/glassworks/releases) for installing by hand.
 
 | Key | |
 |---|---|
