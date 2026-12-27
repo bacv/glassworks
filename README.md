@@ -99,7 +99,7 @@ game. On a computer too slow for it, `say` on macOS or `espeak-ng` on Linux take
 switches it off; the words stay visible.
 
 Unknown words, names and numbers are read by simple English rules in `game/scripts/phonemes.gd`. To try the natural voice
-from the source, build the package and set `GLASSWORKS_MOUTH` to its `game/voice` folder.
+from the source, build the package and set `GLASSWORKS_MOUTH` to its `game/voice` folder and `GLASSWORKS_VOICE` to `assets/lidl/game/voice`.
 
 ## Build
 
@@ -154,4 +154,5 @@ After changing rooms, run `godot --headless --path game --fixed-fps 60 -- --run=
 | `tools/net.sh` | two games together over two Logos hosts |
 | `tools/near.sh` | rate and delay of the direct path between two players in two network namespaces |
 | `tools/far.sh` | the same for three players behind a router, as over WireGuard, where two enter the address of the first |
+| `tools/pack.sh upload` | exports the world once for all systems, uploads it and pins it in `world.json`; run it after every change in `game/`, or the build stops |
 | `tools/basecamp.sh test` | the app in Basecamp |

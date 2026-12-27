@@ -60,11 +60,13 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/try"
           tar -xzf "dist/glassworks_core-${{ matrix.variant }}.lgx" -C "$RUNNER_TEMP/try"
-          pack=$(find "$RUNNER_TEMP/try" -name game.pck | head -1)
-          game=$(dirname "$pack")
+          shared=$RUNNER_TEMP/try/assets/lidl/game
+          pack=$shared/game.pck
+          game=$RUNNER_TEMP/try/variants/${{ matrix.variant }}/game
+          du -sm "$RUNNER_TEMP"/try/*
           engine=$game/godot
           [ -d "$game/Godot.app" ] && engine=$game/Godot.app/Contents/MacOS/Godot
-          printf '1\t3\t%s\thəlˈO, ðɪs ɪz ðə ɡlˈæswˌɜɹks spˈikɪŋ.\n' "$RUNNER_TEMP/said.wav" | "$game/voice/mouth" "$game/voice" 2 | tee said.txt
+          printf '1\t3\t%s\thəlˈO, ðɪs ɪz ðə ɡlˈæswˌɜɹks spˈikɪŋ.\n' "$RUNNER_TEMP/said.wav" | "$game/voice/mouth" "$shared/voice" 2 | tee said.txt
           grep -q "^made 1 " said.txt
           "$engine" --headless --main-pack "$pack" --fixed-fps 60 -- --run=clues > clues.txt 2>&1 || { grep -E "FAIL|ERROR" clues.txt | head -40; exit 1; }
           grep "^CLUES OK" clues.txt
@@ -110,6 +112,7 @@ jobs:
           for name in glassworks_core glassworks_ui; do
             out=dist/$name-$version.lgx
             "$RUNNER_TEMP/lgx/bin/lgx" merge parts/$name-*.lgx -o "$out" -y
+            echo "unpacked: $(gzip -dc "$out" | wc -c) of 1073741824 bytes"
             "$RUNNER_TEMP/lgx/bin/lgx" verify "$out"
             "$RUNNER_TEMP/lgx/bin/lgx" manifest "$out" --json | jq -c '[.name, .version, (.hashes | keys | map(select(startswith("variants/"))))]' | tee found.json
             for variant in darwin-arm64 linux-amd64 linux-arm64; do grep -q "variants/$variant" found.json; done

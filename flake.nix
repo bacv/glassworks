@@ -35,25 +35,20 @@
             chmod 755 $out/godot
           fi
         '';
-      pack = pkgs: system: project:
-        pkgs.runCommand "glassworks-pck" {
-          nativeBuildInputs = pkgs.lib.optional pkgs.stdenv.isLinux pkgs.patchelf;
+      world = builtins.fromJSON (builtins.readFile ./world.json);
+      pack = pkgs:
+        pkgs.runCommand "glassworks-world" {
+          pck = pkgs.fetchurl {
+            url = "https://github.com/bacv/treasure-hunt/releases/download/world/${world.file}";
+            inherit (world) sha256;
+          };
         } ''
-          export HOME=$TMPDIR XDG_DATA_HOME=$TMPDIR/data XDG_CONFIG_HOME=$TMPDIR/config XDG_CACHE_HOME=$TMPDIR/cache
-          cp -r ${godot pkgs system} runtime
-          cp -r ${project} project
-          chmod -R u+w runtime project
-          engine=runtime/godot
-          if [ -d runtime/Godot.app ]; then
-            engine=runtime/Godot.app/Contents/MacOS/Godot
-          else
-            patchelf --set-interpreter "$(cat ${pkgs.stdenv.cc}/nix-support/dynamic-linker)" --set-rpath ${pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc pkgs.fontconfig pkgs.libGL ]} $engine
+          tree=$(bash ${./tools/tree.sh} ${./game})
+          if [ "$tree" != "${world.tree}" ]; then
+            echo "game/ has changed since world.json was written: run tools/pack.sh"
+            exit 1
           fi
-          $engine --headless --path project --import
-          mkdir $out
-          $engine --headless --path project --export-pack game $out/game.pck
-          test -s $out/game.pck
-          test -s project/light/volume.json
+          cp $pck $out
         '';
       sherpa = "https://github.com/k2-fsa/sherpa-onnx";
       speech = {
@@ -87,13 +82,14 @@
             ${pkgs.lib.concatStringsSep "\n" (pkgs.lib.mapAttrsToList (name: file: "cp ${file} model/${name}") model)}
             cp ${header} c-api.h
             cp engine/lib/libsherpa-onnx-c-api.* engine/lib/libonnxruntime.* $out/
-            cp model/model.int8.onnx model/tokens.txt model/LICENSE $out/
+            mkdir $out/shared
+            cp model/model.int8.onnx model/tokens.txt model/LICENSE $out/shared/
             chmod -R u+w $out
-            python3 ${./tools/lexicon.py} model $out
+            python3 ${./tools/lexicon.py} model $out/shared
             $CC -O2 -Wall -I . -o $out/mouth ${./voice/mouth.c} -L $out -lsherpa-onnx-c-api \
               ${if pkgs.stdenv.isDarwin then "-Wl,-rpath,@loader_path" else "-Wl,-rpath,'$ORIGIN' -Wl,--allow-shlib-undefined"}
             printf '1\t3\t%s\thəlˈO, ðɪs ɪz ðə ɡlˈæswˌɜɹks spˈikɪŋ.\n' "$PWD/try.wav" > try.txt
-            ${if pkgs.stdenv.isDarwin then "" else "LD_LIBRARY_PATH=${pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc ]}"} $out/mouth $out 3 < try.txt | tee said.txt
+            ${if pkgs.stdenv.isDarwin then "" else "LD_LIBRARY_PATH=${pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc ]}"} $out/mouth $out/shared 3 < try.txt | tee said.txt
             grep -q "^made 1 " said.txt
             test -s try.wav
             ${if pkgs.stdenv.isDarwin then "otool -L $out/mouth" else "patchelf --set-interpreter ${kit.loader} --set-rpath '$ORIGIN' $out/mouth"}
@@ -106,10 +102,13 @@
         postFixup = { pkgs, system }: ''
           mkdir -p $out/lib/game
           cp -R ${godot pkgs system}/. $out/lib/game/
-          cp ${pack pkgs system ./game}/game.pck $out/lib/game/
           cp ${./game/hunt.json} $out/lib/game/hunt.json
           cp -R ${voice pkgs system} $out/lib/game/voice
           chmod -R u+w $out/lib/game
+          mkdir -p $out/share/logos/game
+          mv $out/lib/game/voice/shared $out/share/logos/game/voice
+          cp ${pack pkgs} $out/share/logos/game/game.pck
+          chmod -R u+w $out/share/logos/game
         '';
       };
       app = logos-module-builder.lib.mkLogosQmlModule {

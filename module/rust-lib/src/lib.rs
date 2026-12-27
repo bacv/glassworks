@@ -47,13 +47,25 @@ fn engine(dir: &Path) -> PathBuf {
     }
 }
 
-fn command(dir: &Path) -> Command {
-    let mut command = Command::new(engine(dir));
+fn shared(module: &Path) -> PathBuf {
+    [
+        module.join("assets/lidl/game"),
+        module.join("../share/logos/game"),
+    ]
+    .into_iter()
+    .find(|dir| dir.join("game.pck").is_file())
+    .unwrap_or_else(|| module.join("game"))
+}
+
+fn command(module: &Path) -> Command {
+    let (dir, shared) = (module.join("game"), shared(module));
+    let mut command = Command::new(engine(&dir));
     command
         .arg("--main-pack")
-        .arg(dir.join("game.pck"))
+        .arg(shared.join("game.pck"))
         .env_remove("LD_LIBRARY_PATH")
         .env_remove("LD_PRELOAD")
+        .env("GLASSWORKS_VOICE", shared.join("voice"))
         .env("GLASSWORKS_MOUTH", dir.join("voice"));
     if let Some(path) = std::env::var_os("GLASSWORKS_LIBRARY_PATH") {
         command.env("LD_LIBRARY_PATH", path);
@@ -198,9 +210,9 @@ impl GlassworksCore {
         }
         let session = self.session()?;
         let context = context().ok_or("the module has no context yet")?;
-        let dir = Path::new(&context.module_path).join("game");
+        let module = Path::new(&context.module_path);
         self.game = Some(
-            Game::launch(command(&dir), session)
+            Game::launch(command(module), session)
                 .map_err(|e| format!("cannot start the game: {e}"))?,
         );
         Ok("started")

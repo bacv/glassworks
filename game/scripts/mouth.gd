@@ -11,6 +11,7 @@ static var one: Mouth
 
 var state := "asleep"
 var folder := ""
+var model := ""
 var pid := -1
 var closing := false
 var pipe: FileAccess
@@ -53,6 +54,9 @@ func give_up(why: String) -> void:
 
 func _ready() -> void:
 	folder = OS.get_environment("GLASSWORKS_MOUTH")
+	model = OS.get_environment("GLASSWORKS_VOICE")
+	if model.is_empty():
+		model = folder
 	if folder.is_empty() or not FileAccess.file_exists(folder.path_join("mouth")):
 		give_up("missing")
 		return
@@ -82,11 +86,11 @@ func _process(delta: float) -> void:
 
 
 func work() -> void:
-	if not Phonemes.read(folder.path_join("lexicon.txt")):
+	if not Phonemes.read(model.path_join("lexicon.txt")):
 		ended.call_deferred()
 		return
 	var threads := clampi(OS.get_processor_count() / 2, 1, 4)
-	var made := OS.execute_with_pipe(folder.path_join("mouth"), [folder, str(threads)])
+	var made := OS.execute_with_pipe(folder.path_join("mouth"), [model, str(threads)])
 	if made.is_empty():
 		ended.call_deferred()
 		return
