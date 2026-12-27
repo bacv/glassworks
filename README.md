@@ -94,12 +94,11 @@ The server listens on this computer only and needs the key.
 
 Press T, type and press Enter. Your words appear above your head, and people near you hear them from where you stand:
 quieter with distance, muffled behind walls. Every player and agent has their own voice and keeps it while the game runs. The voices echo
-like the room they are in. The speech is made on the listener's own computer by the Kokoro model, which comes with the
-game. On a computer too slow for it, `say` on macOS or `espeak-ng` on Linux takes over. "Read chat aloud" in the menu
+like the room they are in. The speech is made on the listener's own computer by the Kokoro model, which the
+game fetches once, about 100 MB, and keeps between updates. Until then, and on a computer too slow for it, `say` on macOS or `espeak-ng` on Linux takes over. "Read chat aloud" in the menu
 switches it off; the words stay visible.
 
-Unknown words, names and numbers are read by simple English rules in `game/scripts/phonemes.gd`. To try the natural voice
-from the source, build the package and set `GLASSWORKS_MOUTH` to its `game/voice` folder and `GLASSWORKS_VOICE` to `assets/lidl/game/voice`.
+Unknown words, names and numbers are read by simple English rules in `game/scripts/phonemes.gd`. `nix build .#voice` rebuilds the voice files; `game/world/voice.json` names the published ones.
 
 ## Build
 

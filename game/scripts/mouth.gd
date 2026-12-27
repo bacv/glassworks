@@ -8,9 +8,12 @@ const CRASHES := 4
 const PAUSE := 60.0
 
 static var one: Mouth
+const INDEX := "res://world/voice.json"
+const HOME := "https://github.com/bacv/glassworks/releases/download/voices/"
 
 var state := "asleep"
 var folder := ""
+var parcel := {}
 var model := ""
 var pid := -1
 var closing := false
@@ -58,9 +61,98 @@ func _ready() -> void:
 	if model.is_empty():
 		model = folder
 	if folder.is_empty() or not FileAccess.file_exists(folder.path_join("mouth")):
-		give_up("missing")
-		return
+		parcel = JSON.parse_string(FileAccess.get_file_as_string(INDEX)).get(system(), {})
+		if parcel.is_empty():
+			give_up("missing")
+			return
+		folder = ProjectSettings.globalize_path("user://voice").path_join(String(parcel.sha256).left(12))
+		model = folder
+		if not FileAccess.file_exists(folder.path_join("mouth")):
+			fetch()
+			return
 	start()
+
+
+static func system() -> String:
+	return "%s-%s" % [{"macOS": "darwin", "Linux": "linux"}.get(OS.get_name(), "other"), {"x86_64": "amd64"}.get(Engine.get_architecture_name(), Engine.get_architecture_name())]
+
+
+func say(text: String) -> void:
+	print("VOICE ", text)
+	var main := get_tree().root.get_node_or_null("Main")
+	if main and main.get("hud"):
+		main.hud.add_line("", text)
+
+
+func fetch() -> void:
+	give_up("waiting")
+	if not allowed():
+		return
+	state = "fetching"
+	say("Fetching the voices, once: %d MB." % (int(parcel.size) / 1000000))
+	var home := ProjectSettings.globalize_path("user://voice")
+	DirAccess.make_dir_recursive_absolute(home)
+	var path := home.path_join("voice.part")
+	var request := HTTPRequest.new()
+	request.use_threads = true
+	request.download_file = path
+	request.download_chunk_size = 1 << 20
+	add_child(request)
+	if request.request(HOME + String(parcel.file)) != OK:
+		request.queue_free()
+		give_up("waiting")
+		return
+	var got: Array = await request.request_completed
+	request.queue_free()
+	if got[0] != HTTPRequest.RESULT_SUCCESS or got[1] != 200:
+		say("The voices could not be fetched. The game tries again later.")
+		DirAccess.remove_absolute(path)
+		give_up("waiting")
+		again = PAUSE * 5.0
+		return
+	if thread and thread.is_started():
+		thread.wait_to_finish()
+	thread = Thread.new()
+	thread.start(unpack.bind(path))
+
+
+func unpack(path: String) -> void:
+	var fine := FileAccess.get_sha256(path) == String(parcel.sha256)
+	var fresh := folder + ".new"
+	var zip := ZIPReader.new()
+	if fine and zip.open(path) == OK:
+		DirAccess.make_dir_recursive_absolute(fresh)
+		for called in zip.get_files():
+			if called != called.get_file():
+				continue
+			var file := FileAccess.open(fresh.path_join(called), FileAccess.WRITE)
+			fine = fine and file != null and file.store_buffer(zip.read_file(called))
+			if file:
+				file.close()
+		zip.close()
+		FileAccess.set_unix_permissions(fresh.path_join("mouth"), 0x1ed)
+		fine = fine and DirAccess.rename_absolute(fresh, folder) == OK
+	DirAccess.remove_absolute(path)
+	unpacked.call_deferred(fine)
+
+
+func unpacked(fine: bool) -> void:
+	if closing:
+		return
+	if fine:
+		say("The voices are ready.")
+		start()
+	else:
+		say("The voices arrived damaged. The game tries again later.")
+		give_up("waiting")
+		again = PAUSE * 5.0
+
+
+func allowed() -> bool:
+	var main := get_tree().root.get_node_or_null("Main")
+	if not main:
+		return false
+	return main.argument("run") in ["", "fetch"] and (main.settings == null or main.settings.values.speech)
 
 
 func start() -> void:
@@ -74,13 +166,15 @@ func start() -> void:
 
 
 func _process(delta: float) -> void:
-	if again <= 0.0 or state in ["missing", "ready", "loading"]:
+	if again <= 0.0 or state in ["missing", "ready", "loading", "fetching"]:
 		return
 	again -= delta
 	if again <= 0.0:
 		if state == "slow":
 			state = "ready"
 			slow = 2
+		elif state == "waiting":
+			fetch()
 		else:
 			start()
 

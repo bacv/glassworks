@@ -1,7 +1,7 @@
 {
   "name": "glassworks_core",
   "display_name": "Glassworks Core",
-  "version": "0.4.16",
+  "version": "0.4.17",
   "type": "core",
   "interface": "cdylib",
   "category": "games",

@@ -216,6 +216,23 @@ def join(*parts):
     return out
 
 
+def cut(geo, low, high, lift):
+    out = {k: list(geo[k]) for k in geo}
+    out["f"] = []
+    for i in range(0, len(geo["f"]), 3):
+        tri = geo["f"][i:i + 3]
+        middle = sum(geo["p"][q][1] for q in tri) / 3
+        if low <= middle <= high:
+            out["f"] += tri
+    used = sorted(set(out["f"]))
+    where = {old: new for new, old in enumerate(used)}
+    for k in "pnuwc":
+        out[k] = [geo[k][q] for q in used]
+    out["p"] = [(p[0], p[1] + lift, p[2]) for p in out["p"]]
+    out["f"] = [where[q] for q in out["f"]]
+    return out
+
+
 def part(name, at, geo, parent=None):
     nodes.append({"name": name, "mesh": len(meshes), "translation": list(at)})
     meshes.append((name, geo))
@@ -580,9 +597,12 @@ paint(foot, M, foot_paint)
 
 for side, name in ((1, "L"), (-1, "R")):
     a = part("UpperArm" + name, (side * .153, .346, -.008), skin(upper, H, mirror=side < 0), trunk)
-    part("ForeArm" + name, (0, -.27, 0), skin(lower, I, mirror=side < 0), a)
+    arm = skin(lower, I, mirror=side < 0)
+    f = part("ForeArm" + name, (0, -.27, 0), cut(arm, -.232, 1, 0), a)
+    part("Hand" + name, (0, -.215, 0), cut(arm, -1, -.19, .215), f)
     t = part("Thigh" + name, (side * .098, -.05, 0), skin(thigh, J, mirror=side < 0), hip)
-    part("Shin" + name, (0, -.42, 0), join(skin(low, K, mirror=side < 0), skin(foot, M, mirror=side < 0)), t)
+    s = part("Shin" + name, (0, -.42, 0), skin(low, K, mirror=side < 0), t)
+    part("Foot" + name, (0, -.40, 0), cut(skin(foot, M, mirror=side < 0), -1, 1, .40), s)
 
 blob, views, access, shapes = bytearray(), [], [], []
 

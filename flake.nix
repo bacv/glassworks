@@ -15,23 +15,26 @@
     let
       version = "4.8-stable";
       release = {
-        aarch64-linux = { file = "linux.arm64"; sha512 = "c137be7214ece88592209cb92d9b6e23c841941a2ddd919469232cff6acd284d9122cdec958bc791277da62b0520d828c370894601cbffc087054bcfa90a289c"; };
-        x86_64-linux = { file = "linux.x86_64"; sha512 = "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b"; };
-        aarch64-darwin = { file = "macos.arm64"; sha512 = "3df1db4f3b3ecfaf9d759166e3129881a3cf88e3c2ad9190cbd6d7831c42826aa13aa468e71d83c27368c6fabd0f5689b6902ce3ce350e60a04ac081ae8991b5"; };
-        x86_64-darwin = { file = "macos.x86_64"; sha512 = "17bfb243272f764d2b29e3748f102ea9a4115b8f2dd40d88b951415b996d158b70dd79f9df3236bab06084ae06123e5374b098a4f84e6b070904f17c9e9eb5f8"; };
+        aarch64-linux = { file = "linux_release.arm64"; sha256 = "db7d7d06119746bfc039cf647f54cf751326271d172c1a9c668e74eaac99d15b"; };
+        x86_64-linux = { file = "linux_release.x86_64"; sha256 = "b82e14a8372e07ac58abf333459175bbe2c156e2c66258390dcc7adb4900a535"; };
+        aarch64-darwin = { file = "macos_release.arm64"; sha256 = "6daf29e72ac0d77c2125573208bbf5e65692dcad419b9f6293208bb897f9d782"; };
       };
       godot = pkgs: system:
         pkgs.runCommand "godot-${version}" {
-          nativeBuildInputs = [ pkgs.unzip ];
-          zip = pkgs.fetchurl {
-            url = "https://github.com/godotengine/godot/releases/download/${version}/Godot_v${version}_${release.${system}.file}.zip";
-            inherit (release.${system}) sha512;
+          engine = pkgs.fetchurl {
+            url = "https://github.com/bacv/glassworks/releases/download/world/godot-${version}-${release.${system}.file}";
+            inherit (release.${system}) sha256;
           };
         } ''
           mkdir $out
-          unzip -q $zip -d $out
-          if [ ! -d $out/Godot.app ]; then
-            mv $out/Godot_v* $out/godot
+          if [ "${if pkgs.stdenv.isDarwin then "mac" else "linux"}" = mac ]; then
+            mkdir -p $out/Godot.app/Contents/MacOS $out/Godot.app/Contents/Resources
+            cp $engine $out/Godot.app/Contents/MacOS/godot
+            cp ${./tools/mac/Info.plist} $out/Godot.app/Contents/Info.plist
+            cp ${./tools/mac/icon.icns} $out/Godot.app/Contents/Resources/icon.icns
+            chmod 755 $out/Godot.app/Contents/MacOS/godot
+          else
+            cp $engine $out/godot
             chmod 755 $out/godot
           fi
         '';
@@ -103,10 +106,8 @@
           mkdir -p $out/lib/game
           cp -R ${godot pkgs system}/. $out/lib/game/
           cp ${./game/hunt.json} $out/lib/game/hunt.json
-          cp -R ${voice pkgs system} $out/lib/game/voice
           chmod -R u+w $out/lib/game
           mkdir -p $out/share/logos/game
-          mv $out/lib/game/voice/shared $out/share/logos/game/voice
           cp ${pack pkgs} $out/share/logos/game/game.pck
           chmod -R u+w $out/share/logos/game
         '';
@@ -119,6 +120,7 @@
     in
     {
       packages = builtins.mapAttrs (system: p: p // {
+        voice = voice logos-module-builder.inputs.nixpkgs.legacyPackages.${system} system;
         module = game.packages.${system}.install;
         module-portable = game.packages.${system}.install-portable;
         module-lgx = game.packages.${system}.lgx;

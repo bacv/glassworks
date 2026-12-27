@@ -1,5 +1,6 @@
 mod chain;
 mod node;
+mod stage;
 
 use ed25519_dalek::SigningKey;
 use glassworks_net::feats::Feats;
@@ -40,14 +41,6 @@ struct GlassworksCore {
     me: Option<String>,
 }
 
-fn engine(dir: &Path) -> PathBuf {
-    if cfg!(target_os = "macos") {
-        dir.join("Godot.app/Contents/MacOS/Godot")
-    } else {
-        dir.join("godot")
-    }
-}
-
 fn shared(module: &Path) -> PathBuf {
     [
         module.join("assets/lidl/game"),
@@ -58,16 +51,15 @@ fn shared(module: &Path) -> PathBuf {
     .unwrap_or_else(|| module.join("game"))
 }
 
-fn command(module: &Path) -> Command {
-    let (dir, shared) = (module.join("game"), shared(module));
-    let mut command = Command::new(engine(&dir));
+fn command(module: &Path, store: &Path) -> Result<Command, String> {
+    let pack = shared(module).join("game.pck");
+    let engine = stage::set(&module.join("game"), &pack, &store.join("engine"))
+        .map_err(|e| format!("cannot prepare the game: {e}"))?;
+    let mut command = Command::new(engine);
     command
-        .arg("--main-pack")
-        .arg(shared.join("game.pck"))
         .env_remove("LD_LIBRARY_PATH")
         .env_remove("LD_PRELOAD")
-        .env("GLASSWORKS_VOICE", shared.join("voice"))
-        .env("GLASSWORKS_MOUTH", dir.join("voice"));
+        .env_remove("GLASSWORKS_VOICE");
     if let Some(path) = std::env::var_os("GLASSWORKS_LIBRARY_PATH") {
         command.env("LD_LIBRARY_PATH", path);
     }
@@ -75,7 +67,7 @@ fn command(module: &Path) -> Command {
     if let Ok(extra) = std::env::var("GLASSWORKS_GAME_ARGS") {
         command.args(extra.split_whitespace());
     }
-    command
+    Ok(command)
 }
 
 fn secret(path: &Path) -> Result<String, String> {
@@ -216,7 +208,7 @@ impl GlassworksCore {
         let context = context().ok_or("the module has no context yet")?;
         let module = Path::new(&context.module_path);
         self.game = Some(
-            Game::launch(command(module), session)
+            Game::launch(command(module, Path::new(&context.instance_persistence_path))?, session)
                 .map_err(|e| format!("cannot start the game: {e}"))?,
         );
         Ok("started")

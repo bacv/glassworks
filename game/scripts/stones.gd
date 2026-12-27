@@ -104,6 +104,7 @@ func aim() -> void:
 	var ahead := -camera.global_basis.z
 	var from: Vector3 = main.player.global_position + Vector3(0, 1.5, 0) + ahead * 0.35
 	main.player.body.rotation.y = atan2(ahead.x, ahead.z)
+	main.player.body.gesture("throw", 2.6)
 	throw(from, goal_ahead(ahead), true)
 
 
@@ -288,6 +289,8 @@ func hear(raw: Variant, from := "") -> void:
 		return
 	match raw.get("k"):
 		"stone":
+			if main.crew.people.has(from):
+				main.crew.people[from].body.gesture("throw", 2.6)
 			if flying.size() < 40:
 				launch(at, speed, false)
 		"pane":

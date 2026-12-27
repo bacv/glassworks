@@ -83,10 +83,10 @@ func _ready() -> void:
 	places = JSON.parse_string(FileAccess.get_file_as_string("res://world/factory.json")).places
 	bind_keys()
 	DisplayServer.window_set_title("Glassworks")
-	if argument("run") == "jiggle":
+	if argument("run") in ["jiggle", "stage"]:
 		set_process(false)
 		set_process_unhandled_input(false)
-		add_child(load("res://scripts/jiggle.gd").new())
+		add_child(load("res://scripts/%s.gd" % argument("run")).new())
 		return
 	settings = Settings.new(not argument("shots") and not argument("run"))
 	Look.mode = argument("look", "baked")
@@ -239,7 +239,7 @@ func _ready() -> void:
 	clock("ready")
 	first_picture()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "clues"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "clues", "fetch"]:
 		if DisplayServer.get_name() == "headless":
 			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()

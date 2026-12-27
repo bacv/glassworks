@@ -105,6 +105,8 @@ func use() -> void:
 			return
 	look()
 	if now:
+		if main.player.state == "ground" and not main.player.body.armed:
+			main.player.body.gesture("reach", 2.2)
 		now.do.call()
 
 

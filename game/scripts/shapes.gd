@@ -3,6 +3,8 @@ extends RefCounted
 
 const FILE := "res://world/shapes.bin"
 
+const GRID := {Mesh.ARRAY_VERTEX: 8192.0, Mesh.ARRAY_NORMAL: 128.0, Mesh.ARRAY_COLOR: 256.0, Mesh.ARRAY_TEX_UV: 4096.0, Mesh.ARRAY_TEX_UV2: 32768.0}
+
 static var kept := {}
 static var ready := false
 static var baking := false
@@ -17,6 +19,15 @@ static func open() -> void:
 	var file := FileAccess.open_compressed(FILE, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if file:
 		kept = file.get_var()
+		for part: String in kept.faces:
+			var packed: Array = kept.faces[part]
+			var corners: PackedVector3Array = packed[0]
+			var order: PackedInt32Array = packed[1]
+			var out := PackedVector3Array()
+			out.resize(order.size())
+			for i in order.size():
+				out[i] = corners[order[i]]
+			kept.faces[part] = out
 
 
 static func close() -> void:
@@ -34,8 +45,23 @@ static func arrays(node: MeshInstance3D, surface: int) -> Array:
 		if not kept.has("arrays"):
 			kept.arrays = {}
 		if not kept.arrays.has(key):
-			kept.arrays[key] = out.duplicate(true)
+			var slim := out.duplicate(true)
+			slim[Mesh.ARRAY_TANGENT] = null
+			for kind: int in GRID:
+				if slim[kind] != null:
+					slim[kind] = rounded(slim[kind], GRID[kind])
+			kept.arrays[key] = slim
 	return out
+
+
+static func rounded(all: Variant, grid: float) -> Variant:
+	for i in all.size():
+		if all is PackedColorArray:
+			var c: Color = all[i]
+			all[i] = Color(roundf(c.r * grid) / grid, roundf(c.g * grid) / grid, roundf(c.b * grid) / grid, roundf(c.a * grid) / grid)
+		else:
+			all[i] = (all[i] * grid).round() / grid
+	return all
 
 
 static func collide(node: MeshInstance3D) -> void:
@@ -63,7 +89,15 @@ static func renew(node: MeshInstance3D, made: ArrayMesh) -> void:
 static func bake(look: Look) -> int:
 	kept.faces = {}
 	for node: MeshInstance3D in look.solids:
-		kept.faces[String(node.name)] = node.mesh.get_faces()
+		var where := {}
+		var corners := PackedVector3Array()
+		var order := PackedInt32Array()
+		for p in rounded(node.mesh.get_faces(), GRID[Mesh.ARRAY_VERTEX]):
+			if not where.has(p):
+				where[p] = corners.size()
+				corners.append(p)
+			order.append(where[p])
+		kept.faces[String(node.name)] = [corners, order]
 	kept.source = FileAccess.get_md5("res://world/world.glb")
 	var file := FileAccess.open_compressed(FILE, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	file.store_var(kept)

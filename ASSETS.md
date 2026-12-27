@@ -8,6 +8,8 @@
 | Light in `game/light` | baked by `tools/bake.py` and `tools/compose.py` | made for this project |
 | Icon and cover in `app/src` | `tools/icon.py`, and a picture from the game | made for this project |
 | Bell, pigeons and chime in `game/sounds` (`bell`, `flap*`, `feat`) | synthesised by `tools/glass_sounds.py` | made for this project |
+| Movements `game/world/moves.bin` | Universal Animation Library 1 and 2 (Standard) by Quaternius, https://quaternius.itch.io, converted by `tools/moves.gd` | CC0 1.0 |
+| Icon `tools/mac/icon.icns` | Godot Engine 4.8 export template, https://godotengine.org | MIT for the engine, CC-BY 4.0 for the logo by Andrea Calabró |
 | Sea and sand in `game/sounds` (`sea`, `sand*`, `rock_sand*`) | synthesised for this project | made for this project |
 | Dunes in `game/maps/dunes`: scene, meshes, grass, light, and the shaders in `game/assets` | built for this project | made for this project |
 | Textures and models in `game/assets/dunes/tex` | made from these Poly Haven assets (https://polyhaven.com/a/ and the name): aerial_beach_01, wood_planks_grey, rock_boulder_dry, worn_corrugated_iron, forrest_ground_01, concrete_floor_worn_001, ocean_buoy, lifebuoy, vintage_day_bed, dead_tree_trunk; the rest generated for this project | CC0 1.0 |
