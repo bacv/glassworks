@@ -1,15 +1,6 @@
 class_name Beach
 extends Node3D
 
-const SKIN := Color(0.37, 0.215, 0.145)
-const COAT := Color(0.23, 0.25, 0.16)
-const CLOTH := Color(0.13, 0.12, 0.11)
-const DARK := Color(0.07, 0.05, 0.04)
-const GLOVE := Color(0.10, 0.08, 0.06)
-const HAIR := Color(0.17, 0.10, 0.07)
-const FACE := Color(0.50, 0.33, 0.24)
-const NAPE := Color(0.06, 0.04, 0.03)
-const HEM := -0.07
 const OUT := Vector3(716.0, -0.08, -140.0)
 const DRIFT := 5.0
 const ROUND := 70.0
@@ -20,47 +11,27 @@ var time := 0.0
 
 
 static func undress(body: Body, shorts: Color, hair: Color) -> void:
-	for called: String in body.parts:
-		var node: MeshInstance3D = body.parts[called]
-		var swap := {COAT: SKIN, GLOVE: SKIN, FACE: SKIN, HAIR: hair, NAPE: hair, CLOTH: shorts if called == "Pelvis" else SKIN, DARK: shorts if called == "Pelvis" else (SKIN if called.begins_with("Shin") else Color.TRANSPARENT)}
-		var arrays := node.mesh.surface_get_arrays(0)
-		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var bare: Node3D = load("res://world/actor_bare.glb").instantiate()
+	for from: MeshInstance3D in bare.find_children("*", "MeshInstance3D", true, false):
+		var arrays := from.mesh.surface_get_arrays(0)
 		var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-		var keep := PackedByteArray()
-		keep.resize(points.size())
-		for i in points.size():
-			var best := COAT
-			var least := 0.06
-			for from: Color in swap:
-				var off := absf(colours[i].r - from.r) + absf(colours[i].g - from.g) + absf(colours[i].b - from.b)
-				if off < least:
-					least = off
-					best = from
-			if least < 0.06:
-				keep[i] = int(swap[best].a > 0.0 and (called != "Torso" or points[i].y > HEM))
-				colours[i] = swap[best]
-		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] else PackedInt32Array(range(points.size()))
-		var left := PackedInt32Array()
-		for i in range(0, index.size(), 3):
-			if keep[index[i]] and keep[index[i + 1]] and keep[index[i + 2]]:
-				left.append_array(index.slice(i, i + 3))
+		for i in colours.size():
+			if colours[i].b > 0.9:
+				colours[i] = shorts
+			elif colours[i].g > 0.9:
+				colours[i] = hair
 		arrays[Mesh.ARRAY_COLOR] = colours
-		arrays[Mesh.ARRAY_INDEX] = left
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var node: MeshInstance3D = body.parts[String(from.name)]
 		node.mesh = mesh
 		(node.material_override as ShaderMaterial).set_shader_parameter("cloth", 0.0)
-
-
-func leg(body: Body, shorts: Color) -> void:
-	for part: String in ["ThighL", "ThighR"]:
-		Toys.tube(body.parts[part], Vector3(0, -0.10, 0), 0.105, 0.24, main.toys.paint(shorts), 0.092)
+	bare.free()
 
 
 func settle(form: Body) -> void:
-	var shorts := Color(0.05, 0.20, 0.42)
+	var shorts := Color(0.02, 0.10, 0.27)
 	undress(form, shorts, Color(0.10, 0.07, 0.05))
-	leg(form, shorts)
 	towel(form.parts["Torso"])
 	for x: float in [-0.036, 0.036]:
 		Toys.box(form.parts["Head"], Vector3(x, 0.128, 0.106), Vector3(0.052, 0.034, 0.012), main.toys.paint(Color(0.015, 0.015, 0.02)))
@@ -126,7 +97,6 @@ func swim() -> void:
 		add_child(body)
 		var shorts: Color = [Color(0.55, 0.08, 0.06), Color(0.08, 0.30, 0.12)][i]
 		undress(body, shorts, Color(0.03, 0.025, 0.02))
-		leg(body, shorts)
 		Toys.ball(body.parts["Head"], Vector3(0, 0.175, -0.012), Vector3(0.21, 0.24, 0.24), main.toys.paint([Color(0.95, 0.75, 0.08), Color(0.92, 0.18, 0.08)][i]))
 		var spray: Array[CPUParticles3D] = []
 		for k in 3:
