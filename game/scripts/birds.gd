@@ -1,7 +1,7 @@
 class_name Birds
 extends Node3D
 
-const FLOCKS := [Vector3(9, 0, 19.0), Vector3(-24, 0, 19.0), Vector3(-26.4, 21.35, -46.4), Vector3(-33.0, 0, -76.5), Vector3(26, 0, 18.8)]
+const FLOCKS := [Vector3(9, 0, 19.0), Vector3(-24, 0, 19.0), Vector3(-26.4, 21.35, -46.4), Vector3(-33.0, 0, -76.5), Vector3(26, 0, 18.8), Vector3(-13.6, 21.35, -47.4), Vector3(-11.2, 21.35, -47.2)]
 const MANY := 6
 const SHY := 3.6
 const LOUD := 16.0
@@ -67,7 +67,7 @@ func settle() -> void:
 				one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				node.add_child(one)
 				wings.append(one)
-			all.append({"node": node, "wings": wings, "home": hit.position, "flock": flock, "state": "ground", "time": dice.randf() * 9.0, "from": Vector3.ZERO, "to": Vector3.ZERO, "wait": 0.0})
+			all.append({"node": node, "wings": wings, "home": hit.position, "flock": flock, "state": "ground", "time": dice.randf() * 9.0, "from": Vector3.ZERO, "to": Vector3.ZERO, "wait": 0.0, "real": hit.position, "fed": 0.0})
 
 
 func scare(at: Vector3, far: float, mine: bool) -> void:
@@ -81,6 +81,8 @@ func scare(at: Vector3, far: float, mine: bool) -> void:
 			count += 1
 			var out: Vector3 = (one.home - at) * Vector3(1, 0, 1)
 			out = out.normalized().rotated(Vector3.UP, dice.randf_range(-0.7, 0.7)) if out.length() > 0.1 else Vector3.RIGHT
+			one.fed = 0.0
+			one.home = one.real
 			one.state = "waits"
 			one.wait = dice.randf_range(0.0, 0.35)
 			one.from = one.node.position
@@ -89,6 +91,36 @@ func scare(at: Vector3, far: float, mine: bool) -> void:
 		main.ears.at("flap%d" % randi_range(0, 1), FLOCKS[flown.keys()[0]] + Vector3(0, 1, 0), 0.0)
 		if mine:
 			main.feats.count("birds", count)
+
+
+func feed(at: Vector3, many: int, seconds: float) -> void:
+	var near := all.duplicate()
+	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.real.distance_squared_to(at) < b.real.distance_squared_to(at))
+	for one: Dictionary in near.slice(0, many):
+		var out := Vector2.from_angle(dice.randf() * TAU) * sqrt(dice.randf()) * 1.15
+		one.home = at + Vector3(out.x, 0, out.y * 0.75)
+		one.fed = seconds + dice.randf_range(-4.0, 6.0)
+		if one.state == "ground" and one.node.position.distance_to(one.home) < 1.0:
+			continue
+		one.from = one.node.position if one.state != "gone" else at + Vector3(dice.randf_range(-22.0, 22.0), dice.randf_range(8.0, 14.0), dice.randf_range(10.0, 24.0))
+		one.to = one.home
+		one.state = "back"
+		one.time = -dice.randf_range(0.0, 2.2)
+	main.ears.at("flap%d" % randi_range(0, 1), at + Vector3(0, 1, 0), -4.0)
+
+
+func sated(one: Dictionary, delta: float) -> void:
+	if one.fed <= 0.0:
+		return
+	one.fed -= delta
+	if one.fed > 0.0:
+		return
+	one.home = one.real
+	if one.state == "ground":
+		one.state = "back"
+		one.time = 0.0
+		one.from = one.node.position
+		one.to = one.real
 
 
 func _process(delta: float) -> void:
@@ -102,12 +134,13 @@ func _process(delta: float) -> void:
 		var node: Node3D = one.node
 		node.visible = one.state != "gone" and eye.global_position.distance_to(node.position) < SEEN
 		one.time += delta
+		sated(one, delta)
 		match one.state:
 			"ground":
 				if not node.visible:
 					continue
 				var beat := fmod(one.time, 4.2)
-				node.rotation.x = 0.75 * absf(sin(beat * 7.0)) if beat < 1.1 else 0.0
+				node.rotation.x = 0.75 * absf(sin(beat * 7.0)) if beat < (2.3 if one.fed > 0.0 else 1.1) else 0.0
 				if beat > 2.4 and beat < 2.9:
 					var step := node.position + node.basis.z * delta * 0.22
 					if step.distance_to(one.home) < 1.0:
@@ -115,7 +148,7 @@ func _process(delta: float) -> void:
 				elif beat > 3.6:
 					node.rotation.y += delta * sin(one.time * 0.7 + one.home.x) * 2.2
 				for person: Node3D in people:
-					if person.global_position.distance_to(node.position) < SHY:
+					if person.global_position.distance_to(node.position) < (0.45 if one.fed > 0.0 else SHY):
 						scare(person.global_position, SHY, person == main.player)
 						break
 			"waits":

@@ -1,9 +1,16 @@
 class_name Play
 extends Node3D
 
-const START := Vector3(6.0, 0.2, 16.6)
+const START := Vector3(86.0, 0.2, -60.0)
 const SIZE := 0.16
-const GOAL := [Vector3(-14.0, 0.0, 15.4), Vector3(-14.0, 0.0, 18.0)]
+const LONG := 11.0
+const BROAD := 7.0
+const MOUTH := 2.5
+const TALL := 2.1
+const DEEP := 1.3
+const WIN := 5
+const LOST := 60.0
+const SIDES := ["West", "East"]
 const TOUCH := 0.62
 const RADIO := Vector3(1.4, 0.0, 7.6)
 const TUNES := ["off", "The Night Shift", "Three Bars of Nothing", "Broom Rave"]
@@ -11,7 +18,7 @@ const WHISTLE := Vector3(44.0, 1.3, -31.4)
 const SLAB := Vector3(-71, 0, -18)
 const SWING := Vector3(-47.4, 0, -64.5)
 const PHONE := Vector3(76.8, 0, -37.6)
-const BOOTHS := [Vector3(-53, 0, -48), Vector3(-77, 0, -24), Vector3(-59, 0, -60), Vector3(28.6, 0, 16.6)]
+const BOOTHS := [Vector3(-53, 0, -48), Vector3(-77, 0, -24), Vector3(-59, 0, -60), Vector3(92.0, 0, -10.0), Vector3(20.0, 0, 44.0), Vector3(112.0, 0, -70.0)]
 const STAY := 240.0
 const CALLS := [
 	"Wake up. Follow the white hare. It ran west.",
@@ -28,7 +35,9 @@ var at := START
 var speed := Vector3.ZERO
 var mine := false
 var touched := 0.0
-var goals := 0
+var scored := 0.0
+var lost := 0.0
+var board: Label3D
 var sat := true
 var radio: AudioStreamPlayer3D
 var radio_box: Node3D
@@ -82,17 +91,127 @@ func build_ball() -> void:
 		spot.quaternion = Quaternion(Vector3.UP, way)
 	at = floor_at(START) + Vector3(0, SIZE, 0)
 	ball.position = at
-	var chalk: Material = main.toys.paint(Color(0.85, 0.83, 0.76))
-	for post: Vector3 in GOAL:
-		var foot := floor_at(post)
-		Toys.box(self, foot + Vector3(0, 0.75, 0), Vector3(0.08, 1.5, 0.08), chalk)
-		Toys.solid(self, foot + Vector3(0, 0.75, 0), Vector3(0.08, 1.5, 0.08))
-	Toys.box(self, floor_at(GOAL[0]).lerp(floor_at(GOAL[1]), 0.5) + Vector3(0, 1.5, 0), Vector3(0.08, 0.08, 2.7), chalk)
-	main.toys.add("goals", 0, 9999, func(to: int, loud: bool) -> void:
-		if loud and to > 0:
-			main.ears.crash("animal", GOAL[0], 2.0)
-			main.toys.sparkle(floor_at(GOAL[0]).lerp(floor_at(GOAL[1]), 0.5), Color(1.0, 0.8, 0.4), 60, 1.5, 1.2)
-			main.hud.announce("Goal number %d!" % to))
+	pitch()
+	for side in 2:
+		main.toys.add("goals%d" % side, 0, 99, func(_to: int, loud: bool) -> void:
+			tally()
+			if loud and main.toys.value("goals%d" % side) > 0:
+				celebrate(side))
+
+
+func pitch() -> void:
+	var white: Material = main.toys.paint(Color(0.88, 0.87, 0.82))
+	var lines := MultiMesh.new()
+	lines.transform_format = MultiMesh.TRANSFORM_3D
+	var dash := BoxMesh.new()
+	dash.size = Vector3(1.02, 0.02, 0.10)
+	lines.mesh = dash
+	var marks: Array[Transform3D] = []
+	for i in int(LONG * 2.0):
+		for z: float in [-BROAD, BROAD]:
+			marks.append(chalk(Vector3(-LONG + 0.5 + i, 0, z), 0.0))
+	for i in int(BROAD * 2.0):
+		for x: float in [-LONG, 0.0, LONG]:
+			marks.append(chalk(Vector3(x, 0, -BROAD + 0.5 + i), PI / 2.0))
+	for i in 14:
+		var a := i * TAU / 14.0
+		marks.append(chalk(Vector3(cos(a), 0, sin(a)) * 2.2, -a + PI / 2.0))
+	lines.instance_count = marks.size()
+	for i in marks.size():
+		lines.set_instance_transform(i, marks[i])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = lines
+	node.material_override = white
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	var mesh := weave()
+	for side in 2:
+		var holder := Node3D.new()
+		holder.position = floor_at(START + Vector3(LONG if side else -LONG, 0, 0))
+		holder.rotation.y = PI if side else 0.0
+		add_child(holder)
+		for z: float in [-MOUTH, MOUTH]:
+			Toys.tube(holder, Vector3(0, TALL / 2.0, z), 0.055, TALL, white)
+			Toys.solid(holder, Vector3(0, TALL / 2.0, z), Vector3(0.12, TALL, 0.12))
+			var stay := Toys.tube(holder, Vector3(-DEEP / 2.0, TALL / 2.0, z), 0.025, Vector2(DEEP, TALL).length(), white)
+			stay.rotation.z = -atan2(DEEP, TALL)
+			var foot := Toys.tube(holder, Vector3(-DEEP / 2.0, 0.04, z), 0.025, DEEP, white)
+			foot.rotation.z = PI / 2.0
+			net(holder, mesh, [Vector3(0, 0, z), Vector3(0, TALL, z), Vector3(-DEEP, 0, z), Vector3(-DEEP, 0, z)], Vector2(DEEP, TALL))
+			Toys.solid(holder, Vector3(-DEEP / 2.0, 0.6, z), Vector3(DEEP, 1.2, 0.05))
+		var bar := Toys.tube(holder, Vector3(0, TALL, 0), 0.055, MOUTH * 2.0 + 0.1, white)
+		bar.rotation.x = PI / 2.0
+		Toys.solid(holder, Vector3(0, TALL, 0), Vector3(0.12, 0.12, MOUTH * 2.0))
+		var back := Toys.tube(holder, Vector3(-DEEP, 0.04, 0), 0.025, MOUTH * 2.0, white)
+		back.rotation.x = PI / 2.0
+		net(holder, mesh, [Vector3(-DEEP, 0, -MOUTH), Vector3(0, TALL, -MOUTH), Vector3(-DEEP, 0, MOUTH), Vector3(0, TALL, MOUTH)], Vector2(MOUTH * 2.0, 2.5))
+		Toys.solid(holder, Vector3(-DEEP - 0.05, 0.6, 0), Vector3(0.1, 1.2, MOUTH * 2.0))
+	var stand := Node3D.new()
+	stand.position = floor_at(START + Vector3(0, 0, -BROAD - 1.3))
+	add_child(stand)
+	var wood: Material = main.toys.paint(Color(0.34, 0.25, 0.16))
+	for x: float in [-1.1, 1.1]:
+		Toys.box(stand, Vector3(x, 0.95, 0), Vector3(0.1, 1.9, 0.1), wood)
+	Toys.box(stand, Vector3(0, 1.5, 0.03), Vector3(2.5, 0.9, 0.05), main.toys.paint(Color(0.05, 0.10, 0.08)))
+	Toys.solid(stand, Vector3(0, 0.95, 0), Vector3(2.5, 1.9, 0.12))
+	board = Toys.words(stand, "", Vector3(0, 1.5, 0.065), 0.005, Color(0.95, 0.95, 0.88))
+	tally()
+
+
+func chalk(at: Vector3, turn: float) -> Transform3D:
+	var spot := floor_at(START + at)
+	return Transform3D(Basis(Vector3.UP, turn), spot + Vector3(0, 0.012, 0))
+
+
+func weave() -> StandardMaterial3D:
+	var image := Image.create_empty(16, 16, true, Image.FORMAT_RGBA8)
+	image.fill(Color(0.9, 0.9, 0.88, 0.0))
+	for i in 16:
+		for k in 2:
+			image.set_pixel(i, k, Color(0.92, 0.92, 0.88, 0.85))
+			image.set_pixel(k, i, Color(0.92, 0.92, 0.88, 0.85))
+	image.generate_mipmaps()
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = ImageTexture.create_from_image(image)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.roughness = 0.9
+	return material
+
+
+func net(to: Node3D, material: Material, corners: Array, size: Vector2) -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var uv := [Vector2(0, 0), Vector2(0, size.y), Vector2(size.x, 0), Vector2(size.x, size.y)]
+	for i: int in [0, 1, 2, 1, 3, 2]:
+		tool.set_uv(uv[i] * 6.5)
+		tool.set_normal(Vector3.UP)
+		tool.add_vertex(corners[i])
+	var node := MeshInstance3D.new()
+	node.mesh = tool.commit()
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	to.add_child(node)
+
+
+func points(side: int) -> int:
+	return main.toys.value("goals%d" % side) if main.toys.all.has("goals%d" % side) else 0
+
+
+func tally() -> void:
+	if board:
+		board.text = "WEST  %d : %d  EAST" % [points(1), points(0)]
+
+
+func celebrate(side: int) -> void:
+	var team: String = SIDES[1 - side]
+	var at_goal := START + Vector3(LONG if side else -LONG, 0, 0)
+	main.ears.crash("animal", at_goal + Vector3(0, 1, 0), 3.0)
+	main.toys.sparkle(floor_at(at_goal), Color(1.0, 0.8, 0.4), 80, 2.0, 1.4)
+	if points(side) >= WIN:
+		main.hud.announce("%s wins the match %d : %d!" % [team, points(side), points(1 - side)])
+	else:
+		main.hud.announce("Goal for the %s! West %d : %d East" % [team, points(1), points(0)])
 
 
 func kick(way: Vector3) -> void:
@@ -177,21 +296,68 @@ func roll(delta: float) -> void:
 			if flat.length() < 0.08:
 				rest()
 				return
-		if goal_line():
-			return
+		if scored <= 0.0:
+			goal_line()
 	if at.y < -6.0 or Vector2(at.x, at.z).length() > 200.0:
 		home()
 
 
-func goal_line() -> bool:
-	if at.x < GOAL[0].x and at.x > GOAL[0].x - 0.9 and at.z > GOAL[0].z and at.z < GOAL[1].z and at.y < 1.6:
+func goal_line() -> void:
+	var off := at - START
+	if absf(off.z) > MOUTH - 0.1 or absf(off.x) < LONG + SIZE * 0.5 or absf(off.x) > LONG + DEEP or off.y > TALL:
+		return
+	scored = 2.2
+	speed *= 0.3
+	if mine:
+		var side := int(off.x > 0.0)
+		if points(0) >= WIN or points(1) >= WIN:
+			for one in 2:
+				main.toys.put("goals%d" % one, 0)
+		main.toys.put("goals%d" % side, points(side) + 1)
+		main.feats.count("goals")
+		if points(side) >= WIN:
+			main.feats.count("matches")
+
+
+func after_goal(delta: float) -> void:
+	if scored <= 0.0:
+		return
+	scored -= delta
+	if scored <= 0.0:
+		home()
 		if mine:
-			main.toys.put("goals", main.toys.value("goals") + 1)
-			main.feats.count("goals")
-			home()
 			main.stones.news.append({"k": "ball", "at": main.stones.cut(at), "speed": [0, 0, 0]})
-		return true
-	return false
+
+
+func come_back(delta: float) -> void:
+	var off := at - START
+	if not sat or absf(off.x) < LONG + 3.0 and absf(off.z) < BROAD + 3.0:
+		lost = 0.0
+		return
+	lost += delta
+	if lost > LOST:
+		lost = 0.0
+		home()
+
+
+func agent_kick(from: Vector3) -> String:
+	if from.distance_to(at) > 2.4:
+		return ""
+	var target := START + Vector3(LONG + 0.8, 0, randf_range(-1.8, 1.8))
+	var whom := "the east goal"
+	var near := 28.0
+	var others: Array = [["your teammate", main.player.global_position]]
+	for one: Dictionary in main.crew.people.values():
+		others.append([one.name, one.body.global_position])
+	for one: Array in others:
+		var far: float = at.distance_to(one[1])
+		if far < near and far > 2.0:
+			near = far
+			target = one[1]
+			whom = one[0]
+	var way := (target - at) * Vector3(1, 0, 1)
+	kick(way.normalized() * clampf(way.length() * 0.75 + 2.5, 4.0, 11.0) + Vector3(0, 1.6, 0))
+	return whom
 
 
 func home() -> void:
@@ -509,6 +675,8 @@ func _physics_process(delta: float) -> void:
 	touched -= delta
 	shove()
 	roll(delta)
+	after_goal(delta)
+	come_back(delta)
 
 
 func _process(delta: float) -> void:

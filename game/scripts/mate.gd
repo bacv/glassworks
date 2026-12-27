@@ -33,6 +33,9 @@ var speed := 0.0
 var state := "ground"
 var stooped := 0.0
 var dancing := 0.0
+var seated := false
+var asked := false
+var stood := Vector3.ZERO
 var again := 0.0
 var since := 0.0
 var trail: Array = []
@@ -285,6 +288,8 @@ func cross(there: bool) -> void:
 
 
 func jump(to: Vector3) -> void:
+	seated = false
+	asked = false
 	halt()
 	path = PackedVector3Array()
 	rungs = {}
@@ -295,12 +300,12 @@ func jump(to: Vector3) -> void:
 
 func leader() -> Dictionary:
 	if whom.is_empty():
-		return {"at": main.player.global_position, "foot": beside(main.player)}
+		return {"at": main.player.global_position, "foot": beside(main.player), "sits": main.player.state == "sit" and not main.player.strapped and not main.play.swinging, "yaw": main.player.body.rotation.y}
 	if not main.crew.people.has(whom):
 		return {}
 	var one: Dictionary = main.crew.people[whom]
 	var at: Vector3 = one.body.global_position
-	return {"at": at, "foot": under(at, String(one.from.get("state", "ground")))}
+	return {"at": at, "foot": under(at, String(one.from.get("state", "ground"))), "sits": one.from.get("state", "") == "sit" and not main.under.cave.riders.has(whom), "yaw": one.body.rotation.y}
 
 
 func under(at: Vector3, manner: String) -> Vector3:
@@ -350,6 +355,18 @@ func _physics_process(delta: float) -> void:
 		else:
 			jump(ahead.at + Vector3(0.9, 0, 0))
 	var far: float = global_position.distance_to(ahead.at) if follows else 0.0
+	if seated:
+		if along < path.size() or not asked and (not follows or not sits(ahead)):
+			rise()
+		else:
+			state = "sit"
+			speed = 0.0
+			body.position.y = 0.0
+			body.animate(state, 0.0, delta)
+			report(delta)
+			return
+	elif follows and far < 4.5 and speed == 0.0 and sits(ahead) and sit_beside(ahead):
+		return
 	again -= delta
 	if follows and again < 0.0:
 		again = 0.35
@@ -403,6 +420,67 @@ func _physics_process(delta: float) -> void:
 		state = "dance"
 	body.animate(state, speed, delta)
 	report(delta)
+
+
+func sits(ahead: Dictionary) -> bool:
+	return ahead.get("sits", false)
+
+
+func sit_beside(ahead: Dictionary) -> bool:
+	var player: Player = main.player
+	var turn := Basis(Vector3.UP, ahead.yaw)
+	for side: float in [0.72, -0.72]:
+		var spot: Vector3 = ahead.at + turn.x * side
+		var under_seat := player.cast(spot - turn.z * 0.32 + Vector3(0, 1.0, 0), spot - turn.z * 0.32 + Vector3(0, 0.1, 0))
+		if under_seat.is_empty() or absf(under_seat.position.y - ahead.at.y - 0.45) > 0.14:
+			continue
+		if not player.cast(ahead.at + Vector3(0, 0.95, 0), spot + Vector3(0, 0.95, 0)).is_empty():
+			continue
+		if main.crew.people.values().any(func(one: Dictionary) -> bool: return one.body.global_position.distance_to(spot) < 0.5):
+			continue
+		sit_down(spot, ahead.yaw)
+		return true
+	return false
+
+
+func sit_down(at: Vector3, yaw: float) -> void:
+	halt()
+	path = PackedVector3Array()
+	rungs = {}
+	along = 0
+	stood = global_position
+	global_position = at
+	body.rotation.y = yaw
+	seated = true
+	arrived.emit("there")
+
+
+func rise() -> void:
+	seated = false
+	asked = false
+	global_position = stood
+
+
+func find_seat() -> bool:
+	var ahead := leader()
+	if not ahead.is_empty() and sits(ahead) and global_position.distance_to(ahead.at) < 5.0 and sit_beside(ahead):
+		asked = true
+		return true
+	var best := 3.2
+	var found := {}
+	for id: String in main.wreck.chairs:
+		var chair: Dictionary = main.wreck.chairs[id]
+		if main.wreck.vacant(id) and chair.seat.distance_to(global_position) < best:
+			best = chair.seat.distance_to(global_position)
+			found = {"at": chair.seat, "yaw": chair.yaw}
+	for one: Dictionary in main.dunes.seats:
+		if one.at.distance_to(global_position) < best and not main.folk.sits(one.at) and main.player.global_position.distance_to(one.at) > 0.5:
+			best = one.at.distance_to(global_position)
+			found = one
+	if found:
+		sit_down(found.at, found.yaw)
+		asked = true
+	return not found.is_empty()
 
 
 func report(delta: float) -> void:

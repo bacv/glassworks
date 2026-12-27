@@ -151,6 +151,18 @@ func animate(state: String, speed: float, delta: float) -> void:
 			swing("Torso", 0.06 + 0.012 * sin(phase * 0.6))
 			swing("Head", 0.0)
 			drop = -0.40
+		"lounge":
+			swing("ThighL", -2.02, 0.12)
+			swing("ThighR", -1.86, -0.14)
+			swing("ShinL", 1.22)
+			swing("ShinR", 0.92)
+			swing("UpperArmL", -0.62, 0.12)
+			swing("UpperArmR", -0.62, -0.12)
+			swing("ForeArmL", -0.55)
+			swing("ForeArmR", -0.55)
+			swing("Torso", 0.10 + 0.012 * sin(phase * 0.6))
+			swing("Head", -0.04)
+			drop = -0.82
 		"paint":
 			swing("UpperArmR", -1.45, -0.1 + 0.05 * s)
 			swing("ForeArmR", -0.15)

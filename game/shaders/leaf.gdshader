@@ -6,6 +6,7 @@ render_mode cull_disabled, ambient_light_disabled, specular_disabled;
 uniform sampler2D albedo_map : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float translucency = 0.6;
 uniform float sway = 0.0;
+uniform vec4 mown = vec4(0.0);
 
 varying vec3 world;
 varying float sun;
@@ -20,6 +21,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (world.y > 0.07 && world.y < 1.6 && abs(world.x - mown.x) < mown.z && abs(world.z - mown.y) < mown.w) {
+		discard;
+	}
 	vec4 t = texture(albedo_map, UV);
 	t.rgb = seen(t.rgb);
 	vec2 texel = UV * vec2(textureSize(albedo_map, 0));

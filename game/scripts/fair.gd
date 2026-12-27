@@ -2,9 +2,9 @@ class_name Fair
 extends Node3D
 
 const BOXES := [Vector3(27.0, 0, -3.2), Vector3(-587.7, 0, 15.2), Vector3(-36.8, 0, -73.6)]
-const THROWER := Vector3(-6.0, 0, 20.6)
+const THROWER := Vector3(20.0, 0, -86.0)
 const PLATES := 5
-const FUSE := Vector3(17.5, 0, 20.4)
+const FUSE := Vector3(100.0, 0, -14.0)
 const CODE := [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]
 const HOOD := Vector3(-560.5, 0, 11.5)
 
@@ -116,13 +116,17 @@ func history() -> Array:
 func build_thrower() -> void:
 	var foot: Vector3 = main.play.floor_at(THROWER, 1.0)
 	var steel: Material = main.toys.paint(Color(0.30, 0.33, 0.30))
-	Toys.box(self, foot + Vector3(0, 0.25, 0), Vector3(0.7, 0.5, 0.5), steel)
-	Toys.solid(self, foot + Vector3(0, 0.25, 0), Vector3(0.7, 0.5, 0.5))
-	var arm := Toys.box(self, foot + Vector3(0.1, 0.55, 0), Vector3(0.9, 0.04, 0.08), main.toys.paint(Color(0.55, 0.2, 0.12)))
+	var holder := Node3D.new()
+	holder.position = foot
+	holder.rotation.y = PI
+	add_child(holder)
+	Toys.box(holder, Vector3(0, 0.25, 0), Vector3(0.7, 0.5, 0.5), steel)
+	Toys.solid(holder, Vector3(0, 0.25, 0), Vector3(0.7, 0.5, 0.5))
+	var arm := Toys.box(holder, Vector3(0.1, 0.55, 0), Vector3(0.9, 0.04, 0.08), main.toys.paint(Color(0.55, 0.2, 0.12)))
 	arm.rotation.y = 0.5
 	var board := Node3D.new()
-	board.position = foot + Vector3(-0.62, 0, 0.1)
-	add_child(board)
+	board.position = Vector3(-0.62, 0, 0.1)
+	holder.add_child(board)
 	Toys.box(board, Vector3(0, 0.55, 0), Vector3(0.06, 1.1, 0.06), main.toys.paint(Color(0.30, 0.22, 0.14)))
 	main.hunt.board(board, Vector3(0, 1.0, -0.04), Vector3(0.62, 0.4, 0.03), Color(0.46, 0.36, 0.24))
 	var words := Node3D.new()
@@ -159,7 +163,7 @@ func fling(turn: int) -> void:
 	main.ears.at("lever", from, 0.0)
 	for i in PLATES:
 		var angle := random.randf_range(-0.5, 0.5)
-		plates.append({"number": turn * 10 + i, "wait": 0.6 + i * 1.15, "at": from, "speed": Vector3(sin(angle) * 5.0, random.randf_range(9.5, 11.5), random.randf_range(3.0, 5.5)), "node": null})
+		plates.append({"number": turn * 10 + i, "wait": 0.6 + i * 1.15, "at": from, "speed": Vector3(sin(angle) * 5.0, random.randf_range(9.5, 11.5), -random.randf_range(3.0, 5.5)), "node": null})
 
 
 func strike(from: Vector3, to: Vector3) -> Dictionary:

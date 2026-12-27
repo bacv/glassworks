@@ -33,6 +33,9 @@ var animals: Animals
 var under: Under
 var play: Play
 var fair: Fair
+var explorer: Explorer
+var loft: Loft
+var beach: Beach
 var stood := ""
 var dunes: Dunes
 var state := "offline"
@@ -149,6 +152,9 @@ func _ready() -> void:
 	use = Use.new()
 	use.main = self
 	add_child(use)
+	beach = Beach.new()
+	beach.main = self
+	add_child(beach)
 	folk = Folk.new()
 	folk.main = self
 	add_child(folk)
@@ -182,6 +188,12 @@ func _ready() -> void:
 	fair = Fair.new()
 	fair.main = self
 	add_child(fair)
+	explorer = Explorer.new()
+	explorer.main = self
+	add_child(explorer)
+	loft = Loft.new()
+	loft.main = self
+	add_child(loft)
 	lessons = Lessons.new()
 	lessons.main = self
 	add_child(lessons)
@@ -549,6 +561,7 @@ func wave() -> void:
 
 func greet(at: Vector3, mine: bool) -> void:
 	jogger.greeted(at, mine)
+	explorer.greeted(at, mine)
 	for one: Dictionary in folk.cast.values():
 		if one.form.visible and one.form.global_position.distance_to(at) < 9.0:
 			one.form.waving = 2.2

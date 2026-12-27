@@ -5,6 +5,8 @@ render_mode ambient_light_disabled, specular_disabled;
 
 uniform vec3 tint : source_color = vec3(1.0);
 uniform sampler2D paint_map : source_color, filter_linear_mipmap_anisotropic;
+uniform vec3 shirt = vec3(1.0);
+uniform vec3 trousers = vec3(1.0);
 uniform float highlight = 0.0;
 uniform int blobs = 0;
 uniform mat4 to_frame = mat4(1.0);
@@ -62,6 +64,11 @@ void fragment() {
 	vec3 n = normalize(world_normal);
 	vec3 view = normalize(CAMERA_POSITION_WORLD - world);
 	vec3 albedo = COLOR.rgb * seen(tint) * seen(texture(paint_map, UV).rgb) * (0.80 + 0.20 * smoothstep(-0.6, 0.8, n.y));
+	if (UV.x < 0.5 && UV.y < 0.5 || UV.x > 0.5 && UV.x < 0.656 && UV.y > 0.5 && UV.y < 0.571) {
+		albedo *= shirt;
+	} else if (UV.x < 0.5 && UV.y < (UV.x < 0.25 ? 0.87 : 0.81)) {
+		albedo *= trousers;
+	}
 	sun = sun_at(world + n * 0.12) * leaf_light(world);
 	float rim = pow(1.0 - max(dot(n, view), 0.0), 3.0);
 	ALBEDO = shown(albedo);

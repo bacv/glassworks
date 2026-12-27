@@ -181,6 +181,8 @@ func make_material(part: String, kind: String) -> ShaderMaterial:
 		material.shader = load("res://shaders/leaf.gdshader")
 		material.set_shader_parameter("translucency", 0.65 if kind in SWAY else 0.0)
 		material.set_shader_parameter("sway", SWAY.get(kind, 0.0))
+		if kind in ["grass", "fern"]:
+			material.set_shader_parameter("mown", Vector4(Play.START.x, Play.START.z, Play.LONG + 1.6, Play.BROAD + 1.4))
 	else:
 		material.shader = load("res://shaders/solid.gdshader")
 		material.set_shader_parameter("sun_map", load("res://light/%s_sun.png" % part))

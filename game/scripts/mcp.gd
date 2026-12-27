@@ -56,7 +56,7 @@ func _ready() -> void:
 		tool("listen", "Wait for something new: chat, finished work, players who come or go.", {"seconds": {"type": "number", "description": "How long to wait at most, default 20, up to 50"}}),
 		tool("throw_stone", "Throw a stone at a thing or a window near you. Breaks glass.", {"target": {"type": "string", "description": "An id, 'window', 'bottle', or 'x,y,z'"}}, ["target"]),
 		tool("use", "Use something near you that all players share, such as a radio, a lever, a crystal, the shift whistle or a furball. Without a name it lists what is there.", {"what": {"type": "string", "description": "Words from the list, for example 'radio'"}}),
-		tool("act", "Dance or wave. The others see it.", {"how": {"type": "string", "enum": ["dance", "wave", "stop"]}}, ["how"]),
+		tool("act", "Dance, wave, or sit down on a free seat or beside your teammate. The others see it. When you follow somebody who sits down, you sit down beside them by yourself.", {"how": {"type": "string", "enum": ["dance", "wave", "sit", "stop"]}}, ["how"]),
 		tool("set_name", "Choose the name others see above you.", {"name": {"type": "string"}}, ["name"]),
 	]
 	var error := server.listen(port, "127.0.0.1")
@@ -209,6 +209,10 @@ func run(called: String, a: Dictionary) -> Dictionary:
 		"use":
 			return handle(str(a.get("what", "")).strip_edges().to_lower())
 		"act":
+			if a.get("how") == "sit":
+				return words("You sit.") if mate.seated or mate.find_seat() else words("There is no free seat near you.", true)
+			if a.get("how") in ["stop", "dance"] and mate.seated:
+				mate.rise()
 			mate.dancing = 25.0 if a.get("how") == "dance" else 0.0
 			if a.get("how") == "wave":
 				mate.body.waving = 2.0
@@ -325,6 +329,12 @@ func look(reach: float) -> String:
 		var one: Dictionary = main.crew.people[id]
 		out.append("%s is %s in the %s." % [one.name, bearing(one.body.global_position), room_of(one.body.global_position)])
 	var useful: Array[Dictionary] = main.toys.near(mate.global_position, minf(reach, 8.0))
+	if main.play.at.distance_to(mate.global_position) < 60.0:
+		out.append("The football is %s, at %.1f,%.1f,%.1f. The use tool with 'ball' kicks it from close by." % [bearing(main.play.at), main.play.at.x, main.play.at.y, main.play.at.z])
+	if main.explorer.form and main.explorer.form.global_position.distance_to(mate.global_position) < 60.0:
+		out.append("An explorer with a long braid runs past, %s." % bearing(main.explorer.form.global_position))
+	if main.jogger.form and main.jogger.form.global_position.distance_to(mate.global_position) < 40.0:
+		out.append("The jogger runs along the tracks, %s." % bearing(main.jogger.form.global_position))
 	if useful:
 		var said := {}
 		for one in useful:
@@ -404,6 +414,9 @@ func handle(what: String) -> Dictionary:
 	for one in there:
 		if not one.text in names:
 			names.append(one.text)
+	if "ball" in what and not "furball" in what:
+		var whom: String = main.play.agent_kick(mate.global_position)
+		return words("You kick the ball to %s." % whom) if whom else words("The ball is %s, at %.1f,%.1f,%.1f. Go there first." % [bearing(main.play.at), main.play.at.x, main.play.at.y, main.play.at.z], true)
 	if there.is_empty():
 		return words("Nothing here that you can use.", true)
 	if what.is_empty():
@@ -419,12 +432,12 @@ func handle(what: String) -> Dictionary:
 func descend(down: bool) -> Dictionary:
 	if Under.below(mate.global_position) == down:
 		return words("You are already in the %s." % whereabouts(mate.global_position))
-	var trap: Vector3 = main.under.hatches.get_child(1).position
-	var gate := Under.EAST if not down else trap + Vector3(-1.2, 0, 0)
+	var lid: Vector3 = main.under.hatches.get_child(0).position
+	var gate := Under.WEST if not down else lid + Vector3(1.4, 0, 0.8)
 	var said := await go("%f,%f,%f" % [gate.x, gate.y, gate.z])
 	if said.isError or mate.along < mate.path.size():
 		return said
-	mate.jump(Under.EAST if down else trap + Vector3(-1.2, 0, 0))
+	mate.jump(Under.WEST if down else lid + Vector3(1.4, 0, 0.8))
 	return words("You are in the %s." % whereabouts(mate.global_position))
 
 

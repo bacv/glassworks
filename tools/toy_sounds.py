@@ -131,6 +131,23 @@ def purr():
     return x * np.sin(np.pi * t / n)
 
 
+def coo():
+    out = np.zeros(int(5.2 * SR))
+    for at, f, g in ((0.3, 285, 0.9), (0.75, 330, 1.0), (1.15, 300, 0.7), (3.0, 255, 0.6), (3.4, 300, 0.7), (3.8, 270, 0.5)):
+        n = 0.42
+        t = seconds(n)
+        rough = 0.65 + 0.35 * np.sin(2 * np.pi * 26 * t)
+        add(out, at, tone(f + 45 * np.sin(np.pi * t / n), n) * np.sin(np.pi * t / n) ** 0.8 * rough * g)
+    return out + 0.0004 * noise(5.2)
+
+
+def seeds():
+    out = np.zeros(int(0.9 * SR))
+    for _ in range(120):
+        add(out, abs(rng.normal(0.18, 0.2)) % 0.85, band(noise(0.008), 2500, 9000) * rng.uniform(0.1, 0.7))
+    return out
+
+
 def squeak():
     n = 0.3
     t = seconds(n)
@@ -358,3 +375,5 @@ save("crystal", crystal(), 0.6)
 save("answer", answer(), 0.75)
 save("rocket", rocket(), 0.5)
 save("boom", boom(), 0.85)
+save("coo", coo(), 0.4, True)
+save("seeds", seeds(), 0.5)

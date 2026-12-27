@@ -65,5 +65,36 @@
    "Three bars of nothing, and one neighbour. A good day.",
    "If you find a bottle on the beach, look inside first. Then you may throw it."
   ]
+ },
+ {
+  "id": "mg",
+  "name": "MG",
+  "voice": 7,
+  "at": [
+   711.5,
+   0.2,
+   -69.0
+  ],
+  "looks_at": [
+   713.5,
+   0.2,
+   -146.0
+  ],
+  "state": "lounge",
+  "tint": "ffffff",
+  "place": "on the beach",
+  "lines": [
+   "Sit down, the sand is warm. I'm MG. You see those two dots far out there? Please don't wave. They'll stop to discuss it.",
+   "That's our probability guy and the crazy Korean. They are trying to swim across the ocean.",
+   "The probability guy worked out the odds before they left. They were not zero. That was enough for him.",
+   "The crazy Korean never asked about the odds. He only asked which way.",
+   "I brought the cards. We said we would play UNO when the sun gets low.",
+   "I don't think they will be back in time to play UNO.",
+   "So I keep the towels dry. Somebody has to stay here and confirm that they left."
+  ],
+  "after": [
+   "Still swimming. The waves bring them back as fast as they go. Nobody has told them.",
+   "You can't play UNO alone. I tried. I had one card left and nobody to shout at."
+  ]
  }
 ]

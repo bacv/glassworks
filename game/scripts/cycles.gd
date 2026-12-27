@@ -86,8 +86,6 @@ func stop() -> void:
 		send({"do": "leave"})
 		if joined.is_empty():
 			phase = "idle"
-		elif host == me():
-			host = joined[0]
 
 
 func called(id: String) -> String:
@@ -109,16 +107,12 @@ func hear(raw: Dictionary, from: String) -> void:
 				host = from
 			elif phase == "gather" and not from in joined and joined.size() < MOST:
 				joined.append(from)
-				if host == me() and from < me() and joined.size() == 2 and raw.get("left", 0.0) > timer:
-					host = from
 			say("coin")
 		"leave":
 			if phase == "gather":
 				joined.erase(from)
 				if joined.is_empty():
 					phase = "idle"
-				elif host == from:
-					host = joined[0]
 		"go":
 			var ids: Variant = raw.get("ids")
 			if phase == "run" or not ids is Array or ids.size() < 2 or ids.size() > MOST or ids.any(func(id: Variant) -> bool: return not id is String or id.length() > 80):
@@ -284,9 +278,11 @@ func step(delta: float, _way: float, press: bool) -> void:
 	match phase:
 		"gather":
 			if timer <= 0.0:
-				if host == me():
+				var order := joined.duplicate()
+				order.sort()
+				if me() in order and timer <= -1.0 * order.find(me()):
 					go()
-				elif timer < -3.0:
+				elif timer < -6.0:
 					phase = "idle"
 					joined = []
 		"run":

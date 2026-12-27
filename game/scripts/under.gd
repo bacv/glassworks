@@ -4,15 +4,15 @@ extends Node3D
 const AT := Vector3(-600, 0, 0)
 const SIDE := -400.0
 const HATCH := Vector3(-65, 0, -72)
-const TRAP := Vector3(51.0, 0, -31.0)
+const TRAP := Vector3(70.0, 0, 50.0)
 const WEST := AT + Vector3(1.6, 0.05, 11.5)
 const EAST := AT + Vector3(44.4, 0.05, 11.5)
 const PAD := AT + Vector3(22.5, 0.14, 19.6)
 const NEAR := 1.9
 const ROOMS := [
 	[Rect2i(2, 10, 42, 3), 2.6, "corridor", "tunnel"],
-	[Rect2i(0, 10, 3, 3), 5.5, "shaft under the woods", "shaft"],
-	[Rect2i(43, 10, 3, 3), 4.6, "shaft under the Boiler Room", "shaft"],
+	[Rect2i(0, 10, 3, 3), 5.5, "shaft under the west woods", "shaft"],
+	[Rect2i(43, 10, 3, 3), 4.6, "shaft under the south woods", "shaft"],
 	[Rect2i(5, 1, 9, 8), 3.2, "arcade", "arcade"],
 	[Rect2i(5, 14, 8, 6), 2.8, "rod workshop", "shop"],
 	[Rect2i(18, 14, 9, 9), 4.2, "beam room", "grid"],
@@ -153,7 +153,7 @@ func trim() -> void:
 		for y: float in [0.03, 0.3, 0.58, 0.84]:
 			Toys.tube(map, one[0] + Vector3(0, y, 0), one[1] + 0.012, 0.03, rust)
 		Toys.solid(map, one[0] + Vector3(0, one[2] / 2.0, 0), Vector3(one[1] * 1.7, one[2], one[1] * 1.7))
-	for one: Array in [[Vector3(6.4, 1.72, 10.02), 0.0, "ARCADE  >"], [Vector3(6.0, 1.72, 12.98), PI, "<  WORKSHOP"], [Vector3(18.6, 1.72, 10.02), 0.0, "GRAIN  >"], [Vector3(19.6, 1.72, 12.98), PI, "<  THE GRID"], [Vector3(31.4, 1.72, 10.02), 0.0, "MUSEUM  >"], [Vector3(41.0, 1.92, 10.02), 0.0, "BOILER ROOM  >"], [Vector3(4.2, 1.92, 10.02), 0.0, "<  WOODS"]]:
+	for one: Array in [[Vector3(6.4, 1.72, 10.02), 0.0, "ARCADE  >"], [Vector3(6.0, 1.72, 12.98), PI, "<  WORKSHOP"], [Vector3(18.6, 1.72, 10.02), 0.0, "GRAIN  >"], [Vector3(19.6, 1.72, 12.98), PI, "<  THE GRID"], [Vector3(31.4, 1.72, 10.02), 0.0, "MUSEUM  >"], [Vector3(41.0, 1.92, 10.02), 0.0, "SOUTH WOODS  >"], [Vector3(4.2, 1.92, 10.02), 0.0, "<  WEST WOODS"]]:
 		var sign := scrawl(one[0], one[1], one[2], Color(0.92, 0.88, 0.74, 0.85), 0.0036)
 		sign.outline_size = 0
 
@@ -249,8 +249,8 @@ func furnish() -> void:
 			Toys.box(map, shaft[0] + Vector3(0, shaft[1] / 2.0, side), Vector3(0.05, shaft[1], 0.05), steel)
 		for i in int(shaft[1] / 0.3):
 			Toys.box(map, shaft[0] + Vector3(0, 0.25 + i * 0.3, 0), Vector3(0.04, 0.04, 0.48), steel)
-	toys.spot(AT + Vector3(0.2, 1.3, 11.5), "Climb up to the woods", travel.bind("woods"))
-	toys.spot(AT + Vector3(45.8, 1.3, 11.5), "Climb up to the Boiler Room", travel.bind("boiler"))
+	toys.spot(AT + Vector3(0.2, 1.3, 11.5), "Climb up to the west woods", travel.bind("woods"))
+	toys.spot(AT + Vector3(45.8, 1.3, 11.5), "Climb up to the south woods", travel.bind("south"))
 	scrawl(Vector3(15.0, 0.85, 10.02), 0.0, "hello, friend", Color(0.9, 0.9, 0.85, 0.85), 0.007, 0.05)
 	scrawl(Vector3(29.6, 1.35, 12.98), PI, "the cake is in the wall", Color(0.95, 0.35, 0.25, 0.8), 0.0045, -0.06)
 	scrawl(Vector3(25.6, 1.5, 12.98), PI, "42", Color(0.45, 0.8, 1.0, 0.85), 0.016, 0.1)
@@ -647,7 +647,7 @@ func hatch() -> void:
 	var steel := toys.paint(Color(0.32, 0.27, 0.23))
 	var stone := toys.paint(Color(0.42, 0.42, 0.40))
 	var black := toys.paint(Color(0.01, 0.01, 0.01))
-	for one: Array in [[HATCH, "Climb down the hatch", "west", 0.4], [TRAP, "Climb down under the Boiler Room", "east", 0.0]]:
+	for one: Array in [[HATCH, "Climb down the hatch", "west", 0.4], [TRAP, "Climb down the mossy hatch", "east", 0.0]]:
 		var hit: Dictionary = main.player.cast(one[0] + Vector3(0, 2.4, 0), one[0] - Vector3(0, 4, 0))
 		var node := Node3D.new()
 		node.position = hit.position if not hit.is_empty() else one[0]
@@ -683,7 +683,7 @@ func travel(to: String) -> void:
 			arrive(EAST, PI / 2.0)
 		"woods":
 			dunes.arrive(false, hatches.get_child(0).position + Vector3(-1.3, 0, 0.3), PI / 2.0)
-		"boiler":
+		"south":
 			dunes.arrive(false, hatches.get_child(1).position + Vector3(-1.2, 0, 0), PI / 2.0)
 	for i in 3:
 		await get_tree().physics_frame

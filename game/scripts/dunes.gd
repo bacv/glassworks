@@ -130,9 +130,21 @@ func open() -> void:
 		elif mark.is_in_group("carry") and mark.get_meta("kind", "") == "paint":
 			mark.visible = false
 			main.paint.set_down(mark.global_position)
+	settle_folk()
 	level_seats()
 	main.animals.lay("dunes")
 	sign_post(BACK + Vector3(1.9, 0, 0.4), PI - 0.17, "To the glassworks")
+
+
+func settle_folk() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	for one: Dictionary in main.folk.cast.values():
+		if one.about.state == "lounge":
+			var at: Vector3 = one.form.global_position
+			var hit: Dictionary = main.player.cast(at + Vector3(0, 2, 0), at - Vector3(0, 2, 0))
+			if not hit.is_empty():
+				one.form.global_position.y = hit.position.y
 
 
 func level_seats() -> void:

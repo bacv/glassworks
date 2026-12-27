@@ -93,6 +93,20 @@ func run() -> void:
 	await mcp.run("go_to", {"target": "%f,%f,%f" % [sefa.x, sefa.y, sefa.z]})
 	var around: Dictionary = await mcp.run("look", {})
 	check("the agent notices Sefa", "Sefa lives here" in around.content[0].text, around.content[0].text.left(300))
+	var mg: Dictionary = main.folk.cast["mg"]
+	var spot: Vector3 = mg.form.global_position
+	var sand: Dictionary = player.cast(spot + Vector3(0, 2, 0), spot - Vector3(0, 2, 0))
+	check("MG sits on the sand", absf(sand.position.y - spot.y) < 0.05 and spot.y > 0.0, spot)
+	await stand(spot + Vector3(0.9, 0.1, 0.5), 0.0)
+	player.camera.look_at(main.folk.head("mg"))
+	check("one can talk to MG", main.folk.offer().get("text", "") == "Talk to MG", main.folk.offer())
+	var told := ""
+	for i in mg.about.lines.size():
+		told += main.folk.line("mg", i)
+	check("he tells about the swimmers and the game", "probability guy" in told and "crazy Korean" in told and "UNO" in told, told.left(80))
+	main.folk.talk("mg")
+	check("he speaks", mg.told == 1, mg.told)
+	check("two people swim far out, where nobody can follow", main.beach.swimmers.size() == 2 and main.beach.swimmers.all(func(one: Dictionary) -> bool: return one.body.global_position.z < player.edge.position.y - 8.0 and absf(one.body.global_position.y) < 0.6), main.beach.swimmers.map(func(one: Dictionary) -> Vector3: return one.body.global_position))
 	var picture: Dictionary = await mcp.run("see", {})
 	check("without a screen the agent is told so", picture.isError, picture.content[0])
 	var back: Dictionary = await mcp.run("go_to", {"target": "factory"})
@@ -124,6 +138,20 @@ func pictures(folder: String) -> void:
 	await shot(folder, "path", Vector3(-35.5, 1.9, -79.0), Vector3(-41.5, 1.0, -79.4))
 	main.dunes.travel(true)
 	await arrive(true)
+	if main.argument("only") == "mg":
+		var mg: Vector3 = main.folk.cast["mg"].form.global_position
+		await stand(mg + Vector3(2.2, 0.1, 1.4), 0.0)
+		main.folk.talk("mg")
+		await ticks(60)
+		await shot(folder, "mg", mg + Vector3(1.5, 1.1, -1.7), mg + Vector3(0, 0.45, 0))
+		await ticks(60 * 9)
+		await shot(folder, "mgback", mg + Vector3(-1.6, 1.5, 2.2), mg + Vector3(0.6, 0.55, -3.0))
+		var out: Vector3 = main.beach.swimmers[0].body.global_position
+		await shot(folder, "swim", out + Vector3(5.0, 1.8, 3.0), out + Vector3(1.5, 0, -1.0))
+		await shot(folder, "shorefar", mg + Vector3(0.6, 1.6, -1.0), mg + Vector3(5.0, 0.2, -70.0))
+		await shot(folder, "mgface", mg + Vector3(0.5, 0.9, -1.2), mg + Vector3(0, 0.75, 0))
+		get_tree().quit()
+		return
 	for i in 6:
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(folder + "/landing.png")

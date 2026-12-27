@@ -22,8 +22,10 @@ func add(one: Dictionary) -> void:
 	form.position = at
 	form.rotation.y = atan2(to.x, to.z)
 	add_child(form)
+	if one.id == "mg":
+		main.beach.settle.call_deferred(form)
 	var mouth := Node3D.new()
-	mouth.position.y = -0.38 if one.state == "sit" else 0.0
+	mouth.position.y = {"sit": -0.38, "lounge": -0.80}.get(one.state, 0.0)
 	form.add_child(mouth)
 	Voice.pin(one.id, int(one.voice))
 	cast[one.id] = {"form": form, "mouth": mouth, "about": one, "told": 0}
@@ -34,7 +36,7 @@ func sits(at: Vector3) -> bool:
 
 
 func head(id: String) -> Vector3:
-	return cast[id].form.global_position + Vector3(0, 1.2 if cast[id].about.state == "sit" else 1.55, 0)
+	return cast[id].form.global_position + Vector3(0, {"sit": 1.2, "lounge": 0.78}.get(cast[id].about.state, 1.55), 0)
 
 
 func offer() -> Dictionary:

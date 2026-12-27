@@ -42,8 +42,9 @@ func run() -> void:
 	var at := Under.AT
 	var wood: Vector3 = under.hatches.get_child(0).position
 	var trap: Vector3 = under.hatches.get_child(1).position
-	check("the hatches lie on the ground", absf(trap.y) < 0.1 and absf(wood.y) < 1.5, [wood, trap])
-	check("the hatch in the Boiler Room can be opened", await offered("Climb down", trap + Vector3(0, 0.15, 0), trap + Vector3(-1.2, 0.1, 0)), main.use.words())
+	check("the hatches lie on the ground", absf(trap.y) < 1.0 and absf(wood.y) < 1.5, [wood, trap])
+	player.edge = Rect2(-1000, -1000, 2000, 2000)
+	check("the hatch in the south woods can be opened", await offered("Climb down", trap + Vector3(0, 0.15, 0), trap + Vector3(-1.2, 0.1, 0)), main.use.words())
 	await stand(Dunes.HOME, 0.0)
 	var there := true
 	for p: Vector3 in [Vector3(-46, 0, -79.5), Vector3(-55, 0, -76), wood + Vector3(-1.2, 0, 0.6)]:
@@ -53,14 +54,14 @@ func run() -> void:
 	main.use.use()
 	await ticks(120)
 	check("arrives in the tunnel", Under.below(player.global_position) and player.grounded and under.map.visible and not main.look.visible, player.global_position)
-	check("the place has a name", main.place_at(player.global_position) == "shaft under the woods" and main.place_at(at + Vector3(20, 0, 11.5)) == "tunnel", main.place_at(player.global_position))
+	check("the place has a name", main.place_at(player.global_position) == "shaft under the west woods" and main.place_at(at + Vector3(20, 0, 11.5)) == "tunnel", main.place_at(player.global_position))
 	var failed: Array = []
 	for p: Vector3 in [Vector3(10, 0, 11.5), Vector3(10, 0, 5), Vector3(10, 0, 11.5), Vector3(9, 0, 11.5), Vector3(9, 0, 17), Vector3(9, 0, 11.5), Vector3(21, 0, 11.5), Vector3(21, 0, 6), Vector3(21, 0, 11.5), Vector3(22, 0, 11.5), Vector3(22, 0, 16.8), Vector3(22, 0, 11.5), Vector3(34, 0, 11.5), Vector3(34, 0, 5), Vector3(34, 0, 11.5), Vector3(44, 0, 11.5)]:
 		if not await walk_to(at + p, 700):
 			failed.append(p)
 			await stand(at + p + Vector3(0, 0.1, 0), 0.0)
 	check("all rooms can be walked through", failed.is_empty(), failed)
-	check("the way up to the Boiler Room", await offered("Boiler Room", at + Vector3(45.8, 1.3, 11.5), at + Vector3(44.6, 0.05, 11.5)), main.use.words())
+	check("the way up to the south woods", await offered("south woods", at + Vector3(45.8, 1.3, 11.5), at + Vector3(44.6, 0.05, 11.5)), main.use.words())
 	check("a wall is closed", not await walk_to(at + Vector3(32, 0, 15), 200), player.global_position)
 	check("a brick is loose", await offered("loose brick", at + Vector3(32.52, 1.23, 12.95), at + Vector3(32.3, 0.05, 11.7)), main.use.words())
 	main.use.use()
@@ -201,6 +202,30 @@ func run() -> void:
 	await mcp.run("use", {"what": "lamps"})
 	check("and uses it", toys.value("lamps") != lit, toys.value("lamps"))
 	await mcp.run("use", {"what": "lamps"})
+	main.dunes.arrive(false, Vector3(6.0, 0.1, 17.0), 0.0)
+	mate.jump(Vector3(7.5, 0.0, 17.0))
+	main.play.at = main.play.floor_at(Vector3(8.0, 0, 17.6)) + Vector3(0, 0.16, 0)
+	said = await mcp.run("use", {"what": "ball"})
+	check("the agent kicks the ball", "You kick" in said.content[0].text and main.play.speed.length() > 1.0, said.content[0].text)
+	main.play.home()
+	var roof := Vector3.INF
+	for i in 30:
+		var hit: Dictionary = player.cast(Vector3(20.5, 14.0, 7.5 + i * 0.1), Vector3(20.5, 7.0, 7.5 + i * 0.1))
+		if hit:
+			roof = hit.position
+	await stand(roof + Vector3(0, 0.05, -0.2), 0.0)
+	mate.jump(roof + Vector3(2.2, 0, -1.2))
+	await mcp.run("follow", {"on": true})
+	await ticks(60)
+	player.sit_on_brink()
+	await ticks(90)
+	check("the agent sits down beside the player on an edge", player.state == "sit" and mate.seated and mate.state == "sit" and mate.global_position.distance_to(player.global_position) < 0.9 and absf(mate.global_position.y - player.global_position.y) < 0.1, [roof, player.state, player.global_position, mate.global_position, mate.seated])
+	player.stand_up()
+	await ticks(30)
+	check("and gets up again", not mate.seated and mate.global_position.y > 9.0, mate.global_position)
+	await mcp.run("follow", {"on": false})
+	under.arrive(at + Vector3(5.2, 0.05, 11.8), 0.0)
+	mate.jump(at + Vector3(4.2, 0, 11.8))
 	await mcp.run("act", {"how": "dance"})
 	await ticks(10)
 	check("the agent dances", mate.state == "dance", mate.state)

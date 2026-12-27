@@ -350,6 +350,17 @@ func crowd(mesh: Mesh, places: Array, far: float, near := 0.0) -> void:
 	add_child(node)
 
 
+func in_the_way(p: Vector2, kind: int) -> bool:
+	for keep: Vector3 in [Explorer.IDOL, Under.HATCH, Under.TRAP]:
+		if p.distance_to(Vector2(keep.x, keep.z)) < 1.6 + kind * 1.1:
+			return true
+	if kind > 0:
+		for i in Explorer.ROUTE.size() - 1:
+			if Geometry2D.get_closest_point_to_segment(p, Explorer.ROUTE[i], Explorer.ROUTE[i + 1]).distance_to(p) < 0.6 + kind * 0.9:
+				return true
+	return false
+
+
 func undergrowth() -> void:
 	var tuft := ArrayMesh.new()
 	var tool := SurfaceTool.new()
@@ -386,7 +397,9 @@ func undergrowth() -> void:
 		var block := Vector3i(int(floorf(x / 24.0)), int(floorf(y / 24.0)), kind)
 		if not lots.has(block):
 			lots[block] = []
-		lots[block].append(Transform3D(Basis(Vector3.UP, random.randf() * TAU).scaled(Vector3.ONE * random.randf_range(0.6, 1.35)), spot(x, y) - Vector3(0, 0.05, 0)))
+		var plant := Transform3D(Basis(Vector3.UP, random.randf() * TAU).scaled(Vector3.ONE * random.randf_range(0.6, 1.35)), spot(x, y) - Vector3(0, 0.05, 0))
+		if not in_the_way(Vector2(x, -y), kind):
+			lots[block].append(plant)
 	for block: Vector3i in lots:
 		crowd([tuft, bush, log][block.z], lots[block], [44.0, 60.0, 0.0][block.z])
 

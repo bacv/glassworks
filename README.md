@@ -135,7 +135,7 @@ After changing rooms, run `godot --headless --path game --fixed-fps 60 -- --run=
 | `godot --headless --path game --fixed-fps 60 -- --run=fun` | spray widths, the jogger, pigeons, the bell, waving, and what counts for achievements |
 | `godot --headless --path game --max-fps 60 -- --run=chatter` | voices, speech bubbles, echo and steps of others; needs real time, so never `--fixed-fps` |
 | `godot --headless --path game --fixed-fps 60 -- --run=dig` | the tunnel, its rooms and secret, rods, furballs, the beam plate, the arcade machine, glass animals, and the agent down there |
-| `godot --headless --path game --fixed-fps 60 -- --run=games` | ball and goal, radio, dancing, whistle, swing, phone, slab and the blue box |
+| `godot --headless --path game --fixed-fps 60 -- --run=games` | football pitch and matches, pigeon loft, the explorer and the golden owl, radio, dancing, whistle, swing, phone, slab and the blue box |
 | `godot --headless --path game --fixed-fps 60 -- --run=carnival` | mine cart, crystal cave and its tune, cardboard boxes, flying plates, rockets, big heads |
 | `GLASSWORKS_MOUTH=<voice folder> godot --headless --path game --max-fps 60 -- --run=hush` | others move their legs whenever they move, and the natural voice comes back after a crash, a hang or a slow spell |
 | `godot --headless --path game --fixed-fps 60 -- --run=voyage` | the way to the dunes and back, seats and ladder there, and the agent on the same way |

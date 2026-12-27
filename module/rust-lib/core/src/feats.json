@@ -18,7 +18,8 @@
     {"id": "goals", "label": "Goals scored"},
     {"id": "plates", "label": "Plates shot"},
     {"id": "laps", "label": "Laps in the mine cart"},
-    {"id": "races", "label": "Light cycle races won"}
+    {"id": "races", "label": "Light cycle races won"},
+    {"id": "matches", "label": "Football matches won"}
   ],
   "feats": [
     {"id": "oops", "name": "Oops", "text": "Break your first piece of glass", "stat": "glass", "goal": 1},
@@ -32,7 +33,8 @@
     {"id": "marathon", "name": "Marathon", "text": "Walk 42 kilometres", "stat": "walked", "goal": 42000},
     {"id": "tour", "name": "The full tour", "text": "Visit 15 places", "stat": "places", "goal": 15},
     {"id": "reader", "name": "Reads the walls", "text": "Read 10 notes", "stat": "notes", "goal": 10},
-    {"id": "company", "name": "Good company", "text": "Talk to both people who live here", "stat": "people", "goal": 2},
+    {"id": "company", "name": "Good company", "text": "Talk to two people who live here", "stat": "people", "goal": 2},
+    {"id": "table", "name": "Room at the table", "text": "Talk to all three people who live here", "stat": "people", "goal": 3},
     {"id": "digger", "name": "Proof of work", "text": "Work 10 things", "stat": "worked", "goal": 10},
     {"id": "onchain", "name": "On the record", "text": "Pay for a claim on the Logos blockchain", "stat": "claims", "goal": 1},
     {"id": "found", "name": "The heart of the glassworks", "text": "Find the treasure", "stat": "treasures", "goal": 1},
@@ -54,6 +56,7 @@
     {"id": "marksman", "name": "Marksman", "text": "Hit 10 flying plates", "stat": "plates", "goal": 10},
     {"id": "miner", "name": "Runaway cart", "text": "Ride 5 laps in the mine cart", "stat": "laps", "goal": 5},
     {"id": "user", "name": "I fight for the users", "text": "Win a light cycle race", "stat": "races", "goal": 1},
-    {"id": "grid", "name": "End of line", "text": "Win 10 light cycle races", "stat": "races", "goal": 10}
+    {"id": "grid", "name": "End of line", "text": "Win 10 light cycle races", "stat": "races", "goal": 10},
+    {"id": "champion", "name": "Meadow champion", "text": "Win a football match", "stat": "matches", "goal": 1}
   ]
 }

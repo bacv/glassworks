@@ -92,7 +92,10 @@ func early() -> void:
 	await ticks(60 * 2)
 	main.dunes.travel(true)
 	check("sees the other follow to the dunes", await until(func() -> bool: return not other().is_empty() and Dunes.over_there(other().body.global_position), 40.0), other().get("name"))
-	await ticks(60 * 3)
+	await ticks(60 * 6)
+	await race(0)
+	main.toys.put("best", absi(hash(main.under.cycles.winner)) % 99999)
+	await football(true)
 
 
 func late() -> void:
@@ -133,3 +136,35 @@ func late() -> void:
 	main.dunes.travel(true)
 	await ticks(60 * 4)
 	check("meets the other there", main.player.global_position.distance_to(other().body.global_position) < 5.0, other().body.global_position)
+	await race(1)
+	var said := absi(hash(main.under.cycles.winner)) % 99999
+	check("both name the same winner", await until(func() -> bool: return main.toys.value("best") == said, 15.0), [main.toys.value("best"), said, main.under.cycles.winner])
+	await football(false)
+
+
+func race(which: int) -> void:
+	var cycles: Cycles = main.under.cycles
+	main.under.arrive(cycles.to_global(Vector3(which * 1.1, 0.05, 1.2)), 0.0)
+	check("both stand at the light cycles", await until(func() -> bool: return other().body.global_position.distance_to(cycles.global_position) < 4.0, 30.0), other().body.global_position)
+	await ticks(60)
+	if which == 1:
+		await until(func() -> bool: return cycles.phase == "gather", 20.0)
+	cycles.sit_at(which)
+	check("the race starts", await until(func() -> bool: return cycles.phase == "run", 20.0), cycles.phase)
+	check("two riders and one program", cycles.riders.size() == 3 and cycles.riders.has(main.me), cycles.riders.keys())
+	check("the race ends", await until(func() -> bool: return cycles.phase == "over", 60.0), cycles.phase)
+	cycles.stop()
+
+
+func football(kicks: bool) -> void:
+	var play: Play = main.play
+	main.dunes.arrive(false, play.floor_at(Play.START + Vector3(0, 0, 4.0 if kicks else -4.0)) + Vector3(0, 0.05, 0), 0.0)
+	check("both stand on the pitch", await until(func() -> bool: return other().body.global_position.distance_to(Play.START) < 7.0, 30.0), other().body.global_position)
+	var before := play.points(1)
+	if kicks:
+		await ticks(60 * 2)
+		play.at = Play.START + Vector3(7.0, 0.2, 0.3)
+		play.kick(Vector3(9.0, 1.0, 0.0))
+	check("both count one goal", await until(func() -> bool: return play.points(1) == before + 1, 20.0), [before, play.points(1)])
+	await ticks(60 * 5)
+	check("the ball lies in the middle for both", play.at.distance_to(Play.START) < 1.0 and play.points(1) == before + 1, [play.at, play.points(1)])

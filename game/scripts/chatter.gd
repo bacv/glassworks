@@ -150,6 +150,8 @@ func run() -> void:
 		rooms[one[0]] = [snappedf(mine.echo.room_size, 0.01), snappedf(mine.echo.wet, 0.001), Ears.space(mine, mine.global_position)]
 	check("a hall echoes more than an office, the great hall most, the meadow hardly", rooms["office"][0] < rooms["hall"][0] and rooms["hall"][0] < rooms["great hall floor"][0] and rooms["office"][1] > 0.03 and rooms["office"][1] < rooms["great hall floor"][1] and rooms["meadow"][1] < 0.02, rooms)
 	check("each voice has its own room", AudioServer.get_bus_index(player.body.get_node("Speech").voice.speaker.bus) > 0 and AudioServer.bus_count <= 8, AudioServer.bus_count)
+	main.jogger.forced = 9999.0
+	main.explorer.forced = 9999.0
 	player.place(Vector3(3.0, 0.1, 3.0), 0.0)
 	await get_tree().create_timer(0.4).timeout
 	var before: int = main.ears.steps_of_others
