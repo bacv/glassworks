@@ -128,8 +128,6 @@ func _process(delta: float) -> void:
 	if not eye:
 		return
 	var people: Array = main.folk.bodies()
-	if main.jogger.form:
-		people.append(main.jogger.form)
 	for one in all:
 		var node: Node3D = one.node
 		node.visible = one.state != "gone" and eye.global_position.distance_to(node.position) < SEEN

@@ -4,8 +4,8 @@ extends Node
 const SPRINGS := {
 	"BustL": {"part": "Torso", "centre": Vector3(0.072, 0.232, 0.092), "radius": Vector3(0.155, 0.175, 0.180), "out": Vector3(0.12, -0.05, 1.0), "pace": 17.0, "loose": 0.16},
 	"BustR": {"part": "Torso", "centre": Vector3(-0.072, 0.232, 0.092), "radius": Vector3(0.155, 0.175, 0.180), "out": Vector3(-0.12, -0.05, 1.0), "pace": 16.2, "loose": 0.16},
-	"RearL": {"part": "Pelvis", "centre": Vector3(0.078, -0.070, -0.078), "radius": Vector3(0.160, 0.180, 0.180), "out": Vector3(0.15, 0.0, -1.0), "pace": 19.5, "loose": 0.19},
-	"RearR": {"part": "Pelvis", "centre": Vector3(-0.078, -0.070, -0.078), "radius": Vector3(0.160, 0.180, 0.180), "out": Vector3(-0.15, 0.0, -1.0), "pace": 18.6, "loose": 0.19},
+	"RearL": {"part": "Pelvis", "centre": Vector3(0.086, -0.070, -0.082), "radius": Vector3(0.160, 0.180, 0.180), "out": Vector3(0.15, 0.0, -1.0), "pace": 19.5, "loose": 0.19},
+	"RearR": {"part": "Pelvis", "centre": Vector3(-0.086, -0.070, -0.082), "radius": Vector3(0.160, 0.180, 0.180), "out": Vector3(-0.15, 0.0, -1.0), "pace": 18.6, "loose": 0.19},
 }
 const GATES := {"Torso": Vector3(0.02, 0.10, 1.0), "Pelvis": Vector3(-0.01, 0.075, -1.0)}
 const TAIL: Array[Vector3] = [Vector3(0, 0.212, -0.098), Vector3(0, 0.222, -0.140), Vector3(0, 0.185, -0.180), Vector3(0, 0.120, -0.196), Vector3(0, 0.045, -0.200), Vector3(0, -0.030, -0.198), Vector3(0, -0.105, -0.192), Vector3(0, -0.175, -0.182)]
@@ -15,8 +15,9 @@ const LONGEST := 0.1
 const HARDEST := 160.0
 const FARTHEST := 0.130
 const EXTREME := 3.5
+const USUAL := 1.2
 
-@export_range(0.0, 6.0, 0.1) var strength := EXTREME
+@export_range(0.0, 6.0, 0.1) var strength := USUAL
 
 var parts := {}
 var skins := {}

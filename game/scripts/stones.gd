@@ -272,9 +272,8 @@ func hear(raw: Variant, from := "") -> void:
 				main.feats.tell(main.crew.people[from].name, raw)
 			return
 		"look":
-			var strength: Variant = raw.get("j")
-			if main.crew.people.has(from) and raw.get("w") is bool and (strength is float or strength is int) and is_finite(strength):
-				main.dress(main.crew.people[from].body, raw.w, strength)
+			if main.crew.people.has(from) and raw.get("w") is bool:
+				main.dress(main.crew.people[from].body, raw.w)
 			return
 		"line":
 			main.folk.hear(raw)

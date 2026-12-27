@@ -27,7 +27,7 @@ func dress() -> void:
 
 
 func look() -> Dictionary:
-	return {"k": "look", "w": main.settings.values.woman, "j": snappedf(main.settings.values.jiggle, 0.05)}
+	return {"k": "look", "w": main.settings.values.woman, "j": Springs.USUAL}
 
 
 func note(raw: Dictionary) -> void:

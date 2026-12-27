@@ -40,7 +40,7 @@
     {"id": "onchain", "name": "On the record", "text": "Pay for a claim on the Logos blockchain", "stat": "claims", "goal": 1},
     {"id": "found", "name": "The heart of the glassworks", "text": "Find the treasure", "stat": "treasures", "goal": 1},
     {"id": "bell", "name": "For whom it tolls", "text": "Hit the bell with a stone", "stat": "bell", "goal": 1},
-    {"id": "friend", "name": "Good morning!", "text": "Wave to the jogger", "stat": "jogger", "goal": 1},
+    {"id": "friend", "name": "No time!", "text": "Wave to the explorer who runs past the factory", "stat": "jogger", "goal": 1},
     {"id": "birds", "name": "Cat among the pigeons", "text": "Startle 20 birds", "stat": "birds", "goal": 20},
     {"id": "below", "name": "Down the rabbit hole", "text": "Find the old tunnel", "stat": "tunnels", "goal": 1},
     {"id": "duel", "name": "An elegant tool", "text": "Cross glowing rods with another player", "stat": "duels", "goal": 1},

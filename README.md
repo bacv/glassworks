@@ -49,7 +49,7 @@ not learn each other's address. Everybody needs the same server and version 0.4.
 With a private network such as WireGuard between you, no server is needed: enter the address of one friend instead. One is enough, because players
 tell each other about the others on that network. The firewall must let UDP ports 47806 to 47813 in.
 
-In the menu, "Play as a woman" changes your body for everybody who sees you, and "Jiggle" sets how much it moves: 1 is natural, 3.5 is a lot.
+Somewhere in the old tunnel is a hidden button that changes your body for everybody who sees you, and changes it back.
 
 The page then says "Game server: connected", and the menu in the game says to how many players the connection is fast. Chat and claims
 always go over Logos.
@@ -137,7 +137,7 @@ After changing rooms, run `godot --headless --path game --fixed-fps 60 -- --run=
 | `godot --headless --path game --fixed-fps 60 -- --run=escort` | the agent follows another player by name, also up a ladder, and hears who comes and leaves |
 | `godot --headless --path game --fixed-fps 60 -- --run=acts` | sitting, breaking chairs, painting, talking to Lena, and what other players hear of it |
 | `godot --headless --path game --fixed-fps 60 -- --run=ware` | bottles and other glass: pick up, put down, throw, break, and what other players hear of it |
-| `godot --headless --path game --fixed-fps 60 -- --run=fun` | spray widths, the jogger, pigeons, the bell, waving, and what counts for achievements |
+| `godot --headless --path game --fixed-fps 60 -- --run=fun` | spray widths, the explorer, pigeons, the bell, waving, and what counts for achievements |
 | `godot --headless --path game --max-fps 60 -- --run=chatter` | voices, speech bubbles, echo and steps of others; needs real time, so never `--fixed-fps` |
 | `tools/under.py build DIR`, `tools/under_light.py blank DIR game/tunnel`, `--run=survey --out=DIR`, `tools/under_light.py bake DIR game/tunnel`, `--run=survey --pack=1` | rebuild the tunnel after a change to `game/tunnel/plan.json` or its lamps, about two minutes |
 | `godot --headless --path game --fixed-fps 60 -- --run=dig` | the tunnel, every room reached on foot, its secret, rods, furballs, the beam plate, the arcade machine, glass animals, and the agent down there |

@@ -105,6 +105,7 @@ func run() -> void:
 	for i in mg.about.lines.size():
 		told += main.folk.line("mg", i)
 	check("he tells about the swimmers and the game", "probability guy" in told and "crazy Korean" in told and "UNO" in told, told.left(80))
+	check("he does not say his name", not "MG" in told and not mg.about.after.any(func(text: String) -> bool: return "MG" in text), "")
 	main.folk.talk("mg")
 	check("he speaks", mg.told == 1, mg.told)
 	check("two people swim far out, where nobody can follow", main.beach.swimmers.size() == 2 and main.beach.swimmers.all(func(one: Dictionary) -> bool: return one.body.global_position.z < player.edge.position.y - 8.0 and absf(one.body.global_position.y) < 0.6), main.beach.swimmers.map(func(one: Dictionary) -> Vector3: return one.body.global_position))

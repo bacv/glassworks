@@ -333,8 +333,6 @@ func look(reach: float) -> String:
 		out.append("The football is %s, at %.1f,%.1f,%.1f. The use tool with 'ball' kicks it from close by." % [bearing(main.play.at), main.play.at.x, main.play.at.y, main.play.at.z])
 	if main.explorer.form and main.explorer.form.global_position.distance_to(mate.global_position) < 60.0:
 		out.append("An explorer with a long braid runs past, %s." % bearing(main.explorer.form.global_position))
-	if main.jogger.form and main.jogger.form.global_position.distance_to(mate.global_position) < 40.0:
-		out.append("The jogger runs along the tracks, %s." % bearing(main.jogger.form.global_position))
 	if useful:
 		var said := {}
 		for one in useful:

@@ -26,7 +26,6 @@ var folk: Folk
 var feats: Feats
 var birds: Birds
 var bell: Bell
-var jogger: Jogger
 var toys: Toys
 var locks: Locks
 var rods: Rods
@@ -162,9 +161,6 @@ func _ready() -> void:
 	bell = Bell.new()
 	bell.main = self
 	add_child(bell)
-	jogger = Jogger.new()
-	jogger.main = self
-	add_child(jogger)
 	birds = Birds.new()
 	birds.main = self
 	add_child(birds)
@@ -208,7 +204,6 @@ func _ready() -> void:
 	settings.values.quality = ["automatic", "low", "medium", "high"].find(argument("quality", "high")) if argument("quality") or argument("shots") else settings.values.quality
 	settings.values.agent = settings.values.agent or argument("agent") != "" and argument("agent").get_slice(":", 1) in [argument("role"), argument("agent")]
 	settings.values.woman = settings.values.woman or argument("body") == "woman"
-	settings.values.jiggle = argument("jiggle", str(settings.values.jiggle)).to_float()
 	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
 	settings.announce()
 	var helper := "studio" if argument("shots") else argument("run")
@@ -252,8 +247,8 @@ func on_setting(key: String, value: Variant) -> void:
 			set_ps1(value)
 		"agent":
 			open_door(value)
-		"woman", "jiggle":
-			dress(player.body, settings.values.woman, settings.values.jiggle)
+		"woman":
+			dress(player.body, settings.values.woman)
 			replay.dress()
 		"mouse":
 			player.turning = value
@@ -266,11 +261,9 @@ func on_setting(key: String, value: Variant) -> void:
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if value else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
-func dress(body: Body, woman: bool, strength: float) -> void:
+func dress(body: Body, woman: bool) -> void:
 	if woman != (body.jiggle != null):
 		body.wear(woman)
-	if body.jiggle:
-		body.jiggle.strength = clampf(strength, 0.0, 6.0)
 
 
 func open_door(on: bool) -> void:
@@ -569,7 +562,6 @@ func wave() -> void:
 
 
 func greet(at: Vector3, mine: bool) -> void:
-	jogger.greeted(at, mine)
 	explorer.greeted(at, mine)
 	for one: Dictionary in folk.cast.values():
 		if one.form.visible and one.form.global_position.distance_to(at) < 9.0:

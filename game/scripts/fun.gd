@@ -43,33 +43,16 @@ func run() -> void:
 		wrong.w = bad
 		check("a wrong width is refused", not paint.sound(wrong), str(bad).left(40))
 	paint.held = -1
-	var jogger: Jogger = main.jogger
-	var held := 0
-	for i in 200:
-		var x := lerpf(Jogger.FROM, Jogger.TO, i / 199.0)
-		var ground: Dictionary = main.player.cast(Vector3(x, 1.3, Jogger.LANE), Vector3(x, -1.5, Jogger.LANE))
-		if ground.is_empty() or not [0.0, 1.0, -1.0, 2.0].any(func(option: float) -> bool: return jogger.clear(x, 1.0, option * Jogger.ASIDE)):
-			held += 1
-			print("in the way at ", x)
-	check("nothing stands in the jogger's way", held == 0, held)
-	check("she comes and goes", Jogger.at_time(Jogger.EVERY * 5.0 + 10.0)[1] == 10.0 * Jogger.PACE and Jogger.at_time(Jogger.EVERY * 6.0 - 5.0)[1] < 0.0, Jogger.EVERY)
-	await stand(Vector3(0.0, 0.1, Jogger.LANE), 0.0)
-	jogger.forced = 40.0
-	await ticks(60)
-	check("she runs along the tracks", jogger.form != null and jogger.form.jiggle != null, jogger.along)
-	var close := INF
-	for i in 60 * 14:
-		await get_tree().physics_frame
-		if jogger.form:
-			close = minf(close, Vector2(jogger.form.position.x - main.player.global_position.x, jogger.form.position.z - main.player.global_position.z).length())
-		if i == 60 * 5:
-			main.wave()
-	check("she runs round a player", close > 0.5 and close < 2.0, close)
-	check("she says something", jogger.said and jogger.pushed, jogger.pushed)
-	jogger.forced = 500.0
+	var explorer: Explorer = main.explorer
+	var ahead := explorer.line.sample_baked(156.0)
+	await stand(Vector3(ahead.x, 0.3, ahead.y) + Vector3(-1.6, 0, 0), 0.0)
+	explorer.forced = 150.0
+	await ticks(30)
+	check("the explorer runs past at the usual strength", explorer.form != null and is_equal_approx(explorer.form.jiggle.strength, Springs.USUAL), explorer.along)
+	main.wave()
 	await ticks(5)
-	check("she is gone afterwards", jogger.form == null, jogger.along)
-	jogger.forced = -1.0
+	explorer.forced = -1.0
+	check("nobody else runs through the yard", not "jogger" in main, "")
 	var birds: Birds = main.birds
 	check("pigeons sit in the yard", birds.all.size() >= 24, birds.all.size())
 	await stand(Birds.FLOCKS[0] + Vector3(0.5, 0.1, 0.5), 0.0)
@@ -126,11 +109,5 @@ func pictures(folder: String) -> void:
 		main.paint.finish()
 	main.paint.held = -1
 	await shot(folder, "spray", Vector3(8.0, 0.8, z + 1.7), Vector3(8.0, 0.65, z))
-	await stand(Vector3(2.0, 0.1, 20.6), 0.0)
-	main.jogger.forced = 61.0
-	await ticks(30)
-	var at: Vector3 = main.jogger.form.position
-	await shot(folder, "jogger", at + Vector3(4.6, 1.5, 1.9), at + Vector3(1.2, 1.0, 0))
-	main.jogger.forced = -1.0
 	await shot(folder, "birds", Birds.FLOCKS[4] + Vector3(2.2, 0.9, 1.3), Birds.FLOCKS[4] + Vector3(0, 0.1, 0))
 	get_tree().quit()

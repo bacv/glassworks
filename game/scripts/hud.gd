@@ -244,8 +244,6 @@ func build_menu() -> void:
 	setting(grid, "speech", "Read chat aloud", switch("speech"))
 	setting(grid, "mouse", "Mouse speed", slider("mouse", 0.3, 2.5))
 	setting(grid, "fullscreen", "Full screen (F11)", switch("fullscreen"))
-	setting(grid, "woman", "Play as a woman", switch("woman"))
-	setting(grid, "jiggle", "Jiggle", slider("jiggle", 0.0, 6.0))
 	setting(grid, "ps1", "Old console look", switch("ps1"))
 	setting(grid, "agent", "Let my AI agent join me (MCP)", switch("agent"))
 	settings.changed.connect(show_setting)
@@ -318,6 +316,8 @@ func switch(key: String) -> CheckButton:
 
 
 func show_setting(key: String, value: Variant) -> void:
+	if not controls.has(key):
+		return
 	var control: Control = controls[key]
 	if control is OptionButton:
 		control.select(value)

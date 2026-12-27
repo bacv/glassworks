@@ -223,6 +223,8 @@ func animate(state: String, speed: float, delta: float) -> void:
 	for part: String in parts:
 		var target: Vector3 = pose.get(part, Vector3.ZERO)
 		var node: Node3D = parts[part]
+		if jiggle and state != "climb" and part.begins_with("UpperArm"):
+			target.z += 0.09 if part.ends_with("L") else -0.09
 		node.rotation = node.rotation.lerp(target, blend)
 	var pelvis: Node3D = parts["Pelvis"]
 	pelvis.position.y = lerpf(pelvis.position.y, rest["Pelvis"].y + drop, blend)

@@ -758,6 +758,13 @@ func secret(toys: Toys, wood: Material, dark: Material, steel: Material) -> void
 		for k in 5:
 			Toys.box(room, Vector3(28.66, 0.35 + i * 0.33, 20.35 + k * 0.1), Vector3(0.01, 0.03, 0.03), toys.glow([Color(0.3, 1.0, 0.4), Color(1.0, 0.6, 0.2)][(i * k) % 2], 1.6))
 	Toys.solid(room, Vector3(28.35, 1.1, 20.6), Vector3(0.6, 2.2, 0.8))
+	var back := Vector3(28.38, 0.98, 21.0)
+	var plate := Toys.box(room, back, Vector3(0.09, 0.09, 0.012), dark)
+	var knob := Toys.tube(room, back + Vector3(0, 0, 0.012), 0.019, 0.02, toys.glow(Color(0.85, 0.12, 0.10), 0.9))
+	knob.rotation.x = PI / 2.0
+	for node: Node3D in [plate, knob]:
+		node.add_to_group("unbaked")
+	toys.spot(room.to_global(back), func() -> String: return "Press the hidden button" if room.to_local(main.player.global_position).z > back.z else "", swap.bind(knob), 1.5)
 
 
 func frozen() -> void:
@@ -783,6 +790,14 @@ func frozen() -> void:
 		main.ears.knock("metal", room.to_global(Vector3(0, 1.4, 0.2)), 5.0)
 		main.hud.announce("Hollow. Did something say \"I know\"?")
 		main.feats.mark("eggs", "frozen"), 1.9)
+
+
+func swap(knob: Node3D) -> void:
+	main.settings.put("woman", not main.settings.values.woman)
+	main.ears.at("squeak", knob.global_position, -10.0)
+	main.toys.sparkle(main.player.global_position + Vector3(0, 1.0, 0), Color(1.0, 0.75, 0.45), 40, 0.7, 1.0)
+	main.hud.announce("Something clicks, and you feel like a new person.")
+	main.feats.mark("eggs", "button")
 
 
 func push() -> void:

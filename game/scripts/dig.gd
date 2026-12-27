@@ -284,6 +284,7 @@ func run() -> void:
 	under.arrive(Under.WEST, 0.0)
 	await ticks(60)
 	check("it follows into the tunnel", Under.below(mate.global_position) and mate.global_position.distance_to(player.global_position) < 4.0, mate.global_position)
+	await hidden_button()
 	print("DIG %s" % ("OK" if failures == 0 else "FAILED %d" % failures))
 	get_tree().quit(1 if failures else 0)
 
@@ -338,6 +339,7 @@ func pictures(folder: String) -> void:
 		["beam", beam.transform * Vector3(19.0, 2.0, 14.8), beam.transform * Vector3(23.2, 1.2, 19.8), beam.transform * Vector3(22.5, 0.2, 19.6)],
 		["furs", store.transform * Vector3(22.9, 1.7, 8.4), store.transform * Vector3(19.8, 0.4, 4.4), store.transform * Vector3(22.8, 0.05, 6.4)],
 		["museum", museum.transform * Vector3(34.6, 1.7, 5.6), museum.transform * Vector3(33.8, 1.3, 2.2), museum.transform * Vector3(31.2, 0.05, 4.8)],
+		["button", secret.transform * Vector3(29.1, 1.35, 21.8), secret.transform * Vector3(28.38, 0.98, 21.0), secret.transform * Vector3(32.6, 0.05, 20.6)],
 		["secret", secret.transform * Vector3(33.6, 1.75, 17.9), secret.transform * Vector3(30.8, 1.0, 21.3), secret.transform * Vector3(32.6, 0.05, 20.6)],
 	]:
 		if wanted and not one[0] in wanted.split(","):
@@ -353,6 +355,23 @@ func pictures(folder: String) -> void:
 		await ticks(20)
 		await shot(folder, one[0], at + one[1], at + one[2])
 	get_tree().quit()
+
+
+func hidden_button() -> void:
+	var room: Node3D = main.under.rooms.secret
+	var button := room.to_global(Vector3(28.38, 0.98, 21.0))
+	var was: bool = main.settings.values.woman
+	main.toys.put("wall", 1)
+	check("the menu does not offer another body", not main.hud.menu.find_children("*", "Label", true, false).any(func(one: Label) -> bool: return "woman" in one.text or "Jiggle" in one.text), "")
+	check("the button is not offered from the front", not await offered("hidden button", button, room.to_global(Vector3(29.6, 0.1, 19.9))), main.use.words())
+	check("the button behind the machine is found", await offered("hidden button", button, room.to_global(Vector3(28.7, 0.1, 21.55))), main.use.words())
+	main.use.use()
+	await ticks(3)
+	check("it changes the body", main.settings.values.woman != was and (main.player.body.jiggle != null) != was, main.settings.values.woman)
+	main.use.look()
+	main.use.use()
+	await ticks(3)
+	check("and back", main.settings.values.woman == was and (main.player.body.jiggle != null) == was, main.settings.values.woman)
 
 
 func shot(folder: String, called: String, eye: Vector3, at: Vector3) -> void:

@@ -110,7 +110,6 @@ func arrive() -> void:
 	for part: MeshInstance3D in form.parts.values():
 		part.material_override.set_shader_parameter("shirt", Vector3(0.10, 0.52, 0.55))
 		part.material_override.set_shader_parameter("trousers", Vector3(1.5, 1.05, 0.75))
-	form.jiggle.strength = 1.6
 	add_child(form)
 	mouth = Node3D.new()
 	form.add_child(mouth)
@@ -129,7 +128,7 @@ func arrive() -> void:
 	Toys.box(form.parts["Torso"], Vector3(0, 0.27, -0.17), Vector3(0.24, 0.28, 0.12), canvas)
 	Toys.box(form.parts["Torso"], Vector3(0, 0.40, -0.18), Vector3(0.26, 0.05, 0.14), leather)
 	for part: String in ["ThighL", "ThighR"]:
-		var out := 0.085 if part == "ThighL" else -0.085
+		var out := 0.095 if part == "ThighL" else -0.095
 		Toys.box(form.parts[part], Vector3(out, -0.16, 0), Vector3(0.035, 0.17, 0.09), leather)
 		Toys.box(form.parts[part], Vector3(out * 0.5, -0.20, 0), Vector3(0.13, 0.025, 0.15), leather)
 
@@ -152,6 +151,8 @@ func greeted(by: Vector3, mine: bool) -> void:
 	if not form or not form.visible or by.distance_to(form.global_position) > 20.0:
 		return
 	form.waving = 2.2
+	if mine:
+		main.feats.mark("jogger", "waved")
 	if mine and by.distance_to(form.global_position) < HEAR:
 		say("No time! Follow the river!")
 

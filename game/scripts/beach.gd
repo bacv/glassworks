@@ -10,8 +10,8 @@ var swimmers: Array[Dictionary] = []
 var time := 0.0
 
 
-static func undress(body: Body, shorts: Color, hair: Color) -> void:
-	var bare: Node3D = load("res://world/actor_bare.glb").instantiate()
+static func undress(body: Body, shorts: Color, hair: Color, model := "actor_bare") -> void:
+	var bare: Node3D = load("res://world/%s.glb" % model).instantiate()
 	for from: MeshInstance3D in bare.find_children("*", "MeshInstance3D", true, false):
 		var arrays := from.mesh.surface_get_arrays(0)
 		var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
@@ -25,13 +25,15 @@ static func undress(body: Body, shorts: Color, hair: Color) -> void:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var node: MeshInstance3D = body.parts[String(from.name)]
 		node.mesh = mesh
+		if String(from.name).begins_with("UpperArm"):
+			node.position = from.position
 		(node.material_override as ShaderMaterial).set_shader_parameter("cloth", 0.0)
 	bare.free()
 
 
 func settle(form: Body) -> void:
 	var shorts := Color(0.02, 0.10, 0.27)
-	undress(form, shorts, Color(0.10, 0.07, 0.05))
+	undress(form, shorts, Color(0.012, 0.011, 0.013), "actor_mg")
 	towel(form.parts["Torso"])
 	for x: float in [-0.036, 0.036]:
 		Toys.box(form.parts["Head"], Vector3(x, 0.128, 0.106), Vector3(0.052, 0.034, 0.012), main.toys.paint(Color(0.015, 0.015, 0.02)))
@@ -71,6 +73,7 @@ func towel(torso: Node3D) -> void:
 	var node := MeshInstance3D.new()
 	node.mesh = tool.commit()
 	node.material_override = main.hunt.paint(Color.WHITE)
+	node.scale.x = 0.88
 	torso.add_child(node)
 
 
