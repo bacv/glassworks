@@ -1,0 +1,32 @@
+name: bench
+
+on:
+  push:
+    branches: [bench]
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Measure
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/x"
+          cd "$RUNNER_TEMP/x"
+          source="$(cat "$GITHUB_WORKSPACE/.github/bench-source")"
+          curl -sL -o core.lgx "$source"
+          tar -xzf core.lgx && rm core.lgx
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          python3 "$GITHUB_WORKSPACE/.github/bench.py" "$RUNNER_TEMP/x"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench
+          path: ${{ runner.temp }}/x/out/
+          retention-days: 3
