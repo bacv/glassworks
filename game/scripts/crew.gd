@@ -235,6 +235,11 @@ func walk(one: Dictionary, delta: float) -> void:
 			speed = 0.0
 			state = state if state != "air" else "ground"
 	var gap: float = one.body.position.distance_to(at)
+	var was: Vector3 = one.body.position
 	one.body.position = at if gap > 4.0 else one.body.position.move_toward(at, clampf(gap * 10.0, 4.0, 7.0) * delta)
 	one.body.rotation.y = lerp_angle(one.body.rotation.y, yaw, 1.0 - exp(-delta * 20.0))
+	if state == "ground" and gap <= 4.0 and delta > 0.0:
+		var moved: Vector3 = one.body.position - was
+		one.pace = lerpf(one.get("pace", 0.0), Vector2(moved.x, moved.z).length() / delta, 1.0 - exp(-delta * 12.0))
+		speed = maxf(speed, one.pace) if one.pace > 0.4 else 0.0
 	one.body.animate(state, speed, delta)

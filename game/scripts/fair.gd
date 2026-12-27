@@ -1,7 +1,7 @@
 class_name Fair
 extends Node3D
 
-const BOXES := [Vector3(27.0, 0, -3.2), Vector3(-590.2, 0, 19.2), Vector3(-36.8, 0, -73.6)]
+const BOXES := [Vector3(27.0, 0, -3.2), Vector3(-587.7, 0, 15.2), Vector3(-36.8, 0, -73.6)]
 const THROWER := Vector3(-6.0, 0, 20.6)
 const PLATES := 5
 const FUSE := Vector3(17.5, 0, 20.4)

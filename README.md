@@ -137,6 +137,7 @@ After changing rooms, run `godot --headless --path game --fixed-fps 60 -- --run=
 | `godot --headless --path game --fixed-fps 60 -- --run=dig` | the tunnel, its rooms and secret, rods, furballs, the beam plate, the arcade machine, glass animals, and the agent down there |
 | `godot --headless --path game --fixed-fps 60 -- --run=games` | ball and goal, radio, dancing, whistle, swing, phone, slab and the blue box |
 | `godot --headless --path game --fixed-fps 60 -- --run=carnival` | mine cart, crystal cave and its tune, cardboard boxes, flying plates, rockets, big heads |
+| `GLASSWORKS_MOUTH=<voice folder> godot --headless --path game --max-fps 60 -- --run=hush` | others move their legs whenever they move, and the natural voice comes back after a crash, a hang or a slow spell |
 | `godot --headless --path game --fixed-fps 60 -- --run=voyage` | the way to the dunes and back, seats and ladder there, and the agent on the same way |
 | `tools/pair.sh` | two players on one machine: chairs, paint, sitting, Lena and the dunes as the other one sees them |
 | `godot --path game -- --run=hands` | plays with real key presses and mouse moves, needs a display |

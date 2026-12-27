@@ -265,7 +265,7 @@ func run(called: String, a: Dictionary) -> Dictionary:
 			if text.is_empty():
 				return words("Say what?", true)
 			mate.say(text)
-			return words("You said it. " + ("Voice: %s." % mate.voice.tool.get_file() if mate.voice.tool else "No speech program found, so you mumble; the words are in the chat."))
+			return words("You said it. " + ("Voice: Kokoro." if Mouth.ready_to_speak() else "Voice: %s." % mate.voice.tool.get_file() if mate.voice.tool else "No speech program found, so you mumble; the words are in the chat."))
 		"listen":
 			var end := Time.get_ticks_msec() + clampf(float(a.get("seconds", 20.0)), 0.0, 50.0) * 1000.0
 			while mate.events.is_empty() and Time.get_ticks_msec() < end:

@@ -17,7 +17,8 @@
     {"id": "strokes", "label": "Furballs stroked"},
     {"id": "goals", "label": "Goals scored"},
     {"id": "plates", "label": "Plates shot"},
-    {"id": "laps", "label": "Laps in the mine cart"}
+    {"id": "laps", "label": "Laps in the mine cart"},
+    {"id": "races", "label": "Light cycle races won"}
   ],
   "feats": [
     {"id": "oops", "name": "Oops", "text": "Break your first piece of glass", "stat": "glass", "goal": 1},
@@ -51,6 +52,8 @@
     {"id": "playtime", "name": "Playtime", "text": "Try the arcade, the whistle, the swing and a dance", "stat": "toys", "goal": 4},
     {"id": "hatched", "name": "All the eggs", "text": "Find 10 easter eggs", "stat": "eggs", "goal": 10},
     {"id": "marksman", "name": "Marksman", "text": "Hit 10 flying plates", "stat": "plates", "goal": 10},
-    {"id": "miner", "name": "Runaway cart", "text": "Ride 5 laps in the mine cart", "stat": "laps", "goal": 5}
+    {"id": "miner", "name": "Runaway cart", "text": "Ride 5 laps in the mine cart", "stat": "laps", "goal": 5},
+    {"id": "user", "name": "I fight for the users", "text": "Win a light cycle race", "stat": "races", "goal": 1},
+    {"id": "grid", "name": "End of line", "text": "Win 10 light cycle races", "stat": "races", "goal": 10}
   ]
 }

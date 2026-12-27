@@ -99,9 +99,10 @@ func bench() -> Dictionary:
 
 
 func use() -> void:
-	if main.under.arcade.playing:
-		main.under.arcade.stop()
-		return
+	for machine: Arcade in [main.under.arcade, main.under.cycles]:
+		if machine.playing:
+			machine.stop()
+			return
 	look()
 	if now:
 		now.do.call()
@@ -110,7 +111,7 @@ func use() -> void:
 func click(down: bool) -> void:
 	if not down:
 		main.paint.spraying = false
-	elif main.under.arcade.playing:
+	elif main.under.arcade.playing or main.under.cycles.playing:
 		return
 	elif main.rods.held >= 0:
 		main.rods.swing()
@@ -133,6 +134,8 @@ func click(down: bool) -> void:
 
 func words() -> String:
 	var out: PackedStringArray = []
+	if main.under.cycles.playing:
+		return "W A S D   Steer        Space   Race again        E   Leave"
 	if main.under.arcade.playing:
 		return "A and D   Move        Space   Serve        E   Leave"
 	if now:

@@ -20,7 +20,7 @@ func _physics_process(_delta: float) -> void:
 	var at := mate.global_position
 	if last.is_finite():
 		var step := at - last
-		if step.length() > 5.0 / 60.0:
+		if step.length() > (Mate.HURRY + 0.2) / 60.0:
 			note("jumped %.2f m in a frame" % step.length(), at)
 		if mate.state == "ground":
 			if Vector2(step.x, step.z).length() > 0.005:

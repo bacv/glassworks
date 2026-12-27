@@ -71,6 +71,40 @@ func run() -> void:
 	check("four notes are not enough", cave.party == 0.0, cave.party)
 	cave.strike(1)
 	check("the fifth is answered", cave.party > 0.0, cave.party)
+	var cycles: Cycles = under.cycles
+	for x: float in [0.0, 1.1]:
+		var seat := cycles.to_global(Vector3(x, 0.05, 1.1))
+		check("a light cycle seat is free, %.1f" % x, await offered("light cycle", cycles.to_global(Vector3(x, 1.25, 0.2)), seat), main.use.words())
+	main.stones.news.clear()
+	main.use.use()
+	check("a race gathers", cycles.playing and cycles.phase == "gather" and cycles.joined == [main.me], [cycles.phase, cycles.joined])
+	await ticks(60 * 8)
+	check("programs fill the grid", cycles.phase == "run" and cycles.riders.size() == 3 and main.stones.news.any(func(raw: Dictionary) -> bool: return raw.get("do") == "go"), [cycles.phase, cycles.riders.size()])
+	cycles.steer(main.me, Vector2i(0, 1))
+	await ticks(10)
+	check("one can steer", not cycles.riders.has(main.me) or not cycles.riders[main.me].alive or cycles.riders[main.me].way == Vector2i(0, 1), cycles.riders[main.me].way)
+	for i in 60 * 40:
+		if cycles.phase != "run":
+			break
+		await get_tree().physics_frame
+	check("a race ends with a winner", cycles.phase == "over" and cycles.riders.has(cycles.winner), [cycles.phase, cycles.winner])
+	cycles.stop()
+	await ticks(60 * 6)
+	main.stones.hear({"k": "cycle", "do": "join", "left": 5.0}, "x")
+	check("a friend's race can be joined", cycles.phase == "gather" and cycles.host == "x", [cycles.phase, cycles.host])
+	cycles.sit_at(0)
+	main.stones.hear({"k": "cycle", "do": "go", "ids": ["x", main.me]}, "x")
+	check("the friend starts it", cycles.phase == "run" and cycles.host == "x" and cycles.riders.size() == 2, cycles.riders.size())
+	await ticks(100)
+	main.stones.hear({"k": "cycle", "do": "turn", "c": [16.0, 26.0], "d": [0.0, 1.0]}, "x")
+	check("and turns", cycles.riders.x.way == Vector2i(0, 1), cycles.riders.x.trail[-1])
+	for bad: Variant in [{"do": "turn"}, {"do": "turn", "c": [1], "d": 3}, {"do": "turn", "c": ["a", 2], "d": [0, 1]}, {"do": "crash", "c": null}, {"do": "go", "ids": [1, 2]}, {"do": "go"}, {}, {"do": "crash", "id": main.me, "c": [2, 2]}, {"do": "turn", "c": [10.0, 26.0], "d": ["a", 1]}]:
+		main.stones.hear(bad.merged({"k": "cycle"}), "x")
+	check("nonsense does not end it", cycles.phase == "run" and cycles.riders[main.me].alive, cycles.phase)
+	var races: Variant = main.feats.get("counts")
+	main.stones.hear({"k": "cycle", "do": "crash", "c": [16.0, 30.0]}, "x")
+	check("the last one wins", cycles.phase == "over" and cycles.winner == main.me, [cycles.winner, races])
+	cycles.stop()
 	main.toys.put("lamps", 0)
 	await stand(at + Vector3(12.0, 0.05, 11.5), -PI / 2.0)
 	await ticks(10)
@@ -142,6 +176,17 @@ func pictures(folder: String) -> void:
 	await stand(cave.to_global(cave.frame(50.0).origin) + Vector3(0, 0.1, -1.2), 0.0)
 	cave.board()
 	await ticks(20)
+	if wanted == "race":
+		cave.leave()
+		var cycles: Cycles = main.under.cycles
+		await stand(cycles.to_global(Vector3(0.5, 0.05, 1.6)), 0.0)
+		cycles.sit_at(0)
+		while cycles.phase != "run" or cycles.timer > -1.6:
+			await get_tree().physics_frame
+		await shot(folder, "race", cycles.to_global(Vector3(0.0, 1.42, 0.86)), cycles.to_global(Vector3(0.0, 1.36, 0.1)))
+		await shot(folder, "cabinets", cycles.to_global(Vector3(2.2, 1.6, 2.8)), cycles.to_global(Vector3(0.4, 1.2, 0)))
+		get_tree().quit()
+		return
 	if not wanted or wanted == "cave":
 		await shot(folder, "cave", at + Vector3(17.6, 2.1, 25.2), at + Vector3(29.0, 1.1, 29.6))
 		var here := cave.cart.global_position

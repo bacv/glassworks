@@ -245,6 +245,9 @@ func hear(raw: Variant, from := "") -> void:
 			if (to is float or to is int) and to >= 0 and to < Under.TARGETS.size():
 				main.under.beam(int(to))
 			return
+		"cycle":
+			main.under.cycles.hear(raw, from)
+			return
 		"cart", "seat", "chime":
 			main.under.cave.hear(raw, from)
 			return

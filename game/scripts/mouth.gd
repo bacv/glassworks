@@ -3,6 +3,9 @@ extends Node
 
 static var patience := 20.0
 const SLOW := 4.0
+const TRIES := 2
+const CRASHES := 4
+const PAUSE := 60.0
 
 static var one: Mouth
 
@@ -14,7 +17,10 @@ var pipe: FileAccess
 var thread: Thread
 var waiting := {}
 var files := {}
-var held: Array[Array] = []
+var orders := {}
+var crashes := 0
+var missed := 0
+var again := 0.0
 var number := 0
 var slow := 0
 var took := 0.0
@@ -34,12 +40,13 @@ static func ready_to_speak() -> bool:
 
 
 static func hopeful() -> bool:
-	return is_instance_valid(one) and one.state in ["asleep", "loading", "ready"]
+	return is_instance_valid(one) and one.state in ["asleep", "loading", "ready", "restarting"]
 
 
 func give_up(why: String) -> void:
 	state = why
-	held.clear()
+	again = PAUSE
+	orders.clear()
 	for id: int in waiting.keys():
 		answer(id, false)
 
@@ -49,19 +56,39 @@ func _ready() -> void:
 	if folder.is_empty() or not FileAccess.file_exists(folder.path_join("mouth")):
 		give_up("missing")
 		return
+	start()
+
+
+func start() -> void:
+	if thread and thread.is_started():
+		thread.wait_to_finish()
 	state = "loading"
+	slow = 0
+	missed = 0
 	thread = Thread.new()
 	thread.start(work)
 
 
+func _process(delta: float) -> void:
+	if again <= 0.0 or state in ["missing", "ready", "loading"]:
+		return
+	again -= delta
+	if again <= 0.0:
+		if state == "slow":
+			state = "ready"
+			slow = 2
+		else:
+			start()
+
+
 func work() -> void:
 	if not Phonemes.read(folder.path_join("lexicon.txt")):
-		done.call_deferred("broken")
+		ended.call_deferred()
 		return
 	var threads := clampi(OS.get_processor_count() / 2, 1, 4)
 	var made := OS.execute_with_pipe(folder.path_join("mouth"), [folder, str(threads)])
 	if made.is_empty():
-		done.call_deferred("broken")
+		ended.call_deferred()
 		return
 	pid = made.pid
 	pipe = made.stdio
@@ -74,7 +101,20 @@ func work() -> void:
 			break
 		if line:
 			done.call_deferred(line)
-	done.call_deferred("broken")
+	ended.call_deferred()
+
+
+func ended() -> void:
+	if closing:
+		return
+	pid = -1
+	crashes += 1
+	print("The natural voice stopped, time %d." % crashes)
+	if crashes > CRASHES:
+		give_up("broken")
+		return
+	state = "restarting"
+	again = 0.5 * crashes
 
 
 func done(line: String) -> void:
@@ -82,26 +122,26 @@ func done(line: String) -> void:
 	match words[0]:
 		"ready":
 			state = "ready"
-			for one_held in held:
-				if waiting.has(one_held[0]):
-					send.callv(one_held)
-			held.clear()
-		"broken":
-			give_up("broken")
+			for id: int in orders.keys():
+				send(id)
 		"made", "failed":
 			if words.size() < 4:
 				return
 			took = float(words[2])
+			crashes = 0
+			missed = 0
 			var length := float(words[3])
 			spoken += 1
 			slow = slow + 1 if spoken > 1 and took > SLOW and took > length * 2.0 else 0
 			var id := int(words[1])
+			orders.erase(id)
 			answer(id, words[0] == "made")
 			DirAccess.remove_absolute(files.get(id, ""))
 			files.erase(id)
 			if slow >= 3 and state == "ready":
 				print("The natural voice is too slow here: %.1f s for %.1f s of speech." % [took, length])
 				state = "slow"
+				again = PAUSE
 
 
 func answer(id: int, fine: bool) -> void:
@@ -117,20 +157,34 @@ func ask(voice: int, text: String, path: String, call: Callable) -> void:
 	var id := number
 	waiting[id] = call
 	files[id] = path
+	orders[id] = {"voice": voice, "text": text, "path": path, "tries": 0}
 	if state == "ready":
-		send(id, voice, text, path)
-	else:
-		held.append([id, voice, text, path])
-	(Engine.get_main_loop() as SceneTree).create_timer(patience).timeout.connect(func() -> void: answer(id, false))
+		send(id)
+	(Engine.get_main_loop() as SceneTree).create_timer(patience).timeout.connect(late.bind(id))
 
 
-func send(id: int, voice: int, text: String, path: String) -> void:
-	var sounds := Phonemes.of(text)
+func late(id: int) -> void:
+	if not waiting.has(id):
+		return
+	orders.erase(id)
+	answer(id, false)
+	missed += 1
+	if missed >= 2 and state == "ready" and pid > 0:
+		print("The natural voice does not answer. Starting it again.")
+		missed = 0
+		OS.kill(pid)
+
+
+func send(id: int) -> void:
+	var order: Dictionary = orders.get(id, {})
+	var sounds := Phonemes.of(order.text) if order and order.tries < TRIES else ""
 	if sounds.is_empty():
+		orders.erase(id)
 		files.erase(id)
 		answer.call_deferred(id, false)
 		return
-	pipe.store_string("%d\t%d\t%s\t%s\n" % [id, voice, path, sounds])
+	order.tries += 1
+	pipe.store_string("%d\t%d\t%s\t%s\n" % [id, order.voice, order.path, sounds])
 	pipe.flush()
 
 

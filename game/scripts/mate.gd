@@ -5,7 +5,7 @@ signal arrived(how: String)
 
 const NAME := "user://agent.name"
 const PACE := 2.6
-const HURRY := 4.6
+const HURRY := 5.3
 const CLIMB := 1.9
 const SPRING := 3.0
 const DROP := 4.5
@@ -23,6 +23,8 @@ var eye: Camera3D
 var path := PackedVector3Array()
 var along := 0
 var rungs := {}
+const TELL := 0.1
+
 var follows := false
 var riding := false
 var whom := ""
@@ -350,7 +352,7 @@ func _physics_process(delta: float) -> void:
 	var far: float = global_position.distance_to(ahead.at) if follows else 0.0
 	again -= delta
 	if follows and again < 0.0:
-		again = 0.6
+		again = 0.35
 		var to: Vector3 = ahead.foot
 		if to.is_finite() and far > 2.4 and (along >= path.size() or path[-1].distance_to(to) > 1.0):
 			var way := route(to)
@@ -362,7 +364,7 @@ func _physics_process(delta: float) -> void:
 	speed = 0.0
 	var manner := "ground"
 	if along < path.size():
-		var stride := HURRY if far > 7.0 or path_left() > 14.0 else PACE
+		var stride := HURRY if path_left() > 14.0 else lerpf(PACE, HURRY, smoothstep(3.0, 6.5, far))
 		var left := delta
 		while left > 0.0 and along < path.size():
 			var step := path[along] - global_position
@@ -405,7 +407,7 @@ func _physics_process(delta: float) -> void:
 
 func report(delta: float) -> void:
 	since += delta
-	if since > Crew.STEP and main.link:
+	if since > TELL and main.link:
 		since = 0.0
 		var p := body.global_position
 		trail.append([snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), snappedf(body.rotation.y, 0.01), Crew.STATES.find(state), speed])
@@ -424,7 +426,7 @@ func path_left() -> float:
 func share() -> Array:
 	if trail.is_empty():
 		return []
-	var out := [{"k": "mate", "name": called, "path": trail.slice(-7), "times": stamps.slice(-7)}]
+	var out := [{"k": "mate", "name": called, "path": trail.slice(-12), "times": stamps.slice(-12)}]
 	trail = []
 	stamps = []
 	return out

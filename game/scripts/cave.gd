@@ -242,9 +242,9 @@ func grow() -> void:
 		if at.y > 1.0:
 			lean.x += PI
 		spike(self, at, random.randf_range(0.3, 1.1 if at.y < 1.0 else 1.7), random.randf_range(0.06, 0.16), lean, skins[random.randi() % skins.size()])
-	Toys.lamp(self, Vector3(18.0, 3.6, 26.4), Color(0.5, 0.65, 1.0), 1.3, 8.0)
-	Toys.lamp(self, Vector3(35.0, 3.6, 26.4), Color(0.85, 0.55, 1.0), 1.3, 8.0)
-	Toys.lamp(self, Vector3(26.5, 4.2, 25.6), Color(0.45, 1.0, 0.9), 1.0, 8.0)
+	Toys.lamp(self, Vector3(18.0, 3.6, 26.4), Color(0.5, 0.65, 1.0), 3.0, 10.0)
+	Toys.lamp(self, Vector3(35.0, 3.6, 26.4), Color(0.85, 0.55, 1.0), 3.0, 10.0)
+	Toys.lamp(self, Vector3(26.5, 4.2, 25.6), Color(0.45, 1.0, 0.9), 2.4, 10.0)
 	map.scrawl(Vector3(26.5, 1.7, 24.03), 0.0, "we played  4 5 3 1 2\nand something answered", Color(0.95, 0.95, 0.9, 0.8), 0.0055)
 
 

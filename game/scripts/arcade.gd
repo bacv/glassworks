@@ -46,37 +46,57 @@ func _ready() -> void:
 	screen.game = self
 	screen.size = SIZE
 	view.add_child(screen)
+	eye = cabinet(Vector3.ZERO)
+	prepare()
+
+
+func prepare() -> void:
+	main.toys.add("best", 0, 99999, func(_to: int, _loud: bool) -> void: pass)
+	main.toys.spot(global_position + Vector3(0, 1.25, 0.2), "Play the Pane Game", start, 1.9)
+	fresh()
+
+
+func title() -> String:
+	return "PANE GAME"
+
+
+func tone() -> Color:
+	return Color(0.45, 0.12, 0.12)
+
+
+func cabinet(at: Vector3) -> Camera3D:
+	var body := Node3D.new()
+	body.position = at
+	add_child(body)
 	var dark: ShaderMaterial = main.toys.paint(Color(0.12, 0.10, 0.14))
-	var side: ShaderMaterial = main.toys.paint(Color(0.45, 0.12, 0.12))
-	Toys.box(self, Vector3(0, 0.45, 0), Vector3(0.66, 0.9, 0.7), dark)
-	Toys.box(self, Vector3(0, 1.38, -0.12), Vector3(0.66, 1.0, 0.46), dark)
-	Toys.box(self, Vector3(0, 0.96, 0.24), Vector3(0.66, 0.1, 0.26), side)
+	var side: ShaderMaterial = main.toys.paint(tone())
+	Toys.box(body, Vector3(0, 0.45, 0), Vector3(0.66, 0.9, 0.7), dark)
+	Toys.box(body, Vector3(0, 1.38, -0.12), Vector3(0.66, 1.0, 0.46), dark)
+	Toys.box(body, Vector3(0, 0.96, 0.24), Vector3(0.66, 0.1, 0.26), side)
 	for x: float in [-0.35, 0.35]:
-		Toys.box(self, Vector3(x, 0.95, -0.03), Vector3(0.04, 1.9, 0.76), side)
-	Toys.box(self, Vector3(0, 1.82, -0.02), Vector3(0.66, 0.18, 0.62), main.toys.glow(Color(1.0, 0.75, 0.35), 0.9))
-	Toys.words(self, "PANE GAME", Vector3(0, 1.82, 0.295), 0.0019, Color(0.35, 0.05, 0.05))
-	Toys.ball(self, Vector3(-0.15, 1.05, 0.25), Vector3.ONE * 0.05, main.toys.paint(Color(0.8, 0.1, 0.1)))
-	Toys.tube(self, Vector3(-0.15, 1.02, 0.25), 0.008, 0.06, dark)
+		Toys.box(body, Vector3(x, 0.95, -0.03), Vector3(0.04, 1.9, 0.76), side)
+	Toys.box(body, Vector3(0, 1.82, -0.02), Vector3(0.66, 0.18, 0.62), main.toys.glow(Color(1.0, 0.75, 0.35), 0.9))
+	Toys.words(body, title(), Vector3(0, 1.82, 0.295), 0.0019, Color(0.35, 0.05, 0.05))
+	Toys.ball(body, Vector3(-0.15, 1.05, 0.25), Vector3.ONE * 0.05, main.toys.paint(Color(0.8, 0.1, 0.1)))
+	Toys.tube(body, Vector3(-0.15, 1.02, 0.25), 0.008, 0.06, dark)
 	for x: float in [0.08, 0.18]:
-		Toys.tube(self, Vector3(x, 1.015, 0.25), 0.022, 0.02, main.toys.glow(Color(1.0, 0.9, 0.4), 0.8))
+		Toys.tube(body, Vector3(x, 1.015, 0.25), 0.022, 0.02, main.toys.glow(Color(1.0, 0.9, 0.4), 0.8))
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.54, 0.648)
 	var picture := StandardMaterial3D.new()
 	picture.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	picture.albedo_texture = view.get_texture()
 	picture.albedo_color = Color(1.5, 1.5, 1.5)
-	Toys.shape(self, Vector3(0, 1.36, 0.125), quad, picture)
-	Toys.lamp(self, Vector3(0, 1.4, 0.7), Color(0.6, 0.7, 1.0), 0.7, 2.6)
-	Toys.solid(self, Vector3(0, 0.95, 0), Vector3(0.74, 1.9, 0.76))
-	eye = Camera3D.new()
-	eye.position = Vector3(0, 1.42, 0.86)
-	eye.rotation.x = -0.06
-	eye.fov = 52.0
-	eye.near = 0.05
-	add_child(eye)
-	main.toys.add("best", 0, 99999, func(_to: int, _loud: bool) -> void: pass)
-	main.toys.spot(global_position + Vector3(0, 1.25, 0.2), "Play the Pane Game", start, 1.9)
-	fresh()
+	Toys.shape(body, Vector3(0, 1.36, 0.125), quad, picture)
+	Toys.lamp(body, Vector3(0, 1.4, 0.7), Color(0.6, 0.7, 1.0), 0.7, 2.6)
+	Toys.solid(body, Vector3(0, 0.95, 0), Vector3(0.74, 1.9, 0.76))
+	var lens := Camera3D.new()
+	lens.position = Vector3(0, 1.42, 0.86)
+	lens.rotation.x = -0.06
+	lens.fov = 52.0
+	lens.near = 0.05
+	body.add_child(lens)
+	return lens
 
 
 func start() -> void:
