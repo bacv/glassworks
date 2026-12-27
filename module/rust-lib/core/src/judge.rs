@@ -1,40 +1,14 @@
 use crate::hunt::{Answer, Hunt};
-use crate::pay::{decoded, number, ready, Call};
+use crate::pay::Call;
+use crate::reader::Reader;
 use crate::relay::{Entry, Limits, Relay};
 use ed25519_dalek::SigningKey;
-use serde_json::{json, Value};
-use std::collections::BTreeMap;
 
 pub const DEPTH: usize = 6;
-const PAGE_SLOTS: u64 = 1_000;
-const PAGES: u32 = 30;
-const WALK: usize = 5_000;
-const INSCRIBE: u64 = 0x11;
-
-struct Block {
-    parent: String,
-    slot: u64,
-    claims: Vec<Vec<u8>>,
-    read: bool,
-}
 
 pub struct Judge {
     pub relay: Relay,
-    call: Call,
-    depth: usize,
-    next: u64,
-    blocks: BTreeMap<String, Block>,
-}
-
-fn inscriptions(block: &Value) -> Vec<Vec<u8>> {
-    block["transactions"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .flat_map(|tx| tx["mantle_tx"]["ops"].as_array().into_iter().flatten())
-        .filter(|op| op["opcode"] == INSCRIBE)
-        .filter_map(|op| hex::decode(op["payload"]["inscription"].as_str()?).ok())
-        .collect()
+    reader: Reader,
 }
 
 impl Judge {
@@ -48,79 +22,16 @@ impl Judge {
     ) -> Self {
         Self {
             relay: Relay::new(hunt, answer, organiser, Limits::default()),
-            call,
-            depth,
-            next: from,
-            blocks: BTreeMap::new(),
-        }
-    }
-
-    fn ask(&self, method: &str, args: Value) -> Result<Value, String> {
-        (self.call)(method, args).map(decoded)
-    }
-
-    fn count(&mut self, claims: &[Vec<u8>], news: &mut Vec<Entry>) {
-        for claim in claims {
-            news.extend(self.relay.finalized(claim).cloned());
+            reader: Reader::new(call, from, depth),
         }
     }
 
     pub fn step(&mut self) -> Result<Vec<Entry>, String> {
-        let info = ready(&|method, args| self.ask(method, args))?;
-        let last_final = number(&info["lib_slot"]).ok_or("the node names no final slot")?;
-        let tip = info["tip"].as_str().ok_or("the node names no tip")?;
-        let mut news = Vec::new();
-        for _ in 0..PAGES {
-            if self.next > last_final {
-                break;
-            }
-            let end = last_final.min(self.next + PAGE_SLOTS - 1);
-            let blocks = self.ask("get_blocks", json!([self.next, end]))?;
-            for block in blocks.as_array().ok_or("the node sent no blocks")? {
-                self.count(&inscriptions(block), &mut news);
-            }
-            self.next = end + 1;
-        }
-        if self.next <= last_final {
-            return Ok(news);
-        }
-        let mut chain = Vec::new();
-        let mut at = tip.to_owned();
-        while chain.len() < WALK {
-            if !self.blocks.contains_key(&at) {
-                let block = self.ask("get_block", json!([at]))?;
-                let header = &block["header"];
-                let (Some(parent), Some(slot)) =
-                    (header["parent_block"].as_str(), number(&header["slot"]))
-                else {
-                    return Err("the node does not know a block of its own chain".to_owned());
-                };
-                let one = Block {
-                    parent: parent.to_owned(),
-                    slot,
-                    claims: inscriptions(&block),
-                    read: false,
-                };
-                self.blocks.insert(at.clone(), one);
-            }
-            let block = &self.blocks[&at];
-            if block.slot < self.next {
-                break;
-            }
-            let parent = block.parent.clone();
-            chain.push(std::mem::replace(&mut at, parent));
-        }
-        for id in chain.iter().skip(self.depth).rev() {
-            let Some(block) = self.blocks.get_mut(id).filter(|block| !block.read) else {
-                continue;
-            };
-            block.read = true;
-            let claims = std::mem::take(&mut block.claims);
-            self.count(&claims, &mut news);
-        }
-        let next = self.next;
-        self.blocks.retain(|_, block| block.slot + 1 >= next);
-        Ok(news)
+        let found = self.reader.step()?;
+        let judged = found
+            .iter()
+            .filter_map(|one| self.relay.finalized(&one.text).cloned());
+        Ok(judged.collect())
     }
 }
 
@@ -129,6 +40,7 @@ mod tests {
     use super::*;
     use crate::hunt::{item_hash, item_key, work};
     use crate::wire::{public_hex, PowParams};
+    use serde_json::{json, Value};
     use std::sync::{Arc, Mutex};
 
     const FAST: PowParams = PowParams {

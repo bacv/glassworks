@@ -62,6 +62,17 @@ test("the app shows the state of the Logos network", async (app) => {
   console.log(await read(app, network, "text"));
 });
 
+test("the page shows the chain and the record", async (app) => {
+  const node = await object(app, "node");
+  await app.waitFor(async () => {
+    const text = await read(app, node, "text");
+    if (text === "" || text.startsWith("Asking")) throw new Error(`node is "${text}"`);
+  }, { timeout: 60000, interval: 1000, description: "an answer about the node" });
+  console.log(await read(app, node, "text"));
+  const glass = await object(app, "stat_glass");
+  if (!/^[0-9,]+$/.test(await read(app, glass, "text"))) throw new Error("no count of broken glass");
+});
+
 test("the page shows its cover", async (app) => {
   const shot = await app.screenshot();
   if (process.env.SHOT) writeFileSync(process.env.SHOT, Buffer.from(shot.image, "base64"));

@@ -160,3 +160,37 @@ for kind in ("stone", "metal", "wood", "grass"):
         save(f"rock_{kind}{i}", rock(kind), 1.5, 0.75)
 for i in range(4):
     save(f"bottle{i}", room(bottle(), 1.0, 0.24), 2.6, 0.78)
+
+
+def bell():
+    out = np.zeros(int(7.0 * SR))
+    t = seconds(6.5)
+    for ratio, level, fade in ((0.5, 0.55, 0.42), (1.0, 1.0, 0.6), (1.19, 0.75, 0.75), (1.5, 0.45, 1.0), (2.0, 0.8, 1.1), (2.52, 0.3, 1.7), (3.01, 0.26, 2.2), (4.1, 0.2, 3.2), (5.43, 0.13, 4.6)):
+        for beat in (0.0, 0.7):
+            add(out, 0, np.sin(2 * np.pi * (262.0 * ratio + beat) * t + beat) * np.exp(-t * fade) * level * 0.5)
+    add(out, 0, band(noise(0.08), 900, 6000) * np.exp(-seconds(0.08) * 70) * 1.4)
+    return out
+
+
+def flap():
+    out = np.zeros(int(1.6 * SR))
+    for bird in range(5):
+        start = rng.uniform(0, 0.3)
+        rate = rng.uniform(9, 12)
+        for beat in range(11):
+            at = start + beat / rate + rng.uniform(-0.006, 0.006)
+            add(out, at, band(noise(0.055), 350, 2600) * np.hanning(int(0.055 * SR)) * np.exp(-beat * 0.17) * rng.uniform(0.6, 1.0))
+    return out
+
+
+def feat():
+    out = np.zeros(int(1.8 * SR))
+    for i, tone in enumerate((523.25, 659.25, 783.99, 1046.5)):
+        add(out, i * 0.085, ring([tone, tone * 2.01, tone * 3.02], 4.5, 1.3) * 0.5)
+    return out
+
+
+save("bell", room(bell(), 1.0, 0.2), 7.0, 0.85)
+for i in range(2):
+    save(f"flap{i}", flap(), 1.6, 0.6)
+save("feat", room(feat(), 1.0, 0.25), 1.8, 0.6)

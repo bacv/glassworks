@@ -9,6 +9,7 @@ var phase := 0.0
 var pose := {}
 var gaze := 0.0
 var talking := 0.0
+var waving := 0.0
 var jiggle: Springs
 var tone := Color.WHITE
 var frame: Node3D
@@ -149,6 +150,10 @@ func animate(state: String, speed: float, delta: float) -> void:
 	if talking > 0.0:
 		swing("UpperArmR", -0.75 + 0.14 * sin(phase * 1.1), -0.18)
 		swing("ForeArmR", -1.1 + 0.35 * sin(phase * 1.7))
+	if waving > 0.0:
+		waving -= delta
+		swing("UpperArmL", -2.75, 0.28)
+		swing("ForeArmL", -0.25, 0.55 * sin(waving * 11.0))
 	var blend := 1.0 - exp(-delta * (24.0 if state == "kick" else 14.0))
 	for part: String in parts:
 		var target: Vector3 = pose.get(part, Vector3.ZERO)

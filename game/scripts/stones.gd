@@ -153,6 +153,8 @@ func _physics_process(delta: float) -> void:
 		var end: Vector3 = wall.position if not wall.is_empty() else next
 		var pane: Dictionary = main.glass.strike(one.at, end)
 		if not pane.is_empty() and one.speed.length() > 3.0:
+			if one.mine:
+				main.feats.broke()
 			main.glass.shatter(pane.id, pane.at, one.speed)
 			if one.mine:
 				news.append({"k": "pane", "id": pane.id, "at": cut(pane.at), "speed": cut(one.speed)})
@@ -179,6 +181,10 @@ func _physics_process(delta: float) -> void:
 		var struck: String = main.wreck.of_body(wall.collider)
 		if struck and one.mine and one.speed.length() > Wreck.HARD:
 			main.wreck.smash(struck, one.speed, true)
+		if Bell.struck(wall.position) and push > 2.0:
+			main.bell.ring(one.mine)
+		if push > 3.0:
+			main.birds.scare(wall.position, 5.0, one.mine)
 		if push > 0.7:
 			main.ears.knock(kind(wall), wall.position + wall.normal * 0.1, push)
 		one.at = wall.position + wall.normal * 0.03
@@ -216,6 +222,18 @@ func hear(raw: Variant, from := "") -> void:
 		"bottle":
 			main.replay.note(raw)
 			main.bottles.hear(raw, from)
+			return
+		"bell":
+			main.bell.ring(false)
+			return
+		"wave":
+			if main.crew.people.has(from):
+				main.crew.people[from].body.waving = 2.0
+				main.greet(main.crew.people[from].body.global_position, false)
+			return
+		"feat":
+			if main.crew.people.has(from):
+				main.feats.tell(main.crew.people[from].name, raw)
 			return
 		"look":
 			var strength: Variant = raw.get("j")

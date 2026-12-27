@@ -2,7 +2,7 @@ extends Node3D
 
 const KEYS := {
 	"forward": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
-	"jump": [KEY_SPACE], "run": [KEY_SHIFT], "inspect": [KEY_E], "notebook": [KEY_TAB], "talk": [KEY_T, KEY_ENTER], "lamp": [KEY_F], "pick": [KEY_Q], "claim": [KEY_C],
+	"jump": [KEY_SPACE], "run": [KEY_SHIFT], "inspect": [KEY_E], "notebook": [KEY_TAB], "talk": [KEY_T, KEY_ENTER], "lamp": [KEY_F], "pick": [KEY_Q], "claim": [KEY_C], "wave": [KEY_G],
 }
 
 const STATES := {"worked": "worked, not claimed", "sent": "claim sent", "empty": "not the treasure", "treasure": "the treasure"}
@@ -23,6 +23,11 @@ var paint: Paint
 var use: Use
 var replay: Replay
 var folk: Folk
+var feats: Feats
+var birds: Birds
+var bell: Bell
+var jogger: Jogger
+var stood := ""
 var dunes: Dunes
 var state := "offline"
 var direct := 0
@@ -70,7 +75,9 @@ func _ready() -> void:
 	hunt.asked.connect(on_asked)
 	hunt.worked.connect(on_worked)
 	hunt.judged.connect(on_judged)
-	hunt.told.connect(func(thing: Dictionary) -> void: remember("Your team read %s in the %s: \"%s\"" % [thing.id, thing.room, thing.text]))
+	hunt.told.connect(func(thing: Dictionary) -> void:
+		feats.mark("notes", thing.id)
+		remember("Your team read %s in the %s: \"%s\"" % [thing.id, thing.room, thing.text]))
 	player = Player.new()
 	player.position = Vector3(7.5, 0.1, 0.4)
 	player.yaw = 1.35
@@ -105,6 +112,9 @@ func _ready() -> void:
 		link.closed.connect(get_tree().quit)
 		link.received.connect(on_message)
 		add_child(link)
+	feats = Feats.new()
+	feats.main = self
+	add_child(feats)
 	quality = Quality.new()
 	quality.main = self
 	add_child(quality)
@@ -136,6 +146,15 @@ func _ready() -> void:
 	folk = Folk.new()
 	folk.main = self
 	add_child(folk)
+	bell = Bell.new()
+	bell.main = self
+	add_child(bell)
+	jogger = Jogger.new()
+	jogger.main = self
+	add_child(jogger)
+	birds = Birds.new()
+	birds.main = self
+	add_child(birds)
 	dunes = Dunes.new()
 	dunes.main = self
 	add_child(dunes)
@@ -150,7 +169,7 @@ func _ready() -> void:
 	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
 	settings.announce()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun"]:
 		if DisplayServer.get_name() == "headless":
 			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
@@ -405,6 +424,8 @@ func on_message(message: Dictionary) -> void:
 			direct = int(message.get("n", 0))
 			served = bool(message.get("server", false))
 			hud.network.text = network()
+		"feat":
+			feats.hear(message)
 		"work", "done", "sent":
 			hunt.hear(message)
 		"wallet":
@@ -477,6 +498,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		use.click(event.pressed)
 	elif event.is_action_pressed("claim") and player.inspecting and opened.type == "item":
 		claim([opened.id])
+	elif event.is_action_pressed("wave"):
+		wave()
 	elif event.is_action_pressed("lamp"):
 		player.lamp.visible = not player.lamp.visible
 		lessons.did("lamp")
@@ -485,6 +508,23 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("talk"):
 		hud.open_chat()
 		get_viewport().set_input_as_handled()
+
+
+func wave() -> void:
+	if player.body.waving > 0.6:
+		return
+	player.body.waving = 2.0
+	feats.count("waves")
+	lessons.did("wave")
+	stones.news.append({"k": "wave"})
+	greet(player.global_position, true)
+
+
+func greet(at: Vector3, mine: bool) -> void:
+	jogger.greeted(at, mine)
+	for one: Dictionary in folk.cast.values():
+		if one.form.visible and one.form.global_position.distance_to(at) < 9.0:
+			one.form.waving = 2.2
 
 
 func network() -> String:
@@ -514,7 +554,11 @@ func tell(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	tell(delta)
-	hud.turn_compass(player.yaw, place_at(player.global_position))
+	var here := place_at(player.global_position)
+	if here != stood:
+		stood = here
+		feats.mark("places", here)
+	hud.turn_compass(player.yaw, here)
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		look.adapt(camera.global_position, delta)

@@ -1,3 +1,4 @@
+use crate::feats::{Feat, Feats};
 use crate::hunt::{self, Answer, Hunt};
 use crate::judge::Judge;
 use crate::lan::{self, Lan};
@@ -88,6 +89,7 @@ struct Inner {
     referee: Option<VecDeque<Vec<u8>>>,
     refereed: usize,
     referee_trouble: String,
+    feats: Feats,
 }
 
 pub struct Session {
@@ -227,6 +229,7 @@ impl Session {
         network: Sender<Packet>,
     ) -> std::io::Result<Arc<Self>> {
         let key = player_key(store)?;
+        let mut feats = Feats::open(store);
         let store = store.join(format!("{}.json", hunt.world));
         let saved: Value = std::fs::read(&store)
             .ok()
@@ -255,6 +258,14 @@ impl Session {
             .filter(|(item, _)| done.contains_key(*item))
             .filter_map(|(item, found)| Some((item.clone(), found.as_bool()?)))
             .collect();
+        let posted: BTreeMap<String, Posted> = posted;
+        let judged: BTreeMap<String, bool> = judged;
+        for item in done.keys() {
+            feats.mark("worked", item, now_ms());
+        }
+        for item in posted.keys().chain(judged.keys()) {
+            feats.mark("claims", item, now_ms());
+        }
         let name = saved["name"].as_str().unwrap_or(name).to_owned();
         let room = Room::new(&hunt.world, &name, key, Budget::new(600, 600, 20));
         let session = Arc::new(Self {
@@ -289,6 +300,7 @@ impl Session {
                 referee: None,
                 refereed: 0,
                 referee_trouble: String::new(),
+                feats,
             }),
             work: Mutex::new(Work {
                 done,
@@ -315,6 +327,7 @@ impl Session {
                     return;
                 }
                 session.resend(now_ms());
+                session.save_feats();
             })?;
         Ok(session)
     }
@@ -366,7 +379,18 @@ impl Session {
         }
     }
 
+    fn save_feats(&self) {
+        if let Err(error) = lock(&self.inner).feats.save() {
+            eprintln!("cannot save what was achieved: {error}");
+        }
+    }
+
+    pub fn feats(&self) -> Value {
+        lock(&self.inner).feats.view()
+    }
+
     pub fn detach(&self) {
+        self.save_feats();
         let mut inner = lock(&self.inner);
         inner.game = None;
         inner.pending.clear();
@@ -562,6 +586,7 @@ impl Session {
 
     pub fn close(&self) {
         lock(&self.work).closed = true;
+        self.save_feats();
         self.wake.notify_all();
     }
 
@@ -670,6 +695,18 @@ impl Session {
                         work.queue.push_front(item.to_owned());
                         self.wake.notify_all();
                     }
+                }
+            }
+            Some("count") => {
+                if let (Some(stat), Some(n)) = (message["stat"].as_str(), message["n"].as_u64()) {
+                    lock(&self.inner).count(stat, n);
+                }
+            }
+            Some("mark") => {
+                if let (Some(stat), Some(what)) =
+                    (message["stat"].as_str(), message["what"].as_str())
+                {
+                    lock(&self.inner).mark(stat, what);
                 }
             }
             Some("wallet") => {
@@ -868,6 +905,7 @@ impl Session {
         match event {
             Event::Paid { item, fee } => {
                 inner.tell(json!({"t": "paid", "item": item, "fee": fee}));
+                inner.mark("claims", &item);
             }
             Event::Landed { item } => {
                 inner.tell(json!({"t": "landed", "item": item}));
@@ -997,7 +1035,8 @@ impl Session {
             }
             self.save();
             {
-                let inner = lock(&self.inner);
+                let mut inner = lock(&self.inner);
+                inner.mark("worked", &item);
                 inner.tell(json!({"t": "done", "item": item, "state": inner.state(&item)}));
             }
         }
@@ -1104,6 +1143,22 @@ impl Inner {
         due
     }
 
+    fn count(&mut self, stat: &str, n: u64) {
+        let news = self.feats.count(stat, n, now_ms());
+        self.tell_feats(&news);
+    }
+
+    fn mark(&mut self, stat: &str, what: &str) {
+        let news = self.feats.mark(stat, what, now_ms());
+        self.tell_feats(&news);
+    }
+
+    fn tell_feats(&self, news: &[&Feat]) {
+        for one in news {
+            self.tell(json!({"t": "feat", "id": one.id, "name": one.name, "text": one.text}));
+        }
+    }
+
     fn ask_soon(&mut self, item: String) {
         let next = now_ms() + ANSWER_MS;
         if let Some(posted) = self.posted.get_mut(&item) {
@@ -1189,6 +1244,9 @@ impl Inner {
         {
             self.tell(verdict);
         }
+        if mine && found {
+            self.mark("treasures", key.as_str());
+        }
     }
 }
 
@@ -1268,6 +1326,31 @@ mod tests {
         while let Ok(packet) = from.network.try_recv() {
             to.session.from_network(&packet.topic, &packet.bytes, true);
         }
+    }
+
+    #[test]
+    fn a_feat_is_told_once_and_kept() {
+        let dir = folder("feats");
+        let a = join("Ada", &dir);
+        a.session
+            .from_game(&json!({"t": "count", "stat": "glass", "n": 3}));
+        assert_eq!(wait(&a.game, "feat")["id"], "oops");
+        a.session
+            .from_game(&json!({"t": "count", "stat": "glass", "n": -3}));
+        a.session
+            .from_game(&json!({"t": "inspect", "item": item(7)}));
+        wait(&a.game, "done");
+        a.session.detach();
+        a.session.close();
+        std::fs::remove_file(dir.join("feats.json")).unwrap();
+        let again = join("Ada", &dir);
+        let stats = again.session.feats()["stats"].clone();
+        let worked = stats
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|one| one["id"] == "worked");
+        assert_eq!(worked.unwrap()["value"], 1);
     }
 
     #[test]

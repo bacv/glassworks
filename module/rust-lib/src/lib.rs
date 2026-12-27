@@ -2,10 +2,13 @@ mod chain;
 mod node;
 
 use ed25519_dalek::SigningKey;
+use glassworks_net::feats::Feats;
 use glassworks_net::game::Game;
 use glassworks_net::judge::DEPTH;
 use glassworks_net::lan;
 use glassworks_net::session::{self, Session};
+use glassworks_net::watch::Watch;
+use glassworks_net::wire;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::mpsc::channel;
@@ -32,6 +35,8 @@ struct GlassworksCore {
     address: Option<String>,
     session: Option<Arc<Session>>,
     game: Option<Game>,
+    watch: Option<Arc<Watch>>,
+    me: Option<String>,
 }
 
 fn engine(dir: &Path) -> PathBuf {
@@ -85,6 +90,32 @@ fn referee(session: &Arc<Session>, folder: &Path) -> Result<(), String> {
 }
 
 impl GlassworksCore {
+    fn try_watch(&mut self) -> Result<Arc<Watch>, String> {
+        if let Some(watch) = &self.watch {
+            return Ok(Arc::clone(watch));
+        }
+        let context = context().ok_or("the module has no context yet")?;
+        let file = Path::new(&context.module_path).join("game/hunt.json");
+        let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let (hunt, _) = session::open_hunt(&text).ok_or("the hunt is not signed")?;
+        let setup: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+        let from = setup["from_slot"].as_u64().unwrap_or(0);
+        let watch = Watch::start(hunt, chain::caller(), from).map_err(|e| e.to_string())?;
+        self.watch = Some(Arc::clone(&watch));
+        Ok(watch)
+    }
+
+    fn me(&mut self) -> Option<&str> {
+        if self.me.is_none() {
+            let store = PathBuf::from(context()?.instance_persistence_path);
+            if store.join("player.key").exists() {
+                let key = session::player_key(&store).ok()?;
+                self.me = Some(wire::public_hex(&key));
+            }
+        }
+        self.me.as_deref()
+    }
+
     fn try_judge(&mut self, folder: &str) -> Result<(), String> {
         let session = self.session()?;
         referee(&session, Path::new(folder.trim()))?;
@@ -194,7 +225,19 @@ impl GlassworksCoreModule for GlassworksCore {
             },
         };
         let hunt = self.session.as_ref().map(|s| s.summary());
-        serde_json::json!({"game": game, "hunt": hunt, "address": self.address()}).to_string()
+        let feats = match (&self.session, context()) {
+            (Some(session), _) => session.feats(),
+            (None, Some(context)) => {
+                Feats::open(Path::new(&context.instance_persistence_path)).view()
+            }
+            _ => serde_json::Value::Null,
+        };
+        let chain = match self.try_watch() {
+            Ok(watch) => watch.view(self.me()),
+            Err(why) => serde_json::json!({"node": "missing", "why": why}),
+        };
+        serde_json::json!({"game": game, "hunt": hunt, "address": self.address(), "feats": feats, "chain": chain})
+            .to_string()
     }
 
     fn quit(&mut self) -> bool {

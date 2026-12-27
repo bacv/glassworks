@@ -140,6 +140,8 @@ func smash(id: int, at: Vector3, push: Vector3, loud := true) -> void:
 	open_way(panes[id].part)
 	if not loud:
 		return
+	main.feats.glass()
+	main.birds.scare(at, Birds.LOUD, false)
 	var pane: Dictionary = panes[id]
 	var big: bool = pane.size > 1.0
 	main.ears.crash("%s%d" % ["pane_big" if big else "pane_small", random.randi_range(0, 3)], at, 6.0 if big else 3.0)

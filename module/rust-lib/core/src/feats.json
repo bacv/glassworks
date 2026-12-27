@@ -1,0 +1,36 @@
+{
+  "stats": [
+    {"id": "glass", "label": "Glass broken"},
+    {"id": "bottles", "label": "Bottles thrown"},
+    {"id": "chairs", "label": "Chairs broken"},
+    {"id": "painted", "label": "Metres painted"},
+    {"id": "walked", "label": "Metres walked"},
+    {"id": "places", "label": "Places visited"},
+    {"id": "notes", "label": "Notes read"},
+    {"id": "worked", "label": "Things worked"},
+    {"id": "claims", "label": "Claims paid"},
+    {"id": "bell", "label": "Bell rung"},
+    {"id": "waves", "label": "Times waved"},
+    {"id": "birds", "label": "Birds startled"}
+  ],
+  "feats": [
+    {"id": "oops", "name": "Oops", "text": "Break your first piece of glass", "stat": "glass", "goal": 1},
+    {"id": "clumsy", "name": "Bull in a glass shop", "text": "Break 100 pieces of glass", "stat": "glass", "goal": 100},
+    {"id": "shards", "name": "Sweep your own shards", "text": "Break 1000 pieces of glass", "stat": "glass", "goal": 1000},
+    {"id": "launch", "name": "Ship launched", "text": "Throw 10 bottles", "stat": "bottles", "goal": 10},
+    {"id": "stand", "name": "Standing room only", "text": "Break 10 chairs", "stat": "chairs", "goal": 10},
+    {"id": "tag", "name": "Was here", "text": "Paint 5 metres", "stat": "painted", "goal": 5},
+    {"id": "mural", "name": "Muralist", "text": "Paint 100 metres", "stat": "painted", "goal": 100},
+    {"id": "stroll", "name": "Night shift", "text": "Walk one kilometre", "stat": "walked", "goal": 1000},
+    {"id": "marathon", "name": "Marathon", "text": "Walk 42 kilometres", "stat": "walked", "goal": 42000},
+    {"id": "tour", "name": "The full tour", "text": "Visit 15 places", "stat": "places", "goal": 15},
+    {"id": "reader", "name": "Reads the walls", "text": "Read 10 notes", "stat": "notes", "goal": 10},
+    {"id": "company", "name": "Good company", "text": "Talk to both people who live here", "stat": "people", "goal": 2},
+    {"id": "digger", "name": "Proof of work", "text": "Work 10 things", "stat": "worked", "goal": 10},
+    {"id": "onchain", "name": "On the record", "text": "Pay for a claim on the Logos blockchain", "stat": "claims", "goal": 1},
+    {"id": "found", "name": "The heart of the glassworks", "text": "Find the treasure", "stat": "treasures", "goal": 1},
+    {"id": "bell", "name": "For whom it tolls", "text": "Hit the bell with a stone", "stat": "bell", "goal": 1},
+    {"id": "friend", "name": "Good morning!", "text": "Wave to the jogger", "stat": "jogger", "goal": 1},
+    {"id": "birds", "name": "Cat among the pigeons", "text": "Startle 20 birds", "stat": "birds", "goal": 20}
+  ]
+}

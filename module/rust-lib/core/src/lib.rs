@@ -1,10 +1,13 @@
+pub mod feats;
 pub mod game;
 pub mod hunt;
 pub mod judge;
 pub mod lan;
 pub mod pay;
 pub mod post;
+pub mod reader;
 pub mod relay;
 pub mod room;
 pub mod session;
+pub mod watch;
 pub mod wire;

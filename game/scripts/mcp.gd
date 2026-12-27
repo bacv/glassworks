@@ -198,6 +198,8 @@ func run(called: String, a: Dictionary) -> Dictionary:
 		"look":
 			return words(look(clampf(float(a.get("range", 12.0)), 2.0, 40.0)))
 		"see":
+			if DisplayServer.get_name() == "headless":
+				return words("This game runs without a picture. Use look.", true)
 			var picture: PackedByteArray = await mate.look_around(float(a.get("turn", 0.0)), clampf(float(a.get("tilt", 0.0)), -80.0, 80.0))
 			if picture.is_empty():
 				return words("It is too dark to see.", true)
@@ -312,6 +314,9 @@ func look(reach: float) -> String:
 	for id: String in main.crew.people:
 		var one: Dictionary = main.crew.people[id]
 		out.append("%s is %s in the %s." % [one.name, bearing(one.body.global_position), room_of(one.body.global_position)])
+	for id: String in main.folk.cast:
+		if main.folk.head(id).distance_to(mate.global_position) < reach:
+			out.append("%s lives here, %s. Your teammate can talk to them." % [main.folk.cast[id].about.name, bearing(main.folk.head(id))])
 	var near: Array = main.hunt.things.filter(func(t: Dictionary) -> bool: return centre(t).distance_to(mate.global_position) < reach)
 	near.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return centre(x).distance_squared_to(mate.global_position) < centre(y).distance_squared_to(mate.global_position))
 	out.append("Near you:" if near else "Nothing to inspect near you.")

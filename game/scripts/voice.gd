@@ -20,6 +20,7 @@ const TONES := [1.0, 0.93, 1.07]
 
 static var on := true
 static var pins := {}
+static var locals: Array[String] = []
 static var working := 0
 static var robots := 0
 static var turn := 0
@@ -64,16 +65,23 @@ func choose(who: String) -> void:
 	tone = TONES[pins[who] / NATURAL.size()]
 
 
+static func pin(who: String, slot: int) -> void:
+	pins[who] = slot
+	if not who in locals:
+		locals.append(who)
+
+
 static func free_slot(number: int) -> int:
 	var voices := NATURAL.size()
 	var slots := voices * TONES.size()
-	var used := pins.values()
+	var used: Array = pins.keys().filter(func(who: String) -> bool: return not who in locals).map(func(who: String) -> int: return pins[who])
+	var taken := locals.map(func(who: String) -> int: return pins[who])
 	var best := 0
 	var least := INF
 	for i in slots:
 		var row := i / voices
 		var slot := row * voices + (number + i) % voices
-		var cost := float(used.count(slot) * slots + i)
+		var cost := float(used.count(slot) * slots * 2 + (slots if slot in taken else 0) + i)
 		if cost < least:
 			least = cost
 			best = slot

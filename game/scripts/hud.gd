@@ -262,7 +262,7 @@ func build_menu() -> void:
 		copy.text = "Copied")
 	agent_row.add_child(copy)
 	var keys := label(15, Color(PALE, 0.75), inside)
-	keys.text = "WASD move     Shift run     Space jump and climb\nE inspect     C claim     Q pick up a stone     Left click throw     Tab notebook     F lamp     T talk     Esc menu"
+	keys.text = "WASD move     Shift run     Space jump and climb\nE inspect     C claim     Q pick up     G wave     Left click throw     Tab notebook     F lamp     T talk     Esc menu"
 	var others := HBoxContainer.new()
 	others.add_theme_constant_override("separation", 10)
 	for pair: Array in [["Play", func() -> void: resumed.emit()], ["I am stuck", func() -> void: freed.emit()], ["Leave", func() -> void: get_tree().quit()]]:

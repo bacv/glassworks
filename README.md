@@ -25,6 +25,7 @@ Install these in Basecamp, then open Glassworks and press Play. The game opens i
 | E | inspect |
 | C | claim the item you are inspecting |
 | F | hand lamp |
+| G | wave |
 | Q | pick up a stone or a bottle, put a bottle down |
 | Left click | throw it. Windows, bottles and other glass break |
 | Tab | notebook, and claims for several items |
@@ -51,6 +52,15 @@ always go over Logos.
 To run a server on a Linux machine, open its UDP port 47806 and run `tools/serve.sh user@machine <its public address>`. Behind a UDP proxy
 on the same machine, use `127.0.0.1` instead; the proxy must keep a port of its own for every player. It serves the hunt in
 `game/hunt.json` and only passes movement on.
+
+## Achievements and the chain on the Basecamp page
+
+The Glassworks page in Basecamp shows what you have done (glass broken, metres walked and so on), your achievements, and what your own
+blockchain node knows: its block, your wallet, and the claims of this hunt with their channels. Without a node that card only says so.
+
+To add an achievement, add one line to `module/rust-lib/core/src/feats.json`: a name, a text, the `stat` it looks at and the `goal`. For a new
+stat, call `main.feats.count("name")` in the game each time it happens, or `main.feats.mark("name", what)` if each thing counts once.
+Stats listed under `stats` are shown as numbers. The module keeps the counts in `feats.json` in its data folder.
 
 ## Play with your AI agent
 
@@ -116,6 +126,8 @@ After changing rooms, run `godot --headless --path game --fixed-fps 60 -- --run=
 | `godot --headless --path game --fixed-fps 60 -- --run=escort` | the agent follows another player by name, also up a ladder, and hears who comes and leaves |
 | `godot --headless --path game --fixed-fps 60 -- --run=acts` | sitting, breaking chairs, painting, talking to Lena, and what other players hear of it |
 | `godot --headless --path game --fixed-fps 60 -- --run=ware` | bottles and other glass: pick up, put down, throw, break, and what other players hear of it |
+| `godot --headless --path game --fixed-fps 60 -- --run=fun` | spray widths, the jogger, pigeons, the bell, waving, and what counts for achievements |
+| `godot --headless --path game --max-fps 60 -- --run=chatter` | voices, speech bubbles, echo and steps of others; needs real time, so never `--fixed-fps` |
 | `godot --headless --path game --fixed-fps 60 -- --run=voyage` | the way to the dunes and back, seats and ladder there, and the agent on the same way |
 | `tools/pair.sh` | two players on one machine: chairs, paint, sitting, Lena and the dunes as the other one sees them |
 | `godot --path game -- --run=hands` | plays with real key presses and mouse moves, needs a display |

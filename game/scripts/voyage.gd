@@ -85,6 +85,12 @@ func run() -> void:
 		else:
 			print("no way to ", called, " ", goal)
 	check("the agent finds its way in the dunes", reached >= Dunes.PLACES.size() - 1, "%d of %d" % [reached, Dunes.PLACES.size()])
+	var sefa: Vector3 = main.folk.cast["sefa"].form.global_position
+	await mcp.run("go_to", {"target": "%f,%f,%f" % [sefa.x, sefa.y, sefa.z]})
+	var around: Dictionary = await mcp.run("look", {})
+	check("the agent notices Sefa", "Sefa lives here" in around.content[0].text, around.content[0].text.left(300))
+	var picture: Dictionary = await mcp.run("see", {})
+	check("without a screen the agent is told so", picture.isError, picture.content[0])
 	var back: Dictionary = await mcp.run("go_to", {"target": "factory"})
 	check("the agent walks back to the factory", not back.isError and not Dunes.over_there(mate.global_position), back.content[0].text)
 	check("cans stand in the boathouse", main.paint.cans.size() == 20, main.paint.cans.size())

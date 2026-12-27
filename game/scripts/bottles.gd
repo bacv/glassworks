@@ -257,6 +257,7 @@ func strike(from: Vector3, to: Vector3) -> Dictionary:
 
 func shatter(id: int, at: Vector3, push: Vector3, mine: bool) -> void:
 	if mine:
+		main.feats.broke()
 		main.stones.news.append({"k": "bottle", "do": "hit", "id": id, "at": main.stones.cut(at), "speed": main.stones.cut(push)})
 	if not all.has(id) or not all[id].state in ["whole", "set"]:
 		return
@@ -300,6 +301,8 @@ func loose_points(one: Dictionary) -> PackedVector3Array:
 
 
 func burst(points: PackedVector3Array, push: Vector3, tint: Color, at: Vector3, tall: float) -> void:
+	main.feats.glass()
+	main.birds.scare(at, Birds.LOUD, false)
 	main.glass.spray(points, push, tint, int(clampf(10 + tall * 40.0, 14, 36)), tall)
 	main.ears.crash("bottle%d" % randi_range(0, 3), at, 3.0 + tall * 6.0)
 
@@ -447,6 +450,7 @@ func throw_held() -> void:
 	var id := empty_hand()
 	if id < 0:
 		return
+	main.feats.count("bottles")
 	var camera: Camera3D = main.player.camera
 	var ahead := -camera.global_basis.z
 	var from: Vector3 = main.player.global_position + Vector3(0, 1.5, 0) + ahead * 0.35
@@ -481,6 +485,8 @@ func _physics_process(delta: float) -> void:
 			shatter(other.id, other.at, one.speed, one.mine)
 			crash(one, other.at)
 		elif not pane.is_empty():
+			if one.mine:
+				main.feats.broke()
 			main.glass.shatter(pane.id, pane.at, one.speed)
 			if one.mine:
 				main.stones.news.append({"k": "pane", "id": pane.id, "at": main.stones.cut(pane.at), "speed": main.stones.cut(one.speed)})
@@ -504,6 +510,8 @@ func crash(one: Dictionary, at: Vector3, normal := Vector3.ZERO) -> void:
 	for p: Vector3 in one.node.mesh.get_faces():
 		points.append(at + (one.node.transform.basis * p) * 0.7)
 	var push: Vector3 = one.speed.bounce(normal) * 0.5 if normal else one.speed * 0.5
+	if one.mine:
+		main.feats.broke()
 	burst(points, push, all[one.id].tint, at, all[one.id].tall)
 	all[one.id].state = "broken"
 	all[one.id].moved = true

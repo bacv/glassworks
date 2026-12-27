@@ -9,6 +9,7 @@ static var one: Mouth
 var state := "asleep"
 var folder := ""
 var pid := -1
+var closing := false
 var pipe: FileAccess
 var thread: Thread
 var waiting := {}
@@ -64,6 +65,9 @@ func work() -> void:
 		return
 	pid = made.pid
 	pipe = made.stdio
+	if closing:
+		OS.kill(pid)
+		return
 	while true:
 		var line := pipe.get_line()
 		if line.is_empty() and (pipe.eof_reached() or pipe.get_error() != OK):
@@ -131,6 +135,7 @@ func send(id: int, voice: int, text: String, path: String) -> void:
 
 
 func _exit_tree() -> void:
+	closing = true
 	if pid > 0:
 		OS.kill(pid)
 	if thread and thread.is_started():

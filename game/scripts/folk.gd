@@ -25,7 +25,7 @@ func add(one: Dictionary) -> void:
 	var mouth := Node3D.new()
 	mouth.position.y = -0.38 if one.state == "sit" else 0.0
 	form.add_child(mouth)
-	Voice.pins[one.id] = int(one.voice)
+	Voice.pin(one.id, int(one.voice))
 	cast[one.id] = {"form": form, "mouth": mouth, "about": one, "told": 0}
 
 
@@ -65,6 +65,7 @@ func talk(id: String) -> void:
 	one.told += 1
 	speak(id, number)
 	main.lessons.did("person")
+	main.feats.mark("people", id)
 	main.stones.news.append({"k": "line", "who": id, "n": number})
 
 

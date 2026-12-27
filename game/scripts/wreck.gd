@@ -248,6 +248,7 @@ func smash(id: String, push: Vector3, mine: bool, loud := true) -> void:
 		for i in 3:
 			get_tree().create_timer(0.12 + 0.13 * i).timeout.connect(func() -> void: main.ears.knock("wood", chair.seat + Vector3(0, 0.1, 0), 5.0 - i))
 	if mine:
+		main.feats.count("chairs")
 		main.stones.news.append({"k": "wreck", "id": id, "at": main.stones.cut(push)})
 
 

@@ -4,10 +4,11 @@ extends Node3D
 const COLOURS := [Color("d8342c"), Color("f2b01e"), Color("2f9e4f"), Color("2f6fd0"), Color("f1ece0")]
 const NAMES := ["red", "yellow", "green", "blue", "white"]
 const SETS := [Vector3(4.8, 0.6, 2.4), Vector3(-21.0, 0.6, -47.0), Vector3(-28.0, 0.6, -79.2)]
-const REACH := 2.6
+const REACH := 5.5
 const STEP := 0.035
 const JOIN := 0.4
 const WIDTH := 0.035
+const WIDEST := 0.17
 const MOST := 16
 const KEPT := 400
 const PAUSE := 0.35
@@ -18,7 +19,10 @@ var pieces := {}
 var held := -1
 var spraying := false
 var points := PackedVector3Array()
+var widths := PackedFloat32Array()
 var normal := Vector3.ZERO
+var order := 0
+var mist: ShaderMaterial
 var idle := 0.0
 var line: MeshInstance3D
 var hiss: AudioStreamPlayer3D
@@ -27,6 +31,8 @@ var carried := {}
 
 
 func _ready() -> void:
+	mist = ShaderMaterial.new()
+	mist.shader = load("res://shaders/spray.gdshader")
 	hiss = AudioStreamPlayer3D.new()
 	hiss.stream = noise()
 	hiss.unit_size = 3.0
@@ -165,7 +171,7 @@ func _physics_process(delta: float) -> void:
 		if hit.is_empty():
 			finish()
 		else:
-			dab(hit.position, hit.normal)
+			dab(hit.position, hit.normal, hit.position.distance_to(main.player.global_position + Vector3(0, 1.35, 0)))
 	elif points:
 		finish()
 	if spraying != hiss.playing:
@@ -173,28 +179,43 @@ func _physics_process(delta: float) -> void:
 	hiss.global_position = main.player.global_position + Vector3(0, 1.3, 0)
 
 
-func dab(at: Vector3, facing: Vector3) -> void:
+static func breadth(far: float) -> float:
+	return clampf(0.03 + maxf(0.0, far - 0.8) * 0.029, 0.03, WIDEST)
+
+
+static func strength(wide: float) -> float:
+	return clampf(1.0 - (wide - 0.036) * 6.6, 0.13, 1.0)
+
+
+func dab(at: Vector3, facing: Vector3, far := 0.95) -> void:
+	var wide := breadth(far)
 	if points and (points[-1].distance_to(at) > JOIN or normal.dot(facing) < 0.95 or points.size() >= MOST or idle > PAUSE):
 		var last := points[-1]
+		var last_wide := widths[-1]
 		var joins := last.distance_to(at) < JOIN and normal.dot(facing) > 0.95 and idle < PAUSE
 		finish()
 		if joins:
 			points.append(last)
-	if points and points[-1].distance_to(at) < STEP:
+			widths.append(last_wide)
+	if points and points[-1].distance_to(at) < maxf(STEP, wide * 0.6):
 		return
 	idle = 0.0
 	if points.is_empty() or points.size() == 1:
 		normal = facing
 	points.append(at)
+	widths.append(wide)
 	if not line:
 		line = stroke()
-	line.mesh = shape(points, normal, held)
+	line.mesh = shape(points, normal, held, widths)
 
 
 func stroke() -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.material_override = main.hunt.paint(Color.WHITE)
+	node.material_override = mist
+	order += 1
+	node.sorting_use_aabb_center = false
+	node.sorting_offset = order * 0.001
 	add_child(node)
 	return node
 
@@ -202,8 +223,11 @@ func stroke() -> MeshInstance3D:
 func finish() -> void:
 	if points.is_empty():
 		return
-	var raw := pack(points, normal, held)
+	var raw := pack(points, normal, held, widths)
+	for i in points.size() - 1:
+		main.feats.measure("painted", points[i].distance_to(points[i + 1]))
 	points = PackedVector3Array()
+	widths = PackedFloat32Array()
 	if line:
 		line.queue_free()
 		line = null
@@ -215,7 +239,7 @@ static func side_of(facing: Vector3) -> Vector3:
 	return facing.cross(Vector3.UP if absf(facing.y) < 0.9 else Vector3.RIGHT).normalized()
 
 
-func pack(all: PackedVector3Array, facing: Vector3, colour: int) -> Dictionary:
+func pack(all: PackedVector3Array, facing: Vector3, colour: int, wide: PackedFloat32Array) -> Dictionary:
 	facing = facing.snappedf(0.001).normalized()
 	var side := side_of(facing)
 	var up := side.cross(facing)
@@ -223,7 +247,7 @@ func pack(all: PackedVector3Array, facing: Vector3, colour: int) -> Dictionary:
 	for p in all:
 		flat.append(roundi((p - all[0]).dot(side) * 100.0))
 		flat.append(roundi((p - all[0]).dot(up) * 100.0))
-	return {"k": "paint", "c": colour, "o": main.stones.cut(all[0]), "n": [snappedf(facing.x, 0.001), snappedf(facing.y, 0.001), snappedf(facing.z, 0.001)], "p": flat}
+	return {"k": "paint", "c": colour, "o": main.stones.cut(all[0]), "n": [snappedf(facing.x, 0.001), snappedf(facing.y, 0.001), snappedf(facing.z, 0.001)], "p": flat, "w": Array(wide).map(func(v: float) -> int: return roundi(v * 1000.0))}
 
 
 func key(raw: Dictionary) -> int:
@@ -239,6 +263,9 @@ func sound(raw: Dictionary) -> bool:
 	if not from.is_finite() or from.length() > 1000.0 or not facing.is_finite() or absf(facing.length() - 1.0) > 0.01:
 		return false
 	var flat: Variant = raw.get("p")
+	var wide: Variant = raw.get("w")
+	if wide != null and not (wide is Array and flat is Array and wide.size() * 2 == flat.size() and wide.all(func(v: Variant) -> bool: return number.call(v) and v >= 5 and v <= WIDEST * 1000.0 + 1.0)):
+		return false
 	return flat is Array and flat.size() >= 2 and flat.size() <= (MOST + 1) * 2 and flat.size() % 2 == 0 and flat.all(func(v: Variant) -> bool: return number.call(v) and absf(v) <= MOST * JOIN * 100.0)
 
 
@@ -260,30 +287,32 @@ func keep(raw: Dictionary) -> bool:
 	for i in range(0, raw.p.size(), 2):
 		all.append(from + side * raw.p[i] / 100.0 + up * raw.p[i + 1] / 100.0)
 	var node := stroke()
-	node.mesh = shape(all, facing, int(raw.c))
+	var wide := PackedFloat32Array()
+	for i in all.size():
+		wide.append(raw.w[i] / 1000.0 if raw.get("w") else WIDTH)
+	node.mesh = shape(all, facing, int(raw.c), wide)
 	pieces[id] = {"node": node, "raw": raw}
 	return true
 
 
-func shape(all: PackedVector3Array, facing: Vector3, colour: int) -> ArrayMesh:
+func shape(all: PackedVector3Array, facing: Vector3, colour: int, wide: PackedFloat32Array) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	tool.set_normal(facing)
-	tool.set_color(COLOURS[colour].srgb_to_linear())
 	var side := side_of(facing)
-	var lift := facing * (0.007 + colour * 0.0006)
+	var up := side.cross(facing)
+	var lift := facing * 0.008
+	var tone: Color = COLOURS[colour].srgb_to_linear()
 	for i in all.size():
-		var at := all[i] + lift
-		for corner in 10:
-			tool.add_vertex(at)
-			tool.add_vertex(at + side.rotated(facing, (corner + 1) * TAU / 10.0) * WIDTH)
-			tool.add_vertex(at + side.rotated(facing, corner * TAU / 10.0) * WIDTH)
-		if i == 0:
-			continue
-		var from := all[i - 1] + lift
-		var across := (at - from).cross(facing).normalized() * WIDTH
-		for vertex: Vector3 in [from - across, at + across, from + across, from - across, at - across, at + across]:
-			tool.add_vertex(vertex)
+		var stamps := 1 if i == 0 else maxi(1, ceili(all[i].distance_to(all[i - 1]) / (wide[i] * 0.55)))
+		for k in stamps:
+			var share := (k + 1) / float(stamps)
+			var at := all[i] if i == 0 else all[i - 1].lerp(all[i], share)
+			var size := wide[i] if i == 0 else lerpf(wide[i - 1], wide[i], share)
+			tool.set_color(Color(tone, strength(size)))
+			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+				tool.set_uv(corner)
+				tool.add_vertex(at + lift + (side * corner.x + up * corner.y) * size)
 	return tool.commit()
 
 

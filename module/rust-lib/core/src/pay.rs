@@ -84,6 +84,27 @@ pub(crate) fn decoded(value: Value) -> Value {
     }
 }
 
+pub fn richest(
+    mut ask: impl FnMut(&str, Value) -> Result<Value, String>,
+) -> Result<(String, u64), String> {
+    let known = ask("wallet_get_known_addresses", json!([]))?;
+    let mut best: Option<(String, u64)> = None;
+    for address in known.as_array().into_iter().flatten() {
+        let Some(address) = address.as_str() else {
+            continue;
+        };
+        let balance = match ask("wallet_get_balance", json!([address])) {
+            Ok(balance) => number(&balance).unwrap_or(0),
+            Err(why) if why.contains("Unknown wallet") => 0,
+            Err(why) => return Err(why),
+        };
+        if best.as_ref().is_none_or(|(_, most)| balance > *most) {
+            best = Some((address.to_owned(), balance));
+        }
+    }
+    best.ok_or_else(|| "the node has no wallet".to_owned())
+}
+
 pub(crate) fn number(value: &Value) -> Option<u64> {
     value
         .as_u64()
@@ -199,27 +220,7 @@ impl Payer {
     }
 
     fn wallet(&self) -> Result<(String, u64), String> {
-        let known = self.ask("wallet_get_known_addresses", json!([]))?;
-        let mut best: Option<(String, u64)> = None;
-        for address in known.as_array().into_iter().flatten() {
-            let Some(address) = address.as_str() else {
-                continue;
-            };
-            let balance = self
-                .ask("wallet_get_balance", json!([address]))
-                .or_else(|why| {
-                    if why.contains("Unknown wallet") {
-                        Ok(json!(0))
-                    } else {
-                        Err(why)
-                    }
-                })
-                .map(|balance| number(&balance).unwrap_or(0))?;
-            if best.as_ref().is_none_or(|(_, most)| balance > *most) {
-                best = Some((address.to_owned(), balance));
-            }
-        }
-        best.ok_or_else(|| "the node has no wallet".to_owned())
+        richest(|method, args| self.ask(method, args))
     }
 
     fn ready(&self) -> Result<Value, String> {

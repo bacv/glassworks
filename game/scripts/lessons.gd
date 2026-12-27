@@ -13,6 +13,7 @@ const ALL := [
 	["pick", "Press Q beside a stone on the floor to pick it up. You can hold six."],
 	["throw", "Click the left mouse button to throw a stone. Every window pane breaks, and all players see and hear it."],
 	["bottle", "Look at a bottle and press E or Q to pick it up. Click to throw it, or press Q to put it down. A stone breaks bottles on a shelf too."],
+	["wave", "Press G to wave. Other players, Lena, Sefa and the jogger see it, and some wave back. The jogger runs along the train tracks in the yard every few minutes."],
 	["sit", "Press E at a chair to sit down. Walk to stand up. You can also sit on a log or on an edge."],
 	["break", "Look at a chair and click the left mouse button to break it. A thrown stone breaks it too."],
 	["paint", "Take a spray can with E. Hold the left mouse button to paint on a wall, and press Q to put the can away."],
@@ -33,7 +34,7 @@ THE CLAIMS. A claim says: I think this is the treasure. The player chooses which
 
 LOGOS. The game starts from Logos Basecamp, an app that runs small programs called modules on your own computer. There is no game server. Positions, chat and claims travel between the players through Logos messaging. Claims are written to a channel on the Logos blockchain, where everyone can check them. The player pays the fee for each claim from their own Logos wallet.
 
-THE PLACE. The Furnace Hall is in the west, twelve more rooms are to the east and north, and a yard with rails and a creek is to the south. Workers left a table by the creek. Lena has put up a tent in the far north-west corner and sits by her fire; walk up to her and talk. Sefa sits by the fire place in the dunes. Behind the tent a path leads through a gap in the fence to the dunes and the sea. The forest beyond the fence is dark. Nothing of the hunt is hidden in the forest or in the dunes."""
+THE PLACE. The Furnace Hall is in the west, twelve more rooms are to the east and north, and a yard with rails and a creek is to the south. Workers left a table by the creek. Lena has put up a tent in the far north-west corner and sits by her fire; walk up to her and talk. Sefa sits by the fire place in the dunes. In the belfry over the Great Hall hangs a bell: press E there, or hit it with a stone. Pigeons sit in the yard and fly up when somebody comes near. Behind the tent a path leads through a gap in the fence to the dunes and the sea. The forest beyond the fence is dark. Nothing of the hunt is hidden in the forest or in the dunes."""
 
 var main: Node3D
 var done := {}
@@ -61,6 +62,8 @@ func _process(delta: float) -> void:
 	last = player.global_position
 	if step < 1.0:
 		walked += step
+		if player.grounded:
+			main.feats.measure("walked", step)
 	if walked > 4.0:
 		did("walk")
 	if player.want_run and player.velocity.length() > 3.5:
