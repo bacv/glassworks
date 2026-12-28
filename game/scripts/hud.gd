@@ -24,6 +24,10 @@ var agent_row: HBoxContainer
 var agent_text: LineEdit
 var corner: VBoxContainer
 var mesh: Lcd
+var air: Label
+var free := false
+var renderer := -1
+var rolls: Array[ScrollContainer] = []
 var kit: Lcd
 var can: Lcd
 var keys: Lcd
@@ -91,6 +95,9 @@ func _ready() -> void:
 	dot.visible = false
 	toast = label(24, PALE)
 	toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 112)
+	air = label(18, AMBER)
+	air.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 52)
+	air.visible = false
 	build_paper()
 	build_notebook()
 	build_menu()
@@ -197,7 +204,7 @@ func list_claims(worked: Array) -> void:
 	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	about.custom_minimum_size = Vector2(560, 0)
-	about.text = "Choose what to claim: some, all or none. Every claim costs gas, and only the channel shows whether you were right."
+	about.text = "Choose what to claim: some, all or none. " + ("Claims are free here, and the game server checks them." if free else "Every claim costs gas, and only the channel shows whether you were right.")
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(560, minf(30.0 * worked.size(), 210.0))
 	claims.add_child(scroll)
@@ -257,9 +264,13 @@ func build_menu() -> void:
 	menu.add_child(halves)
 	var left := column(halves, 6)
 	left.custom_minimum_size = Vector2(250, 0)
-	var heading := label(33, PALE, left)
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	heading.text = "GLASSWORKS"
+	var logo := TextureRect.new()
+	logo.texture = load("res://logo.png")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	logo.custom_minimum_size = Vector2(290, 92)
+	left.add_child(logo)
 	var under := label(14, Color(AMBER, 0.9), left)
 	under.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	under.text = "LOGOS MESH / FIELD UNIT 04"
@@ -288,7 +299,9 @@ func build_menu() -> void:
 		rule.color = Color(AMBER, 0.55)
 		rule.custom_minimum_size = Vector2(0, 1)
 		inside.add_child(rule)
-		one[1].call(inside)
+		var body := column(scroller(inside), 10)
+		one[1].call(body)
+		rolls.append(inside.get_child(-1))
 	var push := Control.new()
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left.add_child(push)
@@ -303,6 +316,20 @@ func show_page(index: int) -> void:
 	for i in tabs.size():
 		tabs[i].set_pressed_no_signal(i == index)
 		pages.get_child(i).visible = i == index
+	rolls[index].scroll_vertical = 0
+
+
+static func scroller(to: Node) -> MarginContainer:
+	var roll := ScrollContainer.new()
+	roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	roll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	roll.follow_focus = true
+	to.add_child(roll)
+	var edge := MarginContainer.new()
+	edge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	edge.add_theme_constant_override("margin_right", 14)
+	roll.add_child(edge)
+	return edge
 
 
 static func radio() -> Theme:
@@ -352,6 +379,12 @@ static func radio() -> Theme:
 	look.set_stylebox("slider", "HSlider", track)
 	look.set_stylebox("grabber_area", "HSlider", filled)
 	look.set_stylebox("grabber_area_highlight", "HSlider", filled)
+	var groove := Lcd.box(Color(0.10, 0.12, 0.125), 2)
+	groove.content_margin_left = 5
+	groove.content_margin_right = 5
+	look.set_stylebox("scroll", "VScrollBar", groove)
+	for state: String in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		look.set_stylebox(state, "VScrollBar", Lcd.box(AMBER if state != "grabber" else Color(AMBER, 0.7), 2))
 	var sheet_one := Lcd.box(Color(0.09, 0.105, 0.11), 3, Color(0.3, 0.33, 0.34))
 	sheet_one.set_content_margin_all(8)
 	look.set_stylebox("panel", "PopupMenu", sheet_one)
@@ -441,11 +474,20 @@ func page_graphics(to: Node) -> void:
 	var grid := table(to)
 	setting(grid, "graphics", "Level", list("graphics", Quality.NAMES))
 	setting(grid, "limit", "Frame limit", list("limit", Quality.LIMITS))
+	setting(grid, "renderer", "Renderer", list("renderer", Quality.RENDERERS))
+	var again := press("Restart with this renderer", restart, to, true)
+	again.custom_minimum_size = Vector2(0, 38)
+	again.visible = false
+	settings.changed.connect(func(key: String, value: Variant) -> void:
+		if key == "renderer":
+			if renderer < 0:
+				renderer = value
+			again.visible = value != renderer)
 	var rate := says("", to)
 	var clock := Timer.new()
 	clock.wait_time = 0.5
 	clock.autostart = true
-	clock.timeout.connect(func() -> void: rate.text = "%d frames per second" % Engine.get_frames_per_second())
+	clock.timeout.connect(func() -> void: rate.text = "%d frames per second, %s" % [Engine.get_frames_per_second(), "OpenGL" if RenderingServer.get_current_rendering_method() == "gl_compatibility" else "full renderer"])
 	to.add_child(clock)
 	says("SEPARATE SWITCHES", to, AMBER)
 	var more := table(to)
@@ -458,6 +500,16 @@ func page_graphics(to: Node) -> void:
 	says("Minimal is for old computers. Sharpness changes the speed most.", to, Color(PALE, 0.6))
 
 
+func restart() -> void:
+	if not free:
+		announce("Start the game again from Basecamp. It then uses the new renderer.")
+		return
+	var mark := FileAccess.open("user://again", FileAccess.WRITE)
+	if mark:
+		mark.close()
+	get_tree().quit()
+
+
 func page_sound(to: Node) -> void:
 	var grid := table(to)
 	setting(grid, "volume", "Volume", slider("volume", 0.0, 1.0))
@@ -467,7 +519,7 @@ func page_sound(to: Node) -> void:
 
 func page_keys(to: Node) -> void:
 	var grid := table(to)
-	for one: Array in [["W A S D", "Move"], ["SHIFT", "Run"], ["SPACE", "Jump and climb"], ["E", "Use, inspect, take, sit"], ["CLICK", "Use what is in your hand"], ["WHEEL", "Colour of the spray can"], ["Q", "Pick up or put away"], ["C", "Claim the thing you inspect"], ["G", "Wave"], ["F", "Lamp"], ["T", "Talk"], ["TAB", "Notebook"], ["ESC", "This menu"]]:
+	for one: Array in [["W A S D", "Move"], ["SHIFT", "Run"], ["SPACE", "Jump and climb"], ["E", "Use, inspect, take, sit"], ["CLICK", "Use what is in your hand"], ["WHEEL", "Colour of the spray can"], ["Q", "Pick up or put away"], ["C", "Claim the thing you inspect"], ["G", "Wave"], ["F", "Lamp"], ["T", "Write"], ["V", "Hold to speak"], ["1 2 3 4", "Whistle, shout, laugh, clap"], ["M", "Games with others"], ["TAB", "Notebook"], ["ESC", "This menu"]]:
 		says(one[0], grid, AMBER).custom_minimum_size = Vector2(110, 0)
 		says(one[1], grid).custom_minimum_size = Vector2(400, 0)
 
@@ -520,6 +572,7 @@ func slider(key: String, least: float, most: float) -> HSlider:
 	node.min_value = least
 	node.max_value = most
 	node.step = 0.05
+	node.scrollable = false
 	node.custom_minimum_size = Vector2(280, 24)
 	node.value_changed.connect(func(value: float) -> void: chose(key, value))
 	return node
@@ -631,7 +684,8 @@ func _process(delta: float) -> void:
 
 
 func busy() -> bool:
-	return menu.visible or notebook.visible or entry.visible
+	var party: Party = get_parent().get("party") if get_parent().get("party") else null
+	return menu.visible or notebook.visible or entry.visible or party != null and party.panel.visible
 
 
 func turn_compass(yaw: float, place: String, unread: int) -> void:

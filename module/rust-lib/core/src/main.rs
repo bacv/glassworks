@@ -16,7 +16,8 @@ const USAGE: &str = "usage:
   glassworks-cli fund <channel-seed-hex> <wallet-public-hex> <claim-file> <max-fee>   (prints the request for wallet_fund_tx)
   glassworks-cli sign <channel-seed-hex> <wallet-public-hex> <claim-file>   (reply of wallet_fund_tx on stdin, prints the transaction)
   glassworks-cli near <hunt-file> <store-dir> <name> <seconds> <per-second> <feed-ms>   (walks in a circle and measures what arrives over the local network)
-  glassworks-cli serve <hunt-file> <address:port> [folder]   (passes positions on between the players of this hunt; the folder keeps its key and what it saw)";
+  glassworks-cli serve <hunt-file> <address:port> [folder]   (passes positions on between the players of this hunt; the folder keeps its key, what it saw, and with answer.json the claims)
+  glassworks-cli claims <folder of the server> on|off   (claims without a blockchain, works while the server runs)";
 
 fn key(hex_seed: &str) -> Result<SigningKey, Failure> {
     let seed: [u8; 32] = hex::decode(hex_seed)?
@@ -190,7 +191,7 @@ fn main() -> Result<(), Failure> {
             println!("{}", post.sign(&funded)?);
         }
         ["serve", file, bind, folder @ ..] if folder.len() < 2 => {
-            use glassworks_net::{lan, session, tally::Tally};
+            use glassworks_net::{desk::Desk, lan, session, tally::Tally};
             let folder = folder.first().map(std::path::Path::new);
             let (hunt, _) = session::open_hunt(&std::fs::read_to_string(file)?)
                 .ok_or("the hunt file is not signed by its organiser")?;
@@ -208,12 +209,28 @@ fn main() -> Result<(), Failure> {
                 socket.local_addr()?,
                 wire::public_hex(&own)
             );
+            let mut desk = folder
+                .map(|folder| Desk::open(folder, hunt.clone()))
+                .unwrap_or_default();
+            println!(
+                "claims without a blockchain: {}",
+                if desk.on(session::now_ms()) {
+                    "on"
+                } else {
+                    "off"
+                }
+            );
             lan::serve(
                 &socket,
                 lan::Lan::new(own, &hunt.world, sid, false),
                 Tally::open(folder.map(|folder| folder.join("seen.json"))),
+                desk,
                 session::now_ms,
             )?;
+        }
+        ["claims", folder, word @ ("on" | "off")] => {
+            glassworks_net::desk::switch(folder.as_ref(), *word == "on")?;
+            println!("claims without a blockchain: {word}");
         }
         ["near", file, store, name, seconds, rate, feed] => {
             near(

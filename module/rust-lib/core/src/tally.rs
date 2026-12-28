@@ -68,6 +68,12 @@ impl Tally {
         self.changed = true;
     }
 
+    pub fn apart(&self, a: &str, b: &str) -> Option<f64> {
+        let at = |id: &str| self.players.get(id)?.last;
+        let ((_, ax, az), (_, bx, bz)) = (at(a)?, at(b)?);
+        Some((ax - bx).hypot(az - bz))
+    }
+
     pub fn vouch(
         &self,
         key: &SigningKey,

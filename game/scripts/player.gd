@@ -59,6 +59,8 @@ var home := Vector3(7.5, 0.1, 0.4)
 var stood := Vector3.ZERO
 var painting := false
 var dancing := false
+var leap := 0.0
+var leaping := false
 var strapped := false
 var kicked := 0.0
 var sole := SphereShape3D.new()
@@ -325,7 +327,8 @@ func walk(delta: float) -> void:
 	var direction := (Basis(Vector3.UP, yaw) * Vector3(wish.x, 0, wish.y)).limit_length(1.0)
 	var speed := RUN if want_run else WALK
 	var goal := direction * speed
-	var grip := 11.0 if grounded else 3.0
+	leaping = leaping and not grounded
+	var grip := 11.0 if grounded else (0.6 if leaping else 3.0)
 	velocity.x = lerpf(velocity.x, goal.x, 1.0 - exp(-delta * grip))
 	velocity.z = lerpf(velocity.z, goal.z, 1.0 - exp(-delta * grip))
 	velocity.y -= GRAVITY * delta
@@ -336,6 +339,10 @@ func walk(delta: float) -> void:
 			return
 		if coyote < 0.12:
 			velocity.y = JUMP
+			if leap and direction.length() > 0.3:
+				velocity = direction.normalized() * leap + Vector3(0, JUMP, 0)
+				global_position.y += 0.1
+				leaping = true
 			coyote = 1.0
 	elif not grounded and velocity.y < 1.0 and direction.length() > 0.5 and try_mantle():
 		return

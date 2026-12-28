@@ -1,4 +1,6 @@
 pub mod album;
+pub mod desk;
+pub mod engine;
 pub mod feats;
 pub mod game;
 pub mod hunt;

@@ -239,6 +239,15 @@ func hear(raw: Variant, from := "") -> void:
 			main.replay.note(raw)
 			main.frames.hear(raw)
 			return
+		"party":
+			main.party.hear(raw, from)
+			return
+		"call":
+			main.talk.hear_call(raw, from)
+			return
+		"splash":
+			main.poles.hear(raw)
+			return
 		"drone", "cargo":
 			main.replay.note(raw)
 			main.drones.hear(raw, from)

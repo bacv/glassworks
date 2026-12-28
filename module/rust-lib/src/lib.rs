@@ -63,6 +63,10 @@ fn command(module: &Path, store: &Path) -> Result<Command, String> {
     if let Some(path) = std::env::var_os("GLASSWORKS_LIBRARY_PATH") {
         command.env("LD_LIBRARY_PATH", path);
     }
+    let folder = glassworks_net::engine::data().map(|data| glassworks_net::engine::folder(&data));
+    if folder.is_some_and(|folder| glassworks_net::engine::opengl(&folder, false)) {
+        command.args(glassworks_net::engine::OPENGL);
+    }
     command.arg("--");
     if let Ok(extra) = std::env::var("GLASSWORKS_GAME_ARGS") {
         command.args(extra.split_whitespace());

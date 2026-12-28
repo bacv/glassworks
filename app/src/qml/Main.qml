@@ -247,10 +247,15 @@ Rectangle {
                 Layout.topMargin: root.wide ? Math.max(0, (page.height - implicitHeight) / 2 - columns.y) : 0
                 spacing: Theme.spacing.large
 
-                LogosText {
-                    text: "Glassworks"
-                    color: "#f2e6c8"
-                    font.pixelSize: 52
+                Image {
+                    objectName: "logo"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: width * implicitHeight / implicitWidth
+                    source: Qt.resolvedUrl("logo.png")
+                    fillMode: Image.PreserveAspectFit
+                    mipmap: true
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: "Glassworks"
                 }
                 LogosText {
                     Layout.fillWidth: true

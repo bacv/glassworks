@@ -83,7 +83,7 @@ icon() {
   [ -f "$root/glassworks.sh" ] || return 0
   if [ $system = macos ]; then
     app="$HOME/Applications/Glassworks.app/Contents"
-    [ ! -f "$app/Info.plist" ] || return 0
+    grep -q NSMicrophone "$app/Info.plist" 2> /dev/null && return 0
     mkdir -p "$app/MacOS" "$app/Resources"
     cp "$root/game/engine/Godot.app/Contents/Resources/icon.icns" "$app/Resources/icon.icns"
     printf '#!/bin/sh\nexec /bin/sh "%s/glassworks.sh"\n' "$root" > "$app/MacOS/Glassworks"
@@ -99,6 +99,7 @@ icon() {
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>LSUIElement</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>Players near you hear you while you hold V.</string>
 </dict></plist>
 PLIST
     say "Glassworks is in the Applications folder of your home now."

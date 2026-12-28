@@ -187,9 +187,9 @@ func build_idol() -> void:
 		if main.toys.value("idol") == 0:
 			main.toys.put("idol", 1)
 			back_in = 90.0
-			main.hud.announce("The owl looks at you. Somewhere a very large stone begins to roll.")
+			main.hud.announce("The owl looks at you. A big stone rolls somewhere far away, and stops. It only wanted to scare you.")
 			main.feats.mark("eggs", "idol")
 		else:
 			back_in = 0.0
 			main.toys.put("idol", 0)
-			main.hud.announce("The stone stops. The owl looks pleased."), 2.2)
+			main.hud.announce("The owl looks pleased."), 2.2)

@@ -12,6 +12,7 @@ use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::net::{SocketAddr, UdpSocket};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -39,6 +40,8 @@ const ALBUM_MS: u64 = 60_000;
 const ALBUM_MAX_MS: u64 = 60 * 60_000;
 const DIAL_MS: u64 = 300;
 const DIAL_AGAIN_MS: u64 = 15_000;
+const CLOCK_MS: u64 = 60_000;
+const PATIENCE_MS: u64 = 12_000;
 
 enum Order {
     Quote,
@@ -99,6 +102,10 @@ struct Inner {
     says: Vec<(String, u8)>,
     album_at: u64,
     album_pause: u64,
+    solo: bool,
+    rules: Option<bool>,
+    begun: u64,
+    told: String,
 }
 
 pub struct Session {
@@ -110,7 +117,13 @@ pub struct Session {
     store: PathBuf,
 }
 
+static SHIFT: AtomicI64 = AtomicI64::new(0);
+
 pub fn now_ms() -> u64 {
+    own_ms().saturating_add_signed(SHIFT.load(Ordering::Relaxed))
+}
+
+fn own_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as u64)
@@ -314,6 +327,10 @@ impl Session {
                 says: Vec::new(),
                 album_at: 0,
                 album_pause: ALBUM_MS,
+                begun: now_ms(),
+                told: String::new(),
+                solo: false,
+                rules: None,
             }),
             work: Mutex::new(Work {
                 done,
@@ -373,7 +390,7 @@ impl Session {
         let mut inner = lock(&self.inner);
         inner.tell(json!({
             "t": "welcome", "me": inner.room.me(), "name": inner.room.name, "world": inner.hunt.world,
-            "hints": inner.hunt.hints, "done": done, "link": inner.link,
+            "hints": inner.hunt.hints, "done": done, "link": inner.link, "claims": if inner.solo { json!(inner.rules.unwrap_or(false)) } else { Value::Null },
         }));
         let mut verdicts: Vec<&Value> = inner.verdicts.values().collect();
         verdicts.sort_by_key(|verdict| verdict["place"].as_u64());
@@ -515,9 +532,10 @@ impl Session {
                             }
                         }
                     }
-                    if now.saturating_sub(ticked) >= NEAR_TICK_MS {
+                    if now.abs_diff(ticked) >= NEAR_TICK_MS {
                         ticked = now;
                         session.tick_nearby(&config, now);
+                        lock(&session.inner).explain(now_ms());
                     }
                 }
             })?;
@@ -536,7 +554,7 @@ impl Session {
         };
         let list = lan::addresses(&text).unwrap_or_default();
         let named = list.iter().any(|one| lan::is_name(one));
-        let again = named && !served && now.saturating_sub(*at) >= DIAL_AGAIN_MS;
+        let again = named && !served && now.abs_diff(*at) >= DIAL_AGAIN_MS;
         if text == *last && !again {
             return;
         }
@@ -643,7 +661,31 @@ impl Session {
                 inner.vouched(&server, &feat, at, seen, now);
                 return;
             }
-            Some(lan::Event::Vouch { .. }) | None => return,
+            Some(lan::Event::Rules { claims, time }) => {
+                self.ruled(&mut inner, claims);
+                inner.compare(time, now);
+                return;
+            }
+            Some(lan::Event::Verdict { server, text }) => {
+                if inner.solo {
+                    drop(inner);
+                    let done = lock(&self.work).done.clone();
+                    let mut inner = lock(&self.inner);
+                    let before = inner.judged.len();
+                    inner.judge(text.as_bytes(), &done, Some(&server));
+                    let changed = before != inner.judged.len();
+                    drop(inner);
+                    if changed {
+                        self.save();
+                    }
+                }
+                return;
+            }
+            Some(lan::Event::Voice { id, n, data }) => {
+                inner.tell(json!({"t": "voice", "id": id, "n": n, "data": data}));
+                return;
+            }
+            Some(lan::Event::Vouch { .. } | lan::Event::Claim { .. }) | None => return,
         };
         inner.hear(heard, true);
     }
@@ -672,6 +714,33 @@ impl Session {
         json!({"link": inner.link, "peers": peers, "near": near, "served": served, "trouble": inner.trouble, "samples": inner.room.stats,
             "worked": done, "posted": inner.posted.len(),
             "referee": inner.referee.is_some().then(|| json!({"claims": inner.refereed, "trouble": inner.referee_trouble}))})
+    }
+
+    pub fn alone(&self) {
+        lock(&self.inner).solo = true;
+    }
+
+    fn hand_in(&self, inner: &Inner, claim: Vec<u8>) {
+        if !inner.solo {
+            self.send(inner, "claims", claim);
+        } else if let Some((lan, socket)) = &inner.lan {
+            if let Some((to, bytes)) = lan.claim(&claim, now_ms()) {
+                let _ = socket.send_to(&bytes, to);
+            }
+        }
+    }
+
+    fn ruled(&self, inner: &mut Inner, claims: bool) {
+        if !inner.solo || inner.rules == Some(claims) {
+            return;
+        }
+        inner.rules = Some(claims);
+        inner.resend_at = 0;
+        for posted in inner.posted.values_mut().filter(|_| claims) {
+            posted.next = 0;
+            posted.pause = RESEND_MS / 2;
+        }
+        inner.tell(json!({"t": "rules", "claims": claims}));
     }
 
     fn send(&self, inner: &Inner, kind: &str, bytes: Vec<u8>) {
@@ -750,6 +819,19 @@ impl Session {
                     ),
                 }
             }
+            Some("voice") => {
+                let mut inner = lock(&self.inner);
+                let seq = inner.room.next_seq(now);
+                let data = message["data"].as_str().unwrap_or_default();
+                let n = message["n"].as_u64().unwrap_or_default();
+                if data.len() <= lan::VOICE_MAX {
+                    if let Some((lan, socket)) = &inner.lan {
+                        for (to, bytes) in lan.voice(seq, n, data, now) {
+                            let _ = socket.send_to(&bytes, to);
+                        }
+                    }
+                }
+            }
             Some("name") => {
                 lock(&self.inner)
                     .room
@@ -783,6 +865,14 @@ impl Session {
                 let inner = lock(&self.inner);
                 match &inner.payer {
                     Some(payer) => drop(payer.send(Order::Quote)),
+                    None if inner.solo && inner.rules != Some(true) => {
+                        let why = if inner.rules.is_none() {
+                            "no game server"
+                        } else {
+                            "claims are off"
+                        };
+                        inner.tell(json!({"t": "wallet", "error": why}));
+                    }
                     None => inner.tell(json!({"t": "wallet", "error": "no blockchain module"})),
                 }
             }
@@ -810,7 +900,7 @@ impl Session {
             }
             let done = lock(&self.work).done.clone();
             let before = inner.judged.clone();
-            inner.judge(bytes, &done);
+            inner.judge(bytes, &done, None);
             let changed = before != inner.judged;
             drop(inner);
             if changed {
@@ -845,7 +935,7 @@ impl Session {
                 let claim = inner.hunt.claim(&inner.room.key, result);
                 match &inner.payer {
                     Some(payer) => drop(payer.send(Order::Claim(item.to_owned(), claim))),
-                    None => self.send(&inner, "claims", claim),
+                    None => self.hand_in(&inner, claim),
                 }
                 inner.tell(json!({"t": "sent", "item": item}));
             }
@@ -1064,7 +1154,7 @@ impl Session {
             };
             let inner = lock(&self.inner);
             let claim = inner.hunt.claim(&inner.room.key, &result);
-            self.send(&inner, "claims", claim);
+            self.hand_in(&inner, claim);
         }
     }
 
@@ -1249,6 +1339,70 @@ impl Inner {
         self.says.retain(|(_, left)| *left > 0);
     }
 
+    fn compare(&mut self, time: u64, now: u64) {
+        let apart = time.abs_diff(now);
+        if !self.solo || time == 0 || apart < CLOCK_MS {
+            return;
+        }
+        if let Some((lan, _)) = &mut self.lan {
+            lan.renew();
+        }
+        self.room.new_time();
+        SHIFT.store(time as i64 - own_ms() as i64, Ordering::Relaxed);
+        self.begun = time;
+        self.album_at = 0;
+        self.shown = None;
+        self.pending.clear();
+        self.stamps.clear();
+        self.mark = self.mark.max(time << 10);
+        for posted in self.posted.values_mut() {
+            posted.next = 0;
+        }
+        self.vouch_at = 0;
+        self.resend_at = 0;
+        self.anchor = 0;
+        self.stamp = 0;
+        eprintln!(
+            "Glassworks: the clock of this computer is wrong by {} s. The game uses the time of the server.",
+            apart / 1000
+        );
+    }
+
+    fn complain(&mut self, why: &str) {
+        if self.game.is_some() && self.told != why {
+            why.clone_into(&mut self.told);
+            eprintln!("Glassworks: {why}");
+            self.tell(json!({"t": "trouble", "text": why}));
+        }
+    }
+
+    fn explain(&mut self, now: u64) {
+        let served = self.lan.as_ref().is_some_and(|(lan, _)| lan.served(now));
+        if !self.solo || served {
+            self.begun = now;
+            if served && self.told.starts_with("No ") {
+                self.told.clear();
+            }
+            return;
+        }
+        if now.saturating_sub(self.begun) < PATIENCE_MS {
+            return;
+        }
+        let why = if self.trouble.is_empty() {
+            format!(
+                "No answer from the game server {}. Is UDP port {} open in the firewall?",
+                self.dial,
+                lan::PORT
+            )
+        } else {
+            format!(
+                "No game server: {}. Is the internet connection working?",
+                self.trouble
+            )
+        };
+        self.complain(&why);
+    }
+
     fn vouched(&mut self, server: &str, feat: &str, at: u64, seen: (u64, u64, String), now: u64) {
         if self.feats.earned(feat) != Some(at) || seen.0 < album::LEAST_SECS {
             return;
@@ -1318,7 +1472,7 @@ impl Inner {
         last.is_some_and(|last| self.verdicts.remove(&last).is_some())
     }
 
-    fn judge(&mut self, bytes: &[u8], done: &BTreeMap<String, [u8; 32]>) {
+    fn judge(&mut self, bytes: &[u8], done: &BTreeMap<String, [u8; 32]>, server: Option<&str>) {
         let Some((signer, body)) = wire::open(bytes) else {
             return;
         };
@@ -1339,7 +1493,7 @@ impl Inner {
             salt,
             key: key.clone(),
         };
-        if signer != self.organiser
+        if signer != self.organiser && server != Some(signer.as_str())
             || world != self.hunt.world
             || hunt != self.hunt.treasure
             || found && !answer.fits(&self.hunt)
@@ -1638,6 +1792,7 @@ mod tests {
                 &socket,
                 Lan::new(key, &world, 9, false),
                 crate::tally::Tally::default(),
+                crate::desk::Desk::default(),
                 now_ms,
             )
         });
@@ -1671,6 +1826,87 @@ mod tests {
         assert!(!again, "one line is shown once");
         a.session.detach();
         assert_eq!(wait(&b.game, "left")["id"], heard[0]["id"]);
+    }
+
+    #[test]
+    fn the_server_judges_claims_without_a_chain_and_passes_voices_to_those_nearby() {
+        let (a, b, far) = (
+            join("Ada", &folder("desk-a")),
+            join("Bruno", &folder("desk-b")),
+            join("Cleo", &folder("desk-c")),
+        );
+        let world = lock(&a.session.inner).room.world.clone();
+        let state = folder("desk-server");
+        std::fs::create_dir_all(&state).unwrap();
+        std::fs::write(state.join("answer.json"), json!(answer()).to_string()).unwrap();
+        let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let hub = format!("127.0.0.1:{}", socket.local_addr().unwrap().port());
+        let desk = crate::desk::Desk::open(&state, hunt());
+        std::thread::spawn(move || {
+            let key = SigningKey::from_bytes(&[8; 32]);
+            let tally = crate::tally::Tally::default();
+            lan::serve(
+                &socket,
+                Lan::new(key, &world, 9, false),
+                tally,
+                desk,
+                now_ms,
+            )
+        });
+        for (player, x) in [(&a, 0.0), (&b, 5.0), (&far, 200.0)] {
+            player.session.alone();
+            player
+                .session
+                .nearby(lan::Config {
+                    bind: ([127, 0, 0, 1], 0).into(),
+                    span: 1,
+                    hello: vec![],
+                    loopback: false,
+                })
+                .unwrap();
+            player.session.dial(&hub);
+            assert_eq!(wait(&player.game, "near")["server"], true);
+            player
+                .session
+                .from_game(&json!({"t": "pos", "at": [x, 0.0, 0.0, 0.0, 0, 0.0], "feed": 50}));
+        }
+        assert_eq!(wait(&a.game, "rules")["claims"], false);
+        a.session.from_game(&json!({"t": "wallet"}));
+        assert_eq!(wait(&a.game, "wallet")["error"], "claims are off");
+        crate::desk::switch(&state, true).unwrap();
+        assert_eq!(wait(&a.game, "rules")["claims"], true);
+        for n in [6, 7] {
+            a.session
+                .from_game(&json!({"t": "inspect", "item": item(n)}));
+            wait(&a.game, "done");
+        }
+        for (n, found) in [(6, false), (7, true)] {
+            a.session
+                .from_game(&json!({"t": "claim", "items": [item(n)]}));
+            let verdict = wait(&a.game, "verdict");
+            assert_eq!(
+                (&verdict["found"], &verdict["item"]),
+                (&json!(found), &json!(item(n)))
+            );
+        }
+        let news = wait(&b.game, "verdict");
+        assert_eq!(
+            (&news["mine"], &news["found"]),
+            (&json!(false), &json!(true))
+        );
+        assert!(a
+            .network
+            .try_iter()
+            .all(|one| !one.topic.contains("claims")));
+        for player in [&a, &b, &far] {
+            player.game.try_iter().for_each(drop);
+        }
+        a.session
+            .from_game(&json!({"t": "voice", "n": 4, "data": "QUJD"}));
+        let voice = wait(&b.game, "voice");
+        assert_eq!((&voice["n"], &voice["data"]), (&json!(4), &json!("QUJD")));
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(far.game.try_iter().all(|one| one["t"] != "voice"));
     }
 
     #[test]
@@ -2124,7 +2360,13 @@ mod tests {
         let key = SigningKey::from_bytes(&[9; 32]);
         let server = wire::public_hex(&key);
         std::thread::spawn(move || {
-            lan::serve(&socket, Lan::new(key, &world, 9, false), tally, now_ms)
+            lan::serve(
+                &socket,
+                Lan::new(key, &world, 9, false),
+                tally,
+                crate::desk::Desk::default(),
+                now_ms,
+            )
         });
         a.session
             .nearby(lan::Config {

@@ -19,6 +19,7 @@ const CHOICES := {
 	"shine": ["Off", "Some", "Full"],
 	"detail": ["Simple", "Full"],
 }
+const RENDERERS := ["Automatic", "Full", "OpenGL"]
 const LIMITS := ["None", "60", "30"]
 const STEPS := [0, 7, 10, 16]
 const ATLAS := [512, 1024, 2048, 4096]

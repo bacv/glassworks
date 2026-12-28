@@ -51,7 +51,7 @@ func _ready() -> void:
 		tool("follow", "Follow your teammate or another player, or stop.", {"on": {"type": "boolean"}, "who": {"type": "string", "description": "The name of another player. Leave it out for your teammate"}}, ["on"]),
 		tool("inspect", "Walk to a note and read it, or walk to a thing and start working on it.", {"id": {"type": "string"}}, ["id"]),
 		tool("notes", "The five locks with their state and clues, all notes your team has read, and the things your team has worked on, with the state of their claims.", {}),
-		tool("find", "List things that match a kind, colour, mark or room. All words must match.", {"words": {"type": "string", "description": "For example 'blue locker' or 'star canteen'"}}, ["words"]),
+		tool("find", "List things and lamp puzzles that match a kind, colour, mark or room. All words must match.", {"words": {"type": "string", "description": "For example 'blue locker', 'star canteen', 'puzzle' or 'puzzle boiler'"}}, ["words"]),
 		tool("say", "Speak. Your words are heard near you and shown in the chat.", {"text": {"type": "string"}}, ["text"]),
 		tool("listen", "Wait for something new: chat, finished work, players who come or go.", {"seconds": {"type": "number", "description": "How long to wait at most, default 20, up to 50"}}),
 		tool("throw_stone", "Throw a stone at a thing or a window near you. Breaks glass.", {"target": {"type": "string", "description": "An id, 'window', 'bottle', or 'x,y,z'"}}, ["target"]),
@@ -383,6 +383,16 @@ func find(text: String) -> String:
 		var all := (line(thing)).to_lower()
 		if Array(wanted).all(func(w: String) -> bool: return w in all):
 			out.append(line(thing))
+	for id: String in Quests.ALL:
+		var one: Dictionary = Quests.ALL[id]
+		var known: bool = main.quests.known.has(id)
+		var at: Vector3 = one.at if known else one.note[0]
+		var room: String = one.place if known else main.place_at(at)
+		var state := "solved" if main.quests.done(id) else ("not solved" if known else "note not read yet")
+		var about := "Lamp puzzle%s, %s, %s, go_to %.1f,%.1f,%.1f" % [" \"%s\": %s" % [one.name, one.text] if known else "", room, state, at.x, at.y, at.z]
+		var also := about.to_lower() + " puzzles lamps note notes quest"
+		if wanted.size() and Array(wanted).all(func(w: String) -> bool: return w in also):
+			out.append(about)
 	return "%d things match.\n%s" % [out.size(), "\n".join(out.slice(0, 40))]
 
 

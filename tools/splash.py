@@ -54,11 +54,19 @@ a = np.asarray(picture).astype(float) / 255
 y, x = np.mgrid[0:720, 0:1280]
 a *= (0.80 - 0.45 * np.clip(np.hypot((x - 640) / 900, (y - 330) / 560), 0, 1) ** 2)[..., None]
 picture = Image.fromarray((a * 255).astype(np.uint8)).convert("RGBA")
+logo = Image.open(GAME / "logo.png").convert("RGBA")
+logo = logo.resize((880, round(880 * logo.height / logo.width)), Image.LANCZOS)
+place = ((1280 - logo.width) // 2, 318)
+for blur, colour, strength in ((34, (255, 176, 92), 0.55), (9, (0, 0, 0), 0.8)):
+    mask = Image.new("L", (1280, 720), 0)
+    mask.paste(logo.getchannel("A"), place)
+    mask = mask.filter(ImageFilter.GaussianBlur(blur)).point(lambda v, by=strength: int(v * by))
+    picture.paste(Image.new("RGBA", picture.size, (*colour, 255)), (0, 0), mask)
+picture.alpha_composite(logo, place)
 for blur, shade in ((14, (0, 0, 0, 210)), (0, (240, 234, 218, 255))):
     layer = Image.new("RGBA", (2560, 1440), (0, 0, 0, 0))
     draw = ImageDraw.Draw(layer)
-    letter(draw, "GLASSWORKS", (2560 - wide("GLASSWORKS", 21)) / 2, 1130, 21, 34, shade)
-    letter(draw, "lighting the furnace", (2560 - wide("lighting the furnace", 6)) / 2, 1290, 6, 8, shade)
+    letter(draw, "lighting the furnace", (2560 - wide("lighting the furnace", 6)) / 2, 1318, 6, 8, shade)
     layer = layer.resize((1280, 720), Image.LANCZOS)
     picture.alpha_composite(layer.filter(ImageFilter.GaussianBlur(blur)) if blur else layer)
-picture.convert("RGB").quantize(200, dither=Image.FLOYDSTEINBERG).save(GAME / "splash.png", optimize=True)
+picture.convert("RGB").save(GAME / "splash.png", optimize=True)

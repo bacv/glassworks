@@ -42,6 +42,8 @@ func pull() -> void:
 
 
 func ring(mine: bool) -> void:
+	if mine:
+		main.party.bell()
 	if rest > 0.0:
 		return
 	rest = PAUSE

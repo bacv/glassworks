@@ -73,6 +73,7 @@ func line(text: String, size := 16, colour := Hud.INK, to: Node = body) -> Label
 
 func turn_to(to: int) -> void:
 	page = to
+	roll.scroll_vertical = 0
 	show_page()
 
 

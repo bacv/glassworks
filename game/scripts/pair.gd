@@ -111,6 +111,23 @@ func early() -> void:
 	await ticks(60 * 3)
 	main.quests.solve("switch")
 	await ticks(60 * 2)
+	main.party.start("race")
+	await until(func() -> bool: return main.party.game().get("who", {}).size() == 2, 60.0)
+	main.party.go()
+	await until(func() -> bool: return main.party.game().get("phase", "") == "run", 20.0)
+	main.talk.driven = true
+	main.talk.open(true)
+	for i in 30:
+		var sound := PackedVector2Array()
+		for k in 800:
+			sound.append(Vector2.ONE * 0.4 * sin(TAU * 330.0 * (i * 800 + k) / 12000.0))
+		main.talk.take(sound, 12000.0)
+		await ticks(4)
+	main.talk.open(false)
+	main.talk.call_out(0)
+	await ticks(60 * 2)
+	main.bell.ring(true)
+	await until(func() -> bool: return main.party.game().get("phase", "") == "over", 20.0)
 	await race(0)
 	main.toys.put("best", absi(hash(main.under.cycles.winner)) % 99999)
 	await football(true)
@@ -163,6 +180,12 @@ func late() -> void:
 	check("sees it crash", await until(func() -> bool: return main.drones.all[1].state == Drones.GONE, 30.0), main.drones.all[1].state)
 	check("knows the window broken before", main.glass.broken.size() >= 4 and not main.frames.holes.is_empty(), [main.glass.broken.size(), main.frames.holes.size()])
 	check("sees a lamp the other lit", await until(func() -> bool: return main.quests.done("switch"), 30.0), main.quests.solved.keys())
+	var party: Party = main.party
+	check("hears of the race to the bell", await until(func() -> bool: return not party.seen.is_empty(), 60.0), party.seen.size())
+	party.join(party.seen.keys()[0], "run")
+	check("starts together", await until(func() -> bool: return party.game().get("phase", "") == "run", 40.0), party.game().get("phase"))
+	check("hears the other speak", await until(func() -> bool: return main.talk.speakers.values().any(func(one: Dictionary) -> bool: return one.heard > 12), 20.0), main.talk.speakers.size())
+	check("sees who won", await until(func() -> bool: return "rang the bell first" in String(party.game().get("win", "")), 30.0), party.game().get("win"))
 	await race(1)
 	var said := absi(hash(main.under.cycles.winner)) % 99999
 	check("both name the same winner", await until(func() -> bool: return main.toys.value("best") == said, 15.0), [main.toys.value("best"), said, main.under.cycles.winner])

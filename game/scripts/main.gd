@@ -3,6 +3,7 @@ extends Node3D
 const KEYS := {
 	"forward": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
 	"jump": [KEY_SPACE], "run": [KEY_SHIFT], "inspect": [KEY_E], "notebook": [KEY_TAB], "talk": [KEY_T, KEY_ENTER], "lamp": [KEY_F], "pick": [KEY_Q], "claim": [KEY_C], "wave": [KEY_G], "dance": [KEY_B],
+	"voice": [KEY_V], "party": [KEY_M], "call0": [KEY_1], "call1": [KEY_2], "call2": [KEY_3], "call3": [KEY_4],
 }
 
 const STATES := {"worked": "worked, not claimed", "sent": "claim sent", "empty": "not the treasure", "treasure": "the treasure"}
@@ -50,6 +51,9 @@ var thrift: Thrift
 var frames: Frames
 var drones: Drones
 var quests: Quests
+var talk: Talk
+var poles: Poles
+var party: Party
 var graded: CanvasLayer
 var wardrobe: Wardrobe
 var ears: Ears
@@ -214,6 +218,15 @@ func _ready() -> void:
 	drones = Drones.new()
 	drones.main = self
 	add_child(drones)
+	talk = Talk.new()
+	talk.main = self
+	add_child(talk)
+	poles = Poles.new()
+	poles.main = self
+	add_child(poles)
+	party = Party.new()
+	party.main = self
+	add_child(party)
 	quests = Quests.new()
 	quests.main = self
 	add_child(quests)
@@ -264,7 +277,7 @@ func _ready() -> void:
 	clock("ready")
 	first_picture()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "limbs", "clothes", "blend", "clues", "fetch", "holes", "pilot", "lamps"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "limbs", "clothes", "blend", "clues", "fetch", "holes", "pilot", "lamps", "gang", "scrolls"]:
 		if DisplayServer.get_name() == "headless":
 			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
@@ -407,7 +420,7 @@ func on_asked(thing: Dictionary) -> void:
 
 func on_worked(thing: Dictionary) -> void:
 	hud.announce("%s: worked. Claim it if you think it is the treasure." % thing.name)
-	remember("%s (%s) is worked. Whether it is the treasure shows only after your teammate sends a claim, which costs gas." % [thing.name, thing.id])
+	remember("%s (%s) is worked. Whether it is the treasure shows only after your teammate sends a claim, which %s." % [thing.name, thing.id, "is free here" if state == "server only" else "costs gas"])
 
 
 func on_judged(thing: Dictionary, treasure: bool) -> void:
@@ -422,7 +435,8 @@ func claim(ids: Array) -> void:
 	wanted = ids.filter(func(id: String) -> bool: return hunt.results.get(id, "") == "worked")
 	if wanted.is_empty() or link == null:
 		return
-	hud.announce("Asking your blockchain node.")
+	if state != "server only":
+		hud.announce("Asking your blockchain node.")
 	link.send({"t": "wallet"})
 
 
@@ -443,6 +457,10 @@ static func missing(message: Dictionary) -> String:
 	var error := String(message.get("error", ""))
 	if error == "no blockchain module":
 		return ""
+	if error == "claims are off":
+		return "Claims are switched off on this game server."
+	if error == "no game server":
+		return "Claims go to the game server, and there is no connection to it yet."
 	if "syncing" in error:
 		return "Your blockchain node is still catching up with the network. Try again a little later."
 	if "no wallet" in error:
@@ -461,7 +479,7 @@ func pay() -> void:
 	if hashes.is_empty():
 		return
 	link.send({"t": "claim", "items": hashes})
-	hud.announce("Paying for %d claim%s from your wallet." % [hashes.size(), "" if hashes.size() == 1 else "s"])
+	hud.announce(("Sending %d claim%s to the game server." if state == "server only" else "Paying for %d claim%s from your wallet.") % [hashes.size(), "" if hashes.size() == 1 else "s"])
 	lessons.did("claim")
 	remember("Your teammate sent %d claims: %s" % [hashes.size(), ", ".join(ids)])
 
@@ -522,6 +540,7 @@ func on_message(message: Dictionary) -> void:
 					show_treasure(hunt.by_id[id], false)
 			hud.called.text = message.name
 			state = String(message.link)
+			hud.free = state == "server only"
 			hud.network.text = network()
 			link.send({"t": "wallet"})
 		"link":
@@ -561,7 +580,7 @@ func on_message(message: Dictionary) -> void:
 				crowned = "%s found the treasure%s" % [who, " first" if message.place == 1 else ", as number %d" % message.place]
 				hud.crown("The heart of the glassworks", crowned + ".")
 			elif message.mine and not message.found:
-				hud.add_line("", "Your claim is on the channel. It is not the treasure.")
+				hud.add_line("", "Your claim was checked. It is not the treasure.")
 		"chat":
 			if message.get("old", false):
 				return
@@ -572,6 +591,15 @@ func on_message(message: Dictionary) -> void:
 			remember("%s, another player, says: %s" % [String(message.get("who", "?")).left(24), String(message.get("text", "")).left(240)])
 		"peer":
 			crew.hear(message)
+		"voice":
+			talk.hear(message)
+		"trouble":
+			hud.announce(String(message.text).left(200))
+			hud.toast_left = 14.0
+			hud.add_line("", String(message.text).left(200))
+		"rules":
+			hud.add_line("", "Claims are %s on this server." % ("free" if message.claims else "closed"))
+			link.send({"t": "wallet"})
 		"left":
 			crew.leave(String(message.get("id", "")))
 		"notice":
@@ -586,12 +614,20 @@ func _unhandled_input(event: InputEvent) -> void:
 			hud.close_chat()
 		elif hud.notebook.visible:
 			open_notebook(false)
+		elif party.panel.visible:
+			party.open(false)
 		elif player.inspecting:
 			inspect(false)
 		else:
 			open_menu(not hud.menu.visible)
 	elif hud.menu.visible or hud.entry.visible:
 		return
+	elif event.is_action_pressed("party") and not hud.notebook.visible:
+		party.open(not party.panel.visible)
+	elif party.panel.visible or party.still() and ["inspect", "pick", "dance"].any(func(what: String) -> bool: return event.is_action_pressed(what)):
+		return
+	elif ["call0", "call1", "call2", "call3"].any(func(what: String) -> bool: return event.is_action_pressed(what)):
+		talk.call_out(["call0", "call1", "call2", "call3"].find_custom(func(what: String) -> bool: return event.is_action_pressed(what)))
 	elif event.is_action_pressed("inspect"):
 		if player.inspecting:
 			inspect(false)
@@ -676,7 +712,7 @@ func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		look.adapt(camera.global_position, delta)
-	player.held = hud.busy() or dunes.moving or under.beaming or under.arcade.playing or under.cycles.playing or player.piloting
+	player.held = hud.busy() or dunes.moving or under.beaming or under.arcade.playing or under.cycles.playing or player.piloting or party.still()
 	if player.held:
 		paint.spraying = false
 	var clues: int = Riddles.ALL.filter(locks.has_clue).size()
@@ -690,7 +726,7 @@ func _process(delta: float) -> void:
 		else:
 			hud.verdict.text = {
 				"worked": "Worked. Nobody can see from this whether it hides the treasure. Press C to send a claim, if you think it does. " + purse,
-				"sent": "Your claim is sent. The answer comes from the channel.",
+				"sent": "Your claim is sent. The answer comes soon.",
 				"empty": "Claimed. It is not the treasure.",
 				"treasure": "This is the treasure.",
 			}[hunt.results.get(opened.id, "worked")]
@@ -701,7 +737,7 @@ func show_units(clues: int) -> void:
 	var nodes := []
 	for id: String in crew.people:
 		var one: Dictionary = crew.people[id]
-		if nodes.size() < 12 and is_instance_valid(one.get("body")):
+		if nodes.size() < 12 and not party.hidden(id.trim_suffix("+")) and is_instance_valid(one.get("body")):
 			var to: Vector3 = one.body.global_position - player.global_position
 			var flat := Vector2(to.x, to.z).rotated(player.yaw)
 			nodes.append((flat.normalized() * minf(30.0, 5.0 + sqrt(flat.length()) * 3.2)).snappedf(1.0))

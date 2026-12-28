@@ -1,3 +1,4 @@
+use crate::desk::Desk;
 use crate::room::NAME_MAX_CHARS;
 use crate::tally::Tally;
 use crate::wire::{self, Sample};
@@ -32,6 +33,9 @@ const ALL_PER_S: f64 = 2_000.0;
 const SERVED_PER_S: f64 = 400.0;
 const FRESH_MS: u64 = 120_000;
 const SEEN_MS: u64 = 10_000;
+const RULES_MS: u64 = 4_000;
+pub const EARSHOT: f64 = 45.0;
+pub const VOICE_MAX: usize = 900;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "lowercase")]
@@ -80,6 +84,26 @@ pub enum Frame {
         metres: u64,
         sig: String,
     },
+    Rules {
+        sid: u64,
+        claims: bool,
+        #[serde(default)]
+        time: u64,
+    },
+    Claim {
+        sid: u64,
+        text: String,
+    },
+    Verdict {
+        sid: u64,
+        text: String,
+    },
+    Voice {
+        sid: u64,
+        seq: u64,
+        n: u64,
+        data: String,
+    },
 }
 
 #[derive(Debug, PartialEq)]
@@ -110,6 +134,23 @@ pub enum Event {
         feat: String,
         at: u64,
         seen: (u64, u64, String),
+    },
+    Rules {
+        claims: bool,
+        time: u64,
+    },
+    Claim {
+        id: String,
+        text: String,
+    },
+    Verdict {
+        server: String,
+        text: String,
+    },
+    Voice {
+        id: String,
+        n: u64,
+        data: String,
     },
 }
 
@@ -224,8 +265,23 @@ pub fn look_up(one: &str) -> Option<String> {
     } else {
         format!("{one}:{PORT}")
     };
-    let mut found = full.to_socket_addrs().ok()?;
-    found.find(SocketAddr::is_ipv4).map(|addr| addr.to_string())
+    let mut found = full.to_socket_addrs().into_iter().flatten();
+    found
+        .find(SocketAddr::is_ipv4)
+        .map(|addr| addr.to_string())
+        .or_else(|| ask_system(&full))
+}
+
+fn ask_system(full: &str) -> Option<String> {
+    let (host, port) = full.rsplit_once(':')?;
+    let mut command = std::process::Command::new("getent");
+    let out = command.args(["ahostsv4", host]).output().ok()?;
+    let ip = first_address(&String::from_utf8_lossy(&out.stdout))?;
+    Some(format!("{ip}:{port}"))
+}
+
+fn first_address(text: &str) -> Option<Ipv4Addr> {
+    text.split_whitespace().find_map(|word| word.parse().ok())
 }
 
 fn server(text: &str) -> Option<SocketAddr> {
@@ -242,13 +298,14 @@ pub fn serve(
     socket: &UdpSocket,
     mut lan: Lan,
     mut tally: Tally,
+    mut desk: Desk,
     clock: fn() -> u64,
 ) -> std::io::Result<()> {
     socket.set_read_timeout(Some(std::time::Duration::from_millis(100)))?;
     lan.open = true;
     lan.wake(true);
     let mut buffer = [0u8; 2048];
-    let (mut ticked, mut players) = (0, 0);
+    let (mut ticked, mut players, mut ruled) = (0, 0, 0);
     loop {
         let got = socket.recv_from(&mut buffer);
         let now = clock();
@@ -275,6 +332,26 @@ pub fn serve(
                     let _ = socket.send_to(&lan.frame(&answer), from);
                 }
             }
+            if let Some(Event::Claim { id, text }) = &event {
+                let judged = desk
+                    .on(now)
+                    .then(|| desk.claim(&lan.key, id, text.as_bytes()))
+                    .flatten();
+                if let Some((verdict, news)) = judged {
+                    let bytes = lan.verdict(&verdict);
+                    let _ = socket.send_to(&bytes, from);
+                    for to in lan.others(id, now).into_iter().filter(|_| news) {
+                        let _ = socket.send_to(&bytes, to);
+                    }
+                }
+            }
+            if let Some(Event::Voice { id, .. }) = &event {
+                for (other, to) in lan.others_named(id, now) {
+                    if tally.apart(id, &other).is_some_and(|far| far < EARSHOT) {
+                        let _ = socket.send_to(bytes, to);
+                    }
+                }
+            }
             if let Some(Event::Pos { id, .. } | Event::Bye { id, .. } | Event::Say { id, .. }) =
                 event
             {
@@ -288,6 +365,22 @@ pub fn serve(
             tally.save(now);
             for (to, bytes) in lan.tick(now).1 {
                 let _ = socket.send_to(&bytes, to);
+            }
+            if now.saturating_sub(ruled) >= RULES_MS {
+                ruled = now;
+                let claims = desk.on(now);
+                let rules = Frame::Rules {
+                    sid: lan.sid,
+                    claims,
+                    time: now,
+                };
+                let first = desk.first(&lan.key).filter(|_| claims);
+                for (to, bytes) in lan.to_all(&rules, now) {
+                    let _ = socket.send_to(&bytes, to);
+                    if let Some(first) = &first {
+                        let _ = socket.send_to(&lan.verdict(first), to);
+                    }
+                }
             }
             if players != lan.reach(now) {
                 players = lan.reach(now);
@@ -498,6 +591,39 @@ impl Lan {
             .collect()
     }
 
+    fn others_named(&self, id: &str, now: u64) -> Vec<(String, SocketAddr)> {
+        self.live(now)
+            .filter(|(other, _)| *other != id)
+            .map(|(other, mate)| (other.clone(), mate.addr))
+            .collect()
+    }
+
+    fn verdict(&self, text: &[u8]) -> Vec<u8> {
+        self.frame(&Frame::Verdict {
+            sid: self.sid,
+            text: String::from_utf8_lossy(text).into_owned(),
+        })
+    }
+
+    pub fn claim(&self, text: &[u8], now: u64) -> Option<(SocketAddr, Vec<u8>)> {
+        let hub = self.hub.filter(|_| self.served(now))?;
+        let frame = Frame::Claim {
+            sid: self.sid,
+            text: String::from_utf8_lossy(text).into_owned(),
+        };
+        Some((hub, self.frame(&frame)))
+    }
+
+    pub fn voice(&self, seq: u64, n: u64, data: &str, now: u64) -> Out {
+        let frame = Frame::Voice {
+            sid: self.sid,
+            seq,
+            n,
+            data: data.to_owned(),
+        };
+        self.to_all(&frame, now)
+    }
+
     fn introduce(&self, now: u64) -> Out {
         if self.open {
             return Vec::new();
@@ -706,8 +832,11 @@ impl Lan {
                 if seq <= mate.greet_seq {
                     return (out, None);
                 }
-                mate.greet_seq = seq;
+                mate.greet_seq = seq.min(now);
                 if echo == mate.ask {
+                    if mate.sid != sid {
+                        mate.pos_seq = 0;
+                    }
                     mate.sure = true;
                     mate.sid = sid;
                     mate.addr = from;
@@ -797,6 +926,28 @@ impl Lan {
                 };
                 (out, known.then_some(event))
             }
+            Frame::Rules { sid, claims, time } => {
+                let known = self.hub == Some(from) && self.sure(&id, from, sid);
+                (out, known.then_some(Event::Rules { claims, time }))
+            }
+            Frame::Verdict { sid, text } => {
+                let known = self.hub == Some(from) && self.sure(&id, from, sid);
+                (out, known.then_some(Event::Verdict { server: id, text }))
+            }
+            Frame::Claim { sid, text } => {
+                let known = self.open && self.sure(&id, from, sid);
+                (out, known.then_some(Event::Claim { id, text }))
+            }
+            Frame::Voice { sid, seq, n, data } => {
+                let good = data.len() <= VOICE_MAX;
+                if let Some(mate) = self.known(&id, from, sid, seq) {
+                    mate.heard = now;
+                    mate.pos_seq = seq;
+                } else if !self.relayed(&id, from, seq, now) {
+                    return (out, None);
+                }
+                (out, good.then_some(Event::Voice { id, n, data }))
+            }
             Frame::Bye { sid, seq } => {
                 if self.known(&id, from, sid, seq).is_some() {
                     self.mates.remove(&id);
@@ -882,6 +1033,20 @@ impl Lan {
             text: text.to_owned(),
         };
         self.to_all(&frame, now)
+    }
+
+    pub fn renew(&mut self) {
+        let mut fresh = Self::new(
+            self.key.clone(),
+            &self.world,
+            self.sid.wrapping_add(1),
+            self.loopback,
+        );
+        fresh.active = self.active;
+        fresh.open = self.open;
+        fresh.hub = self.hub;
+        fresh.friends = std::mem::take(&mut self.friends);
+        *self = fresh;
     }
 
     pub fn bye(&self, seq: u64, now: u64) -> Out {
@@ -1031,6 +1196,14 @@ mod tests {
         shake(&mut a, &mut b, T);
         a.mates.get_mut(&id(&b)).unwrap().addr = far;
         assert!(a.pos(T, T, at(1.0), "Ada", vec![], T).is_empty());
+    }
+
+    #[test]
+    fn the_answer_of_the_system_is_read() {
+        let text = "192.0.2.7      STREAM example.org\n192.0.2.7      DGRAM\n";
+        assert_eq!(first_address(text), Some(Ipv4Addr::new(192, 0, 2, 7)));
+        assert_eq!(first_address(""), None);
+        assert_eq!(ask_system("localhost:9").as_deref(), Some("127.0.0.1:9"));
     }
 
     #[test]
@@ -1280,5 +1453,46 @@ mod tests {
         }
         assert!(a.reaches(&id(&b), T) && b.reaches(&id(&a), T));
         assert_eq!(one.multicast_ttl_v4().unwrap(), 1);
+    }
+
+    #[test]
+    fn a_player_who_set_the_clock_back_is_let_in_at_once() {
+        let mut hub = lan(8);
+        hub.open = true;
+        let (server, home) = (addr(1), addr(9));
+        let real = 1_000_000_000;
+        let mut join = |sid: u64, ahead: u64, start: u64| {
+            let key = SigningKey::from_bytes(&[1; 32]);
+            let mut lan = Lan::new(key, "w", sid, false);
+            lan.hub = Some(server);
+            lan.wake(true);
+            for step in 0..20 {
+                let now = start + step * 100;
+                let (hello, mut sent) = lan.tick(now + ahead);
+                if hello {
+                    sent.push((server, lan.hello()));
+                }
+                while let Some((_, bytes)) = sent.pop() {
+                    for (_, answer) in hub.hear(home, &bytes, now).0 {
+                        sent.extend(lan.hear(server, &answer, now + ahead).0);
+                    }
+                }
+                for (_, bytes) in lan.pos(
+                    now + ahead,
+                    now + ahead,
+                    at(1.0),
+                    "Ben",
+                    vec![],
+                    now + ahead,
+                ) {
+                    if matches!(hub.hear(home, &bytes, now).1, Some(Event::Pos { .. })) {
+                        return step;
+                    }
+                }
+            }
+            panic!("not let in");
+        };
+        assert!(join(1, 123 * 60_000, real) < 20);
+        assert!(join(2, 0, real + 5_000) < 20);
     }
 }

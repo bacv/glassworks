@@ -105,7 +105,7 @@ impl Budget {
 
     pub fn resume(&mut self, tokens: f64, at_ms: u64) {
         self.tokens = tokens.clamp(0.0, self.capacity);
-        self.at_ms = at_ms;
+        self.at_ms = at_ms.min(crate::session::now_ms());
     }
 
     pub fn take(&mut self, now_ms: u64, reserve: f64) -> bool {
@@ -184,6 +184,21 @@ impl Room {
 
     pub fn me(&self) -> String {
         wire::public_hex(&self.key)
+    }
+
+    pub fn new_time(&mut self) {
+        self.budget.at_ms = 0;
+        self.last_seq = 0;
+        self.sent = None;
+        self.gone.clear();
+        for peer in self.peers.values_mut() {
+            peer.seq = 0;
+            peer.direct_seq = 0;
+            peer.time = 0;
+            peer.told = 0;
+            peer.shown = 0;
+            peer.seen.clear();
+        }
     }
 
     pub fn next_seq(&mut self, now_ms: u64) -> u64 {
