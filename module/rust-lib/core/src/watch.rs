@@ -1,7 +1,8 @@
 use crate::hunt::Hunt;
 use crate::pay::{number, richest, Call};
-use crate::reader::Reader;
+use crate::reader::{Found, Reader};
 use crate::session::now_ms;
+use crate::wire::{self, Body};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -9,6 +10,8 @@ use std::time::Duration;
 
 const DEPTH: usize = 1;
 const FRESH: usize = 6;
+const LISTED: usize = 20;
+const KEPT: usize = 2_000;
 const EVERY_MS: u64 = 15_000;
 const LONGEST_MS: u64 = 240_000;
 const IDLE_MS: u64 = 20_000;
@@ -17,6 +20,15 @@ struct Seen {
     player: String,
     channel: String,
     slot: u64,
+}
+
+struct Entry {
+    kind: &'static str,
+    by: String,
+    channel: String,
+    slot: u64,
+    detail: Value,
+    text: String,
 }
 
 struct Shown {
@@ -30,12 +42,60 @@ pub struct Watch {
 
 struct Watcher {
     hunt: Hunt,
+    organiser: String,
+    home: Option<String>,
+    log: Vec<Entry>,
     reader: Reader,
     seen: Vec<Seen>,
     known: BTreeSet<(String, String)>,
 }
 
 impl Watcher {
+    fn entry(&self, one: &Found) -> Option<Entry> {
+        let (by, body) = wire::open(&one.text)?;
+        let (kind, detail) = match body {
+            Body::Claim { key, .. } => {
+                self.hunt.judge(&one.text)?;
+                ("claim", json!({"key": key}))
+            }
+            Body::Hunt { world, .. } if by == self.organiser => ("hunt", json!({"world": world})),
+            Body::Verdict {
+                world,
+                hunt,
+                player,
+                found,
+                place,
+                ..
+            } if by == self.organiser && world == self.hunt.world && hunt == self.hunt.treasure => {
+                (
+                    "verdict",
+                    json!({"player": player, "found": found, "place": place}),
+                )
+            }
+            _ => return None,
+        };
+        Some(Entry {
+            kind,
+            by,
+            channel: one.channel.clone(),
+            slot: one.slot,
+            detail,
+            text: String::from_utf8_lossy(&one.text).into_owned(),
+        })
+    }
+
+    fn channel(&self) -> Value {
+        let Some(home) = &self.home else {
+            return Value::Null;
+        };
+        let mut out = json!({"id": home, "entries": self.log.iter().filter(|one| &one.channel == home).count()});
+        if let Ok(state) = self.reader.ask("get_channel_state", json!([home])) {
+            out["keys"] = json!(state["accredited_keys"].as_array().map(Vec::len));
+            out["tip_slot"] = json!(number(&state["tip_slot"]));
+        }
+        out
+    }
+
     fn look(&mut self) -> Result<Value, String> {
         let info = self.reader.ask("get_cryptarchia_info", json!([]))?;
         let slot = number(&info["slot"]);
@@ -48,6 +108,15 @@ impl Watcher {
         match self.reader.step() {
             Ok(news) => {
                 for one in news {
+                    if let Some(entry) = self.entry(&one) {
+                        if entry.by == self.organiser && self.home.is_none() {
+                            self.home = Some(entry.channel.clone());
+                        }
+                        self.log.push(entry);
+                        if self.log.len() > KEPT {
+                            self.log.remove(0);
+                        }
+                    }
                     let Some(claim) = self.hunt.judge(&one.text) else {
                         continue;
                     };
@@ -82,12 +151,31 @@ impl Watcher {
             })
             .collect();
         view["by_player"] = json!(each);
+        view["organiser"] = json!(self.organiser);
+        view["channel"] = self.channel();
+        view["log"] = self
+            .log
+            .iter()
+            .rev()
+            .take(LISTED)
+            .map(|one| {
+                json!({"kind": one.kind, "by": one.by, "channel": one.channel, "slot": one.slot,
+                    "detail": one.detail, "text": one.text,
+                    "final": number(&info["lib_slot"]).is_some_and(|last| one.slot <= last),
+                    "ago": slot.map(|now| now.saturating_sub(one.slot))})
+            })
+            .collect();
         Ok(view)
     }
 }
 
 impl Watch {
-    pub fn start(hunt: Hunt, call: Call, from: u64) -> std::io::Result<Arc<Self>> {
+    pub fn start(
+        hunt: Hunt,
+        organiser: String,
+        call: Call,
+        from: u64,
+    ) -> std::io::Result<Arc<Self>> {
         let watch = Arc::new(Self {
             shown: Mutex::new(Shown {
                 asked: now_ms(),
@@ -96,6 +184,9 @@ impl Watch {
         });
         let mut watcher = Watcher {
             hunt,
+            organiser,
+            home: None,
+            log: Vec::new(),
             reader: Reader::new(call, from, DEPTH),
             seen: Vec::new(),
             known: BTreeSet::new(),
@@ -153,6 +244,14 @@ impl Watch {
         for one in view["fresh"].as_array_mut().into_iter().flatten() {
             one["mine"] = json!(me.is_some() && one["player"].as_str() == me);
         }
+        for one in view["log"].as_array_mut().into_iter().flatten() {
+            let player = if one["kind"] == "verdict" {
+                &one["detail"]["player"]
+            } else {
+                &one["by"]
+            };
+            one["mine"] = json!(me.is_some() && player.as_str() == me);
+        }
         if let Some(view) = view.as_object_mut() {
             view.remove("by_player");
         }
@@ -166,6 +265,65 @@ mod tests {
     use crate::hunt::{item_hash, work};
     use crate::wire::{public_hex, PowParams};
     use ed25519_dalek::SigningKey;
+
+    const ORGANISER: &str = "nobody";
+
+    #[test]
+    fn the_explorer_lists_only_true_entries_and_finds_the_channel_of_the_organiser() {
+        let (player, organiser) = (
+            SigningKey::from_bytes(&[1; 32]),
+            SigningKey::from_bytes(&[2; 32]),
+        );
+        let done = work(item_hash("w", "s", "vase"), &hunt().pow, |_| true).unwrap();
+        let verdict = |key: &SigningKey| {
+            wire::seal(
+                key,
+                &Body::Verdict {
+                    world: "w".into(),
+                    hunt: hunt().treasure,
+                    player: public_hex(&player),
+                    key: "k".into(),
+                    found: false,
+                    place: 1,
+                    salt: String::new(),
+                },
+            )
+        };
+        let op = |channel: &str, text: Vec<u8>| json!({"opcode": 17, "payload": {"channel_id": channel, "inscription": hex::encode(text)}});
+        let ops = json!([
+            op("fake", hunt().seal(&player)),
+            op("fake", verdict(&player)),
+            op("home", hunt().seal(&organiser)),
+            op("c1", hunt().claim(&player, &done)),
+            op("home", verdict(&organiser))
+        ]);
+        let call = move |method: &str, _: Value| {
+            Ok(match method {
+                "get_cryptarchia_info" => {
+                    json!({"mode": "Online", "slot": 109, "height": 4, "tip": "b", "lib_slot": 9})
+                }
+                "get_channel_state" => json!({"accredited_keys": ["a"], "tip_slot": 9}),
+                "get_blocks" => {
+                    json!([{"header": {"slot": 9}, "transactions": [{"mantle_tx": {"ops": ops}}]}])
+                }
+                _ => json!({"header": {"parent_block": "a", "slot": 9}}),
+            })
+        };
+        let watch = Watch::start(hunt(), public_hex(&organiser), Box::new(call), 0).unwrap();
+        let view = wait(&watch, &public_hex(&player), "online");
+        let kinds: Vec<_> = view["log"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|one| (one["kind"].as_str().unwrap(), one["mine"] == true))
+            .collect();
+        assert_eq!(kinds, [("verdict", true), ("claim", true), ("hunt", false)]);
+        assert_eq!(
+            view["channel"],
+            json!({"id": "home", "entries": 2, "keys": 1, "tip_slot": 9})
+        );
+        assert_eq!(view["log"][0]["final"], true);
+    }
 
     fn hunt() -> Hunt {
         Hunt {
@@ -211,7 +369,7 @@ mod tests {
                 _ => json!({"header": {"parent_block": "a", "slot": 9}}),
             })
         };
-        let watch = Watch::start(hunt(), Box::new(call), 0).unwrap();
+        let watch = Watch::start(hunt(), ORGANISER.into(), Box::new(call), 0).unwrap();
         let me = public_hex(&key);
         let view = wait(&watch, &me, "online");
         assert_eq!(
@@ -238,7 +396,7 @@ mod tests {
             *count.lock().unwrap() += 1;
             Err("the blockchain module does not answer: gone".to_owned())
         };
-        let watch = Watch::start(hunt(), Box::new(call), 0).unwrap();
+        let watch = Watch::start(hunt(), ORGANISER.into(), Box::new(call), 0).unwrap();
         assert!(wait(&watch, "me", "missing")["why"]
             .as_str()
             .unwrap()

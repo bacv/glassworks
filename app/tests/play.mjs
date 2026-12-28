@@ -73,6 +73,16 @@ test("the page shows the chain and the record", async (app) => {
   if (!/^[0-9,]+$/.test(await read(app, glass, "text"))) throw new Error("no count of broken glass");
 });
 
+test("the explorer opens and says something about the channel", async (app) => {
+  await app.click("Explorer");
+  const channel = await object(app, "channel");
+  await app.waitFor(async () => {
+    if (await read(app, channel, "visible") !== "true" || await read(app, channel, "text") === "") throw new Error("the explorer is not open");
+  }, { timeout: 10000, interval: 500, description: "the explorer to open" });
+  console.log(await read(app, channel, "text"));
+  await app.click("Overview");
+});
+
 test("the page shows its cover", async (app) => {
   const shot = await app.screenshot();
   if (process.env.SHOT) writeFileSync(process.env.SHOT, Buffer.from(shot.image, "base64"));

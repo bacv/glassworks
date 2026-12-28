@@ -17,6 +17,9 @@ Rectangle {
     property var chain: null
     property string refusal: ""
     property var feats: null
+    property bool exploring: false
+    property string opened: ""
+    property var log: []
     readonly property bool wide: width > 900
 
     function amount(value) {
@@ -57,9 +60,36 @@ Rectangle {
         return `${claims} by ${players} in this hunt, ${chain.mine} of them yours.${reading}`;
     }
 
+    function entryTitle(one) {
+        if (one.kind === "hunt")
+            return "The organiser opened the hunt";
+        const who = one.mine ? "You" : `Player ${(one.kind === "claim" ? one.by : one.detail.player).slice(0, 8)}`;
+        if (one.kind === "claim")
+            return `${who} claimed a thing`;
+        return one.detail.found ? `${who} found the treasure, place ${one.detail.place}` : `The organiser judged a claim: ${who}, not the treasure`;
+    }
+
+    function entryProof(one) {
+        if (one.kind === "claim")
+            return "Checked by your node and this app: signed by the player, and with the key of the thing claimed. Only the organiser can tell whether that thing holds the treasure.";
+        return "Checked by your node and this app: signed by the organiser of this hunt.";
+    }
+
+    function channelText(chain) {
+        if (!chain || chain.log === undefined)
+            return "The channel can be read as soon as your blockchain node runs and has caught up.";
+        if (!chain.channel)
+            return chain.read === false ? "Looking for the channel of the organiser in older blocks." : "The organiser has not written to a channel on this chain yet. The hunt itself came with the game, signed by the organiser. Claims stand in channels of their own, one for each.";
+        const keys = chain.channel.keys ? ` ${chain.channel.keys} ${chain.channel.keys === 1 ? "key" : "keys"} may write to it.` : "";
+        return `${chain.channel.entries} entries of this hunt.${keys}`;
+    }
+
     function show(value) {
         const state = JSON.parse(value);
         root.chain = state.chain ?? null;
+        const log = JSON.stringify(root.chain?.log ?? []);
+        if (log !== JSON.stringify(root.log))
+            root.log = JSON.parse(log);
         const feats = JSON.stringify(state.feats ?? null);
         if (feats !== JSON.stringify(root.feats))
             root.feats = JSON.parse(feats);
@@ -154,6 +184,17 @@ Rectangle {
         visible: text !== ""
     }
 
+    component Id: TextEdit {
+        Layout.fillWidth: true
+        readOnly: true
+        selectByMouse: true
+        wrapMode: TextEdit.WrapAnywhere
+        color: "#f2e6c8"
+        selectionColor: "#cc6b29"
+        font.family: "monospace"
+        font.pixelSize: 12
+    }
+
     Flickable {
         id: page
         anchors.fill: parent
@@ -165,7 +206,7 @@ Rectangle {
         GridLayout {
             id: columns
             x: Math.max(32, page.width * 0.05)
-            y: Math.max(32, (page.contentHeight - implicitHeight) / 2)
+            y: 32
             width: page.width - 2 * x
             columns: root.wide ? 2 : 1
             columnSpacing: 48
@@ -252,11 +293,130 @@ Rectangle {
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.maximumWidth: 560
-                Layout.alignment: root.wide ? Qt.AlignVCenter | Qt.AlignRight : Qt.AlignLeft
+                Layout.alignment: Qt.AlignTop | (root.wide ? Qt.AlignRight : Qt.AlignLeft)
                 spacing: 16
+
+                RowLayout {
+                    spacing: 8
+
+                    LogosButton {
+                        objectName: "overviewTab"
+                        Layout.preferredWidth: 130
+                        text: "Overview"
+                        variant: root.exploring ? LogosButton.Variant.Secondary : LogosButton.Variant.Primary
+                        onClicked: root.exploring = false
+                    }
+                    LogosButton {
+                        objectName: "explorerTab"
+                        Layout.preferredWidth: 130
+                        text: "Explorer"
+                        variant: root.exploring ? LogosButton.Variant.Primary : LogosButton.Variant.Secondary
+                        onClicked: root.exploring = true
+                    }
+                }
+
+                Card {
+                    heading: "Channel of the organiser"
+                    visible: root.exploring
+
+                    Line {
+                        objectName: "channel"
+                        text: root.channelText(root.chain)
+                    }
+                    Id {
+                        visible: text !== ""
+                        text: root.chain?.channel?.id ?? ""
+                    }
+                    Line {
+                        visible: root.chain?.organiser !== undefined
+                        font.pixelSize: 12
+                        color: "#a9a492"
+                        text: "Key of the organiser"
+                    }
+                    Id {
+                        visible: text !== ""
+                        text: root.chain?.organiser ?? ""
+                    }
+                    Line {
+                        visible: root.chain?.height !== undefined
+                        font.pixelSize: 12
+                        color: "#a9a492"
+                        text: `Block ${root.amount(root.chain?.height)}, slot ${root.amount(root.chain?.slot)}, final up to slot ${root.amount(root.chain?.final_slot)}`
+                    }
+                }
+
+                Card {
+                    heading: "Latest entries"
+                    visible: root.exploring
+
+                    Line {
+                        objectName: "noentries"
+                        visible: root.log.length === 0
+                        text: root.chain?.log === undefined ? "Nothing to show without a blockchain node." : root.chain.read === false ? "Still reading older blocks." : "Nothing was written about this hunt yet."
+                    }
+                    Repeater {
+                        model: root.log
+                        Rectangle {
+                            id: entry
+                            required property var modelData
+                            readonly property string name: `${modelData.channel}/${modelData.slot}/${modelData.text.length}/${modelData.kind}`
+                            readonly property bool open: root.opened === name
+                            Layout.fillWidth: true
+                            implicitHeight: about.implicitHeight + 20
+                            radius: 6
+                            color: open || touch.containsMouse ? "#33f2e6c8" : "#18f2e6c8"
+
+                            MouseArea {
+                                id: touch
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.opened = entry.open ? "" : entry.name
+                            }
+                            ColumnLayout {
+                                id: about
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: 10
+                                spacing: 4
+
+                                Line {
+                                    color: entry.modelData.mine ? "#f2b01e" : "#f2e6c8"
+                                    text: root.entryTitle(entry.modelData)
+                                }
+                                Line {
+                                    font.pixelSize: 12
+                                    color: "#a9a492"
+                                    text: `${root.since(entry.modelData.ago)}, slot ${root.amount(entry.modelData.slot)}, channel ${entry.modelData.channel.slice(0, 8)}, ${entry.modelData.final ? "final" : "not final yet"}`
+                                }
+                                Line {
+                                    visible: entry.open
+                                    font.pixelSize: 13
+                                    text: root.entryProof(entry.modelData)
+                                }
+                                Repeater {
+                                    model: entry.open ? [["Signed by", entry.modelData.by], ["Channel", entry.modelData.channel], ["Entry as written", entry.modelData.text]] : []
+                                    ColumnLayout {
+                                        required property var modelData
+                                        Layout.fillWidth: true
+                                        spacing: 1
+                                        Line {
+                                            font.pixelSize: 11
+                                            color: "#a9a492"
+                                            text: modelData[0]
+                                        }
+                                        Id { text: modelData[1] }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
 
                 Card {
                     heading: "On the Logos blockchain"
+                    visible: !root.exploring
 
                     Line {
                         objectName: "node"
@@ -293,7 +453,7 @@ Rectangle {
 
                 Card {
                     heading: "Your record"
-                    visible: root.feats !== null
+                    visible: root.feats !== null && !root.exploring
 
                     GridLayout {
                         Layout.fillWidth: true
@@ -327,7 +487,7 @@ Rectangle {
                 Card {
                     readonly property var list: root.feats?.list ?? []
                     heading: `Achievements, ${list.filter(one => one.earned).length} of ${list.length}`
-                    visible: root.feats !== null
+                    visible: root.feats !== null && !root.exploring
 
                     Flow {
                         Layout.fillWidth: true

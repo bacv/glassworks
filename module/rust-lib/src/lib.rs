@@ -102,10 +102,10 @@ impl GlassworksCore {
         let context = context().ok_or("the module has no context yet")?;
         let file = Path::new(&context.module_path).join("game/hunt.json");
         let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        let (hunt, _) = session::open_hunt(&text).ok_or("the hunt is not signed")?;
+        let (hunt, organiser) = session::open_hunt(&text).ok_or("the hunt is not signed")?;
         let setup: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
         let from = setup["from_slot"].as_u64().unwrap_or(0);
-        let watch = Watch::start(hunt, chain::caller(), from).map_err(|e| e.to_string())?;
+        let watch = Watch::start(hunt, organiser, chain::caller(), from).map_err(|e| e.to_string())?;
         self.watch = Some(Arc::clone(&watch));
         Ok(watch)
     }
