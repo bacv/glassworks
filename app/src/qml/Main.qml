@@ -20,6 +20,9 @@ Rectangle {
     property bool exploring: false
     property string opened: ""
     property var log: []
+    property var people: []
+    property string person: ""
+    property string badge: ""
     readonly property bool wide: width > 900
 
     function amount(value) {
@@ -63,6 +66,10 @@ Rectangle {
     function entryTitle(one) {
         if (one.kind === "hunt")
             return "The organiser opened the hunt";
+        if (one.kind === "album") {
+            const names = [...new Set(one.detail.list.map(line => line.who || line.player.slice(0, 8)))];
+            return `${root.count(one.detail.list.length, "achievement")} of ${names.join(", ")}`;
+        }
         const who = one.mine ? "You" : `Player ${(one.kind === "claim" ? one.by : one.detail.player).slice(0, 8)}`;
         if (one.kind === "claim")
             return `${who} claimed a thing`;
@@ -72,6 +79,8 @@ Rectangle {
     function entryProof(one) {
         if (one.kind === "claim")
             return "Checked by your node and this app: signed by the player, and with the key of the thing claimed. Only the organiser can tell whether that thing holds the treasure.";
+        if (one.kind === "album")
+            return "Checked by your node and this app: each achievement is signed by the player and by the game server, and the page by the organiser.";
         return "Checked by your node and this app: signed by the organiser of this hunt.";
     }
 
@@ -84,12 +93,30 @@ Rectangle {
         return `${chain.channel.entries} entries of this hunt.${keys}`;
     }
 
+    function personName(one) {
+        const name = one.name !== "" ? one.name : `Player ${one.id.slice(0, 8)}`;
+        return one.mine ? `${name} (you)` : name;
+    }
+
+    function played(seconds) {
+        if (seconds < 5400)
+            return `${Math.max(1, Math.round(seconds / 60))} min`;
+        return `${(seconds / 3600).toFixed(1)} h`;
+    }
+
+    function count(n, word) {
+        return `${root.amount(n)} ${word}${n === 1 ? "" : "s"}`;
+    }
+
     function show(value) {
         const state = JSON.parse(value);
         root.chain = state.chain ?? null;
         const log = JSON.stringify(root.chain?.log ?? []);
         if (log !== JSON.stringify(root.log))
             root.log = JSON.parse(log);
+        const people = JSON.stringify(root.chain?.people ?? []);
+        if (people !== JSON.stringify(root.people))
+            root.people = JSON.parse(people);
         const feats = JSON.stringify(state.feats ?? null);
         if (feats !== JSON.stringify(root.feats))
             root.feats = JSON.parse(feats);
@@ -346,6 +373,127 @@ Rectangle {
                 }
 
                 Card {
+                    heading: "Players"
+                    visible: root.exploring
+
+                    Line {
+                        visible: root.people.length === 0
+                        text: root.chain?.people === undefined ? "Nothing to show without a blockchain node." : "Nobody stands on the chain yet."
+                    }
+                    Repeater {
+                        model: root.people
+                        Rectangle {
+                            id: player
+                            required property var modelData
+                            readonly property bool open: root.person === modelData.id
+                            readonly property var chosen: modelData.feats.find(one => one.id === root.badge) ?? null
+                            Layout.fillWidth: true
+                            implicitHeight: card.implicitHeight + 20
+                            radius: 6
+                            color: open || hover.containsMouse ? "#33f2e6c8" : "#18f2e6c8"
+
+                            MouseArea {
+                                id: hover
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    root.person = player.open ? "" : player.modelData.id;
+                                    root.badge = "";
+                                }
+                            }
+                            ColumnLayout {
+                                id: card
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: 10
+                                spacing: 6
+
+                                Line {
+                                    color: player.modelData.mine ? "#f2b01e" : "#f2e6c8"
+                                    font.pixelSize: 16
+                                    text: root.personName(player.modelData)
+                                }
+                                Line {
+                                    font.pixelSize: 12
+                                    color: "#a9a492"
+                                    text: `${root.count(player.modelData.feats.length, "achievement")}, ${root.count(player.modelData.claims, "claim")}`
+                                }
+                                Flow {
+                                    Layout.fillWidth: true
+                                    spacing: 6
+                                    visible: player.modelData.feats.length > 0
+
+                                    Repeater {
+                                        model: player.open ? player.modelData.feats : player.modelData.feats.slice(0, 8)
+                                        Rectangle {
+                                            id: tile
+                                            required property var modelData
+                                            readonly property int side: player.open ? 60 : 36
+                                            width: side
+                                            height: side
+                                            radius: 8
+                                            color: "transparent"
+                                            border.width: player.open && root.badge === modelData.id ? 2 : 0
+                                            border.color: "#f2b01e"
+
+                                            Image {
+                                                anchors.fill: parent
+                                                anchors.margins: 2
+                                                source: Qt.resolvedUrl(`feats/${tile.modelData.id}.png`)
+                                                mipmap: true
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                enabled: player.open
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: root.badge = tile.modelData.id
+                                            }
+                                        }
+                                    }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    visible: player.open && player.chosen !== null
+                                    spacing: 3
+
+                                    Line {
+                                        color: "#f2e6c8"
+                                        text: player.chosen?.name ?? ""
+                                    }
+                                    Line {
+                                        font.pixelSize: 13
+                                        text: player.chosen ? `${player.chosen.text}. Earned ${new Date(player.chosen.at).toLocaleString(Qt.locale("en_GB"), "d MMMM yyyy, hh:mm")}.` : ""
+                                    }
+                                    Line {
+                                        font.pixelSize: 12
+                                        color: "#a9a492"
+                                        text: player.chosen ? `Confirmed by the game server, which had seen this player for ${root.played(player.chosen.secs)} and ${root.amount(player.chosen.metres)} m of walking. The server does not see the deed itself. Written at slot ${root.amount(player.chosen.slot)}.` : ""
+                                    }
+                                }
+                                Line {
+                                    visible: player.open && player.modelData.feats.length > 0 && player.chosen === null
+                                    font.pixelSize: 12
+                                    color: "#a9a492"
+                                    text: "Click a picture to see what it was for."
+                                }
+                                Line {
+                                    visible: player.open
+                                    font.pixelSize: 11
+                                    color: "#a9a492"
+                                    text: "Key of the player"
+                                }
+                                Id {
+                                    visible: player.open
+                                    text: player.modelData.id
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Card {
                     heading: "Latest entries"
                     visible: root.exploring
 
@@ -499,7 +647,7 @@ Rectangle {
                                 required property var modelData
                                 readonly property bool earned: !!modelData.earned
                                 width: (parent.width - 8) / 2
-                                height: words.implicitHeight + 16
+                                height: Math.max(50, words.implicitHeight + 16)
                                 radius: 6
                                 color: earned ? "#55cc6b29" : "#22f2e6c8"
 
@@ -512,9 +660,20 @@ Rectangle {
                                     visible: !parent.earned && modelData.value > 0
                                     color: "#cc6b29"
                                 }
+                                Image {
+                                    id: picture
+                                    anchors.left: parent.left
+                                    anchors.top: parent.top
+                                    anchors.margins: 8
+                                    width: 34
+                                    height: 34
+                                    mipmap: true
+                                    opacity: parent.earned ? 1 : 0.25
+                                    source: Qt.resolvedUrl(`feats/${modelData.id}.png`)
+                                }
                                 ColumnLayout {
                                     id: words
-                                    anchors.left: parent.left
+                                    anchors.left: picture.right
                                     anchors.right: parent.right
                                     anchors.top: parent.top
                                     anchors.margins: 8
@@ -527,7 +686,7 @@ Rectangle {
                                     Line {
                                         font.pixelSize: 11
                                         color: "#a9a492"
-                                        text: parent.parent.earned || modelData.goal === 1 ? modelData.text : `${modelData.text} (${root.amount(modelData.value)})`
+                                        text: (parent.parent.earned || modelData.goal === 1 ? modelData.text : `${modelData.text} (${root.amount(modelData.value)})`) + (modelData.written ? ". On the blockchain" : "")
                                     }
                                 }
                             }

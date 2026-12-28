@@ -1,3 +1,4 @@
+use crate::album::Line;
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -61,6 +62,26 @@ pub enum Body {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         salt: String,
     },
+    Feat {
+        world: String,
+        player: String,
+        name: String,
+        feat: String,
+        at: u64,
+    },
+    Seen {
+        world: String,
+        player: String,
+        feat: String,
+        at: u64,
+        secs: u64,
+        metres: u64,
+    },
+    Album {
+        world: String,
+        server: String,
+        list: Vec<Line>,
+    },
 }
 
 fn is_zero(n: &u64) -> bool {
@@ -108,6 +129,19 @@ pub fn verify_hex(key: &str, message: &[u8], signature: &str) -> bool {
         return false;
     };
     !key.is_weak() && key.verify(message, &signature).is_ok()
+}
+
+fn digest(body: &Body) -> [u8; 32] {
+    let text = serde_json::to_string(body).expect("a body always serializes");
+    tagged(DOMAIN, &[text.as_bytes()])
+}
+
+pub fn sign(key: &SigningKey, body: &Body) -> String {
+    hex::encode(key.sign(&digest(body)).to_bytes())
+}
+
+pub fn signs(key: &str, body: &Body, signature: &str) -> bool {
+    verify_hex(key, &digest(body), signature)
 }
 
 pub fn seal(key: &SigningKey, body: &Body) -> Vec<u8> {

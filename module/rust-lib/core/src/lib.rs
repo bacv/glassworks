@@ -1,3 +1,4 @@
+pub mod album;
 pub mod feats;
 pub mod game;
 pub mod hunt;
@@ -9,5 +10,6 @@ pub mod reader;
 pub mod relay;
 pub mod room;
 pub mod session;
+pub mod tally;
 pub mod watch;
 pub mod wire;

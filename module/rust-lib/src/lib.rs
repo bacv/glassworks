@@ -91,7 +91,11 @@ fn referee(session: &Arc<Session>, folder: &Path) -> Result<(), String> {
     let setup: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
     let from = setup["from_slot"].as_u64().ok_or("judge.json: from_slot is missing")?;
     let depth = setup["depth"].as_u64().map_or(DEPTH, |depth| depth as usize);
-    session.judge_with(answer, SigningKey::from_bytes(&key), chain::caller(), from, depth)
+    let album = setup["album"]["server"].as_str().map(|server| {
+        let per_day = setup["album"]["per_day"].as_u64().unwrap_or(50);
+        (server.to_owned(), per_day as usize)
+    });
+    session.judge_with(answer, SigningKey::from_bytes(&key), chain::caller(), from, depth, album)
 }
 
 impl GlassworksCore {

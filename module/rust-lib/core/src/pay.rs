@@ -25,10 +25,18 @@ pub enum Event {
     Waiting { item: String, why: String },
 }
 
-enum Refused {
+pub(crate) enum Refused {
     Syncing(String),
     Later(String),
     Never(String),
+}
+
+impl Refused {
+    pub(crate) fn why(self) -> String {
+        match self {
+            Self::Syncing(why) | Self::Later(why) | Self::Never(why) => why,
+        }
+    }
 }
 
 fn refused(why: String) -> Refused {
@@ -122,6 +130,48 @@ pub(crate) fn ready(ask: &dyn Fn(&str, Value) -> Result<Value, String>) -> Resul
         (Some(now), Some(slot)) if slot + RECENT_SLOTS >= now => Ok(info),
         _ => Err("the blockchain node is still syncing".to_owned()),
     }
+}
+
+pub(crate) fn notes_of(
+    ask: &dyn Fn(&str, Value) -> Result<Value, String>,
+    wallet: &str,
+) -> Result<BTreeMap<String, u64>, String> {
+    let notes = ask("wallet_get_notes", json!([wallet, ""]))?;
+    let notes = notes["notes"]
+        .as_array()
+        .ok_or("the wallet did not list its money")?;
+    Ok(notes
+        .iter()
+        .filter_map(|note| Some((note["id"].as_str()?.to_owned(), number(&note["value"])?)))
+        .collect())
+}
+
+pub(crate) fn cost(
+    tx: &Value,
+    notes: &BTreeMap<String, u64>,
+) -> Result<(u64, Vec<String>), Refused> {
+    let transfer = &tx["mantle_tx"]["ops"][1]["payload"];
+    let mut spent = 0u64;
+    let mut inputs = Vec::new();
+    for input in transfer["inputs"].as_array().into_iter().flatten() {
+        let id = input.as_str().unwrap_or_default();
+        let value = notes
+            .get(id)
+            .ok_or_else(|| Refused::Later("the wallet pays with unknown money".into()))?;
+        spent = spent.saturating_add(*value);
+        inputs.push(id.to_owned());
+    }
+    let back = transfer["outputs"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|output| output["value"].as_u64())
+        .fold(0u64, u64::saturating_add);
+    let fee = spent.checked_sub(back).ok_or("the fee makes no sense")?;
+    if fee > MAX_FEE {
+        return Err(format!("the fee would be {fee}, more than {MAX_FEE}").into());
+    }
+    Ok((fee, inputs))
 }
 
 impl Payer {
@@ -235,14 +285,7 @@ impl Payer {
     }
 
     fn notes(&self, wallet: &str) -> Result<BTreeMap<String, u64>, String> {
-        let notes = self.ask("wallet_get_notes", json!([wallet, ""]))?;
-        let notes = notes["notes"]
-            .as_array()
-            .ok_or("the wallet did not list its money")?;
-        Ok(notes
-            .iter()
-            .filter_map(|note| Some((note["id"].as_str()?.to_owned(), number(&note["value"])?)))
-            .collect())
+        notes_of(&|method, args| self.ask(method, args), wallet)
     }
 
     fn pay(&mut self, item: &str, claim: &[u8]) -> Result<u64, Refused> {
@@ -275,27 +318,7 @@ impl Payer {
                 }
             })?;
         let tx = post.sign(&funded)?;
-        let transfer = &tx["mantle_tx"]["ops"][1]["payload"];
-        let mut spent = 0u64;
-        let mut inputs = Vec::new();
-        for input in transfer["inputs"].as_array().into_iter().flatten() {
-            let id = input.as_str().unwrap_or_default();
-            let value = notes
-                .get(id)
-                .ok_or_else(|| Refused::Later("the wallet pays with unknown money".into()))?;
-            spent = spent.saturating_add(*value);
-            inputs.push(id.to_owned());
-        }
-        let back = transfer["outputs"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|output| output["value"].as_u64())
-            .fold(0u64, u64::saturating_add);
-        let fee = spent.checked_sub(back).ok_or("the fee makes no sense")?;
-        if fee > MAX_FEE {
-            return Err(format!("the fee would be {fee}, more than {MAX_FEE}").into());
-        }
+        let (fee, inputs) = cost(&tx, &notes)?;
         let hash = tx_hash(&tx["mantle_tx"]).map(hex::encode);
         self.paid.insert(
             item.to_owned(),

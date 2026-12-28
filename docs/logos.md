@@ -151,6 +151,20 @@ at the organiser's cost. That was for games that could not post.
 - `glassworks-chain read <node> <hunt.json> <answer-file> <from-slot>` prints the finalized claims and their places.
 - Interim posting keeps one post unmined at a time per wallet note (`unmined`), takes one claim per player in turn, and lets treasure claims go first. Limits on wrong claims are set in `limits`.
 
+#### Achievements on the channel of the organiser
+Code: `core/src/album.rs`, `tally.rs`, `feats.rs`.
+
+1. The game asks the game server over the direct connection to vouch for an achievement (`vouch`). The server answers with its
+   signature over player, achievement, time, and the seconds and metres it has seen of this player (`vouched`). It does not see the deed itself.
+2. The game signs the achievement and sends both signatures on the claims topic, as an `album` page of up to 6 lines, again at doubling intervals.
+3. The judge keeps lines that hold, whose server is the one in its setup, and that were seen for at least 60 s. It posts them to one channel
+   of the organiser, one page at a time, 240 slots apart, and pays the fee. After a restart it reads from the chain what it has written.
+4. A posted page also goes to the board topic, so the player knows it is written.
+
+`judge.json` switches it on: `"album": {"server": "<public key of the game server>", "per_day": 50}`. Without it nothing is posted.
+`glassworks-cli serve <hunt> <address> <folder>` keeps the key of the server and its counts in the folder. The key is printed at the start.
+Run on a local chain (`tests/live_album.rs`): two pages in one channel, fees 2535 and 2042, read back.
+
 #### Judge inside the game module
 `glassworks_core` can judge as well, so an organiser needs only Basecamp or `logosctl` with `glassworks_core`, `blockchain_module` and
 `delivery_module`: `logosctl call glassworks_core judge <folder>`. It answers "judging" and does the same again after every start.

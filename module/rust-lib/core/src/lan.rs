@@ -1,4 +1,5 @@
 use crate::room::NAME_MAX_CHARS;
+use crate::tally::Tally;
 use crate::wire::{self, Sample};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
@@ -61,6 +62,19 @@ pub enum Frame {
         sid: u64,
         seq: u64,
     },
+    Vouch {
+        sid: u64,
+        feat: String,
+        at: u64,
+    },
+    Vouched {
+        sid: u64,
+        feat: String,
+        at: u64,
+        secs: u64,
+        metres: u64,
+        sig: String,
+    },
 }
 
 #[derive(Debug, PartialEq)]
@@ -76,6 +90,17 @@ pub enum Event {
     Bye {
         id: String,
         seq: u64,
+    },
+    Vouch {
+        id: String,
+        feat: String,
+        at: u64,
+    },
+    Vouched {
+        server: String,
+        feat: String,
+        at: u64,
+        seen: (u64, u64, String),
     },
 }
 
@@ -204,7 +229,12 @@ fn server(text: &str) -> Option<SocketAddr> {
     public.then(|| (ip, PORT).into())
 }
 
-pub fn serve(socket: &UdpSocket, mut lan: Lan, clock: fn() -> u64) -> std::io::Result<()> {
+pub fn serve(
+    socket: &UdpSocket,
+    mut lan: Lan,
+    mut tally: Tally,
+    clock: fn() -> u64,
+) -> std::io::Result<()> {
     socket.set_read_timeout(Some(std::time::Duration::from_millis(100)))?;
     lan.open = true;
     lan.wake(true);
@@ -219,6 +249,23 @@ pub fn serve(socket: &UdpSocket, mut lan: Lan, clock: fn() -> u64) -> std::io::R
             for (to, bytes) in out {
                 let _ = socket.send_to(&bytes, to);
             }
+            if let Some(Event::Pos { id, at, .. }) = &event {
+                tally.saw(id, at, now);
+            }
+            if let Some(Event::Vouch { id, feat, at }) = &event {
+                let seen = tally.vouch(&lan.key, &lan.world, id, feat, *at, now);
+                if let Some((secs, metres, sig)) = seen {
+                    let answer = Frame::Vouched {
+                        sid: lan.sid,
+                        feat: feat.clone(),
+                        at: *at,
+                        secs,
+                        metres,
+                        sig,
+                    };
+                    let _ = socket.send_to(&lan.frame(&answer), from);
+                }
+            }
             if let Some(Event::Pos { id, .. } | Event::Bye { id, .. }) = event {
                 for to in lan.others(&id, now) {
                     let _ = socket.send_to(bytes, to);
@@ -227,6 +274,7 @@ pub fn serve(socket: &UdpSocket, mut lan: Lan, clock: fn() -> u64) -> std::io::R
         }
         if now.saturating_sub(ticked) >= 100 {
             ticked = now;
+            tally.save(now);
             for (to, bytes) in lan.tick(now).1 {
                 let _ = socket.send_to(&bytes, to);
             }
@@ -708,6 +756,27 @@ impl Lan {
                 }
                 (out, None)
             }
+            Frame::Vouch { sid, feat, at } => {
+                let known = self.open && self.sure(&id, from, sid);
+                (out, known.then_some(Event::Vouch { id, feat, at }))
+            }
+            Frame::Vouched {
+                sid,
+                feat,
+                at,
+                secs,
+                metres,
+                sig,
+            } => {
+                let known = self.hub == Some(from) && self.sure(&id, from, sid);
+                let event = Event::Vouched {
+                    server: id,
+                    feat,
+                    at,
+                    seen: (secs, metres, sig),
+                };
+                (out, known.then_some(event))
+            }
             Frame::Bye { sid, seq } => {
                 if self.known(&id, from, sid, seq).is_some() {
                     self.mates.remove(&id);
@@ -717,6 +786,21 @@ impl Lan {
                 (out, Some(Event::Bye { id, seq }))
             }
         }
+    }
+
+    fn sure(&self, id: &str, from: SocketAddr, sid: u64) -> bool {
+        let proven = |mate: &Mate| mate.sure && mate.sid == sid && mate.addr == from;
+        self.mates.get(id).is_some_and(proven)
+    }
+
+    pub fn vouch(&self, feat: &str, at: u64, now: u64) -> Option<(SocketAddr, Vec<u8>)> {
+        let hub = self.hub.filter(|_| self.served(now))?;
+        let frame = Frame::Vouch {
+            sid: self.sid,
+            feat: feat.to_owned(),
+            at,
+        };
+        Some((hub, self.frame(&frame)))
     }
 
     fn known(&mut self, id: &str, from: SocketAddr, sid: u64, seq: u64) -> Option<&mut Mate> {

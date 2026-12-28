@@ -1,3 +1,4 @@
+use crate::album::Line;
 use crate::session::write_private;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -35,12 +36,18 @@ static BOOK: LazyLock<Book> = LazyLock::new(|| {
     serde_json::from_str(include_str!("feats.json")).expect("feats.json is checked by a test")
 });
 
+pub fn find(id: &str) -> Option<&'static Feat> {
+    BOOK.feats.iter().find(|one| one.id == id)
+}
+
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Record {
     counts: BTreeMap<String, u64>,
     marks: BTreeMap<String, BTreeSet<String>>,
     earned: BTreeMap<String, u64>,
+    proofs: BTreeMap<String, (String, Line)>,
+    written: BTreeSet<String>,
 }
 
 pub struct Feats {
@@ -106,6 +113,34 @@ impl Feats {
         news
     }
 
+    pub fn unseen(&self) -> Vec<(String, u64)> {
+        let new = |(id, _): &(&String, &u64)| {
+            !self.record.proofs.contains_key(*id) && !self.record.written.contains(*id)
+        };
+        let all = self.record.earned.iter().filter(new);
+        all.map(|(id, at)| (id.clone(), *at)).collect()
+    }
+
+    pub fn earned(&self, id: &str) -> Option<u64> {
+        self.record.earned.get(id).copied()
+    }
+
+    pub fn prove(&mut self, server: &str, line: Line) {
+        self.changed = true;
+        self.record
+            .proofs
+            .insert(line.feat.clone(), (server.to_owned(), line));
+    }
+
+    pub fn unwritten(&self) -> Vec<(String, Line)> {
+        self.record.proofs.values().cloned().collect()
+    }
+
+    pub fn written(&mut self, id: &str) {
+        self.record.proofs.remove(id);
+        self.changed |= self.record.written.insert(id.to_owned());
+    }
+
     pub fn save(&mut self) -> std::io::Result<()> {
         if std::mem::take(&mut self.changed) {
             write_private(&self.path, json!(self.record).to_string().as_bytes())?;
@@ -124,7 +159,8 @@ impl Feats {
             .iter()
             .map(|one| {
                 json!({"id": one.id, "name": one.name, "text": one.text, "goal": one.goal,
-                    "value": self.total(&one.stat).min(one.goal), "earned": self.record.earned.get(&one.id)})
+                    "value": self.total(&one.stat).min(one.goal), "earned": self.record.earned.get(&one.id),
+                    "written": self.record.written.contains(&one.id)})
             })
             .collect();
         json!({"stats": stats, "list": list})

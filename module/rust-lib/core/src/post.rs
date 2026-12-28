@@ -78,12 +78,16 @@ pub fn tx_hash(tx: &Value) -> Option<[u8; 32]> {
 
 impl Post {
     pub fn new(claim: &[u8], seed: [u8; 32], wallet: &str) -> Self {
+        Self::after(claim, seed, wallet, &"00".repeat(32))
+    }
+
+    pub fn after(claim: &[u8], seed: [u8; 32], wallet: &str, parent: &str) -> Self {
         let key = SigningKey::from_bytes(&seed);
         let channel = wire::tagged(b"glassworks/channel/v1", &[&seed]);
         let op = json!({"opcode": INSCRIBE, "payload": {
             "channel_id": hex::encode(channel),
             "inscription": hex::encode(claim),
-            "parent": "00".repeat(32),
+            "parent": parent,
             "signer": wire::public_hex(&key),
         }});
         Self {

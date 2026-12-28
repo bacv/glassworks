@@ -1,3 +1,4 @@
+use crate::album::{self, Album, Line};
 use crate::feats::{Feat, Feats};
 use crate::hunt::{self, Answer, Hunt};
 use crate::judge::Judge;
@@ -32,6 +33,10 @@ const STILL_MS: u64 = 500;
 const NEAR_REPEAT: u8 = 3;
 const NEAR_EXTRA: usize = 800;
 const NEAR_TICK_MS: u64 = 100;
+const VOUCH_MS: u64 = 5_000;
+const VOUCHES: usize = 3;
+const ALBUM_MS: u64 = 60_000;
+const ALBUM_MAX_MS: u64 = 60 * 60_000;
 const DIAL_MS: u64 = 300;
 const DIAL_AGAIN_MS: u64 = 15_000;
 
@@ -90,6 +95,9 @@ struct Inner {
     refereed: usize,
     referee_trouble: String,
     feats: Feats,
+    vouch_at: u64,
+    album_at: u64,
+    album_pause: u64,
 }
 
 pub struct Session {
@@ -301,6 +309,9 @@ impl Session {
                 refereed: 0,
                 referee_trouble: String::new(),
                 feats,
+                vouch_at: 0,
+                album_at: 0,
+                album_pause: ALBUM_MS,
             }),
             work: Mutex::new(Work {
                 done,
@@ -327,6 +338,7 @@ impl Session {
                     return;
                 }
                 session.resend(now_ms());
+                session.prove(now_ms());
                 session.save_feats();
             })?;
         Ok(session)
@@ -376,6 +388,42 @@ impl Session {
         drop(inner);
         if !unsent.is_empty() {
             self.save();
+        }
+    }
+
+    fn prove(&self, now: u64) {
+        let mut inner = lock(&self.inner);
+        if now >= inner.vouch_at {
+            inner.vouch_at = now + VOUCH_MS;
+            let unseen = inner.feats.unseen();
+            if let Some((lan, socket)) = &inner.lan {
+                for (feat, at) in unseen.iter().take(VOUCHES) {
+                    if let Some((to, bytes)) = lan.vouch(feat, *at, now) {
+                        let _ = socket.send_to(&bytes, to);
+                    }
+                }
+            }
+        }
+        if now < inner.album_at {
+            return;
+        }
+        let mut proofs: BTreeMap<String, Vec<Line>> = BTreeMap::new();
+        for (server, line) in inner.feats.unwritten() {
+            proofs.entry(server).or_default().push(line);
+        }
+        if proofs.is_empty() {
+            return;
+        }
+        inner.album_at = now + inner.album_pause;
+        inner.album_pause = (inner.album_pause * 2).min(ALBUM_MAX_MS);
+        for (server, lines) in proofs {
+            for some in lines.chunks(album::PAGE) {
+                let bytes = album::page(&inner.room.key, &inner.room.world, &server, some);
+                if let Some(inbox) = &mut inner.referee {
+                    inbox.push_back(bytes.clone());
+                }
+                self.send(&inner, "claims", bytes);
+            }
         }
     }
 
@@ -579,7 +627,16 @@ impl Session {
                 .room
                 .receive_direct(&id, &name, seq, (at, time), extra, now),
             Some(lan::Event::Bye { id, seq }) => inner.room.left_direct(&id, seq, now),
-            None => return,
+            Some(lan::Event::Vouched {
+                server,
+                feat,
+                at,
+                seen,
+            }) => {
+                inner.vouched(&server, &feat, at, seen, now);
+                return;
+            }
+            Some(lan::Event::Vouch { .. }) | None => return,
         };
         inner.hear(heard, true);
     }
@@ -729,6 +786,15 @@ impl Session {
         let now = now_ms();
         let mut inner = lock(&self.inner);
         if topic == wire::topic(&inner.room.world, "board") {
+            if let Some((signer, _, list)) = album::read(bytes, &inner.room.world) {
+                if signer == inner.organiser {
+                    let me = inner.room.me().to_owned();
+                    for line in list.iter().filter(|line| line.player == me) {
+                        inner.feats.written(&line.feat);
+                    }
+                }
+                return;
+            }
             let done = lock(&self.work).done.clone();
             let before = inner.judged.clone();
             inner.judge(bytes, &done);
@@ -834,6 +900,7 @@ impl Session {
         call: Call,
         from: u64,
         depth: usize,
+        album: Option<(String, usize)>,
     ) -> Result<(), String> {
         let hunt = {
             let mut inner = lock(&self.inner);
@@ -849,7 +916,10 @@ impl Session {
             inner.referee = Some(VecDeque::new());
             inner.hunt.clone()
         };
-        let mut judge = Judge::new(hunt, answer, organiser, call, from, depth);
+        let world = hunt.world.clone();
+        let mut judge = Judge::new(hunt, answer, organiser.clone(), call, from, depth);
+        judge.album =
+            album.map(|(server, per_day)| Album::new(&world, organiser, &server, per_day));
         let session = Arc::downgrade(self);
         std::thread::Builder::new()
             .name("claim-judge".into())
@@ -870,10 +940,15 @@ impl Session {
 
     fn referee(&self, judge: &mut Judge) {
         let outcome = judge.step();
+        let mut pages = Vec::new();
         let heard = lock(&self.inner).referee.as_mut().map(std::mem::take);
         for claim in heard.into_iter().flatten() {
             judge.relay.repeat(&claim);
+            if let Some(album) = &mut judge.album {
+                pages.extend(album.hear(&claim));
+            }
         }
+        pages.extend(judge.album.iter_mut().flat_map(Album::news));
         for entry in outcome.as_deref().unwrap_or_default() {
             eprintln!(
                 "glassworks_core: claim of {} found={} place={}",
@@ -889,6 +964,10 @@ impl Session {
             inner.referee_trouble = outcome.err().unwrap_or_default();
             wire::topic(&inner.room.world, "board")
         };
+        for page in pages {
+            self.send(&lock(&self.inner), "board", page.clone());
+            self.from_network(&topic, &page, true);
+        }
         for _ in 0..JUDGE_BURST {
             let now = now_ms();
             let Some((n, bytes)) = judge.relay.verdict(now).filter(|_| ready) else {
@@ -1141,6 +1220,26 @@ impl Inner {
             self.resend_at = self.resend_at.min(posted.next);
         }
         due
+    }
+
+    fn vouched(&mut self, server: &str, feat: &str, at: u64, seen: (u64, u64, String), now: u64) {
+        if self.feats.earned(feat) != Some(at) || seen.0 < album::LEAST_SECS {
+            return;
+        }
+        let line = Line::new(
+            &self.room.key,
+            &self.room.world,
+            &self.room.name,
+            feat,
+            at,
+            seen,
+        );
+        if line.holds(&self.room.world, server) {
+            self.feats.prove(server, line);
+            self.vouch_at = now;
+            self.album_at = now + VOUCH_MS;
+            self.album_pause = ALBUM_MS;
+        }
     }
 
     fn count(&mut self, stat: &str, n: u64) {
@@ -1507,7 +1606,14 @@ mod tests {
         let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
         let hub = format!("udp://localhost:{}/", socket.local_addr().unwrap().port());
         let key = ed25519_dalek::SigningKey::from_bytes(&[9; 32]);
-        std::thread::spawn(move || lan::serve(&socket, Lan::new(key, &world, 9, false), now_ms));
+        std::thread::spawn(move || {
+            lan::serve(
+                &socket,
+                Lan::new(key, &world, 9, false),
+                crate::tally::Tally::default(),
+                now_ms,
+            )
+        });
         for player in [&a, &b] {
             let config = lan::Config {
                 bind: ([127, 0, 0, 1], 0).into(),
@@ -1918,9 +2024,12 @@ mod tests {
         };
         let wrong = SigningKey::from_bytes(&[8; 32]);
         let never = Box::new(|_: &str, _: Value| Err(String::new()));
-        assert!(b.session.judge_with(answer(), wrong, never, 0, 6).is_err());
+        assert!(b
+            .session
+            .judge_with(answer(), wrong, never, 0, 6, None)
+            .is_err());
         b.session
-            .judge_with(answer(), organiser(), Box::new(call), 0, 6)
+            .judge_with(answer(), organiser(), Box::new(call), 0, 6, None)
             .unwrap();
         let packet = b.network.recv_timeout(Duration::from_secs(20)).unwrap();
         a.session.from_network(&packet.topic, &packet.bytes, true);
@@ -1954,5 +2063,108 @@ mod tests {
         let packet = a.network.try_recv().unwrap();
         assert!(answer().wins(&hunt().judge(&packet.bytes).unwrap()));
         assert!(a.network.try_recv().is_err());
+    }
+
+    #[test]
+    fn an_achievement_is_confirmed_by_the_server_and_written_by_the_organiser() {
+        let (a, b) = (
+            join("Ada", &folder("album-a")),
+            join("Bruno", &folder("album-b")),
+        );
+        let (world, me) = {
+            let inner = lock(&a.session.inner);
+            (inner.room.world.clone(), inner.room.me().to_owned())
+        };
+        let seen = std::env::temp_dir().join(format!("glassworks-seen-{}", std::process::id()));
+        std::fs::write(
+            &seen,
+            json!({me: {"ms": 90_000, "metres": 12.0}}).to_string(),
+        )
+        .unwrap();
+        let tally = crate::tally::Tally::open(Some(seen));
+        let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let hub = format!("127.0.0.1:{}", socket.local_addr().unwrap().port());
+        let key = SigningKey::from_bytes(&[9; 32]);
+        let server = wire::public_hex(&key);
+        std::thread::spawn(move || {
+            lan::serve(&socket, Lan::new(key, &world, 9, false), tally, now_ms)
+        });
+        a.session
+            .nearby(lan::Config {
+                bind: ([127, 0, 0, 1], 0).into(),
+                span: 1,
+                hello: vec![],
+                loopback: false,
+            })
+            .unwrap();
+        a.session.dial(&hub);
+        a.session
+            .from_game(&json!({"t": "count", "stat": "glass", "n": 1}));
+        assert_eq!(wait(&a.game, "feat")["id"], "oops");
+        let chain = Arc::new(Mutex::new((1_000u64, Vec::<(u64, Value)>::new())));
+        let node = Arc::clone(&chain);
+        let call = move |method: &str, args: Value| {
+            let mut chain = lock(&node);
+            let slot = chain.0;
+            Ok(match method {
+                "get_cryptarchia_info" => {
+                    json!({"mode": "Online", "slot": slot, "tip": "b", "lib_slot": slot})
+                }
+                "get_blocks" => {
+                    let range = args[0].as_u64().unwrap()..=args[1].as_u64().unwrap();
+                    let found = chain.1.iter().filter(|one| range.contains(&one.0));
+                    Value::Array(
+                        found
+                            .map(|(slot, op)| {
+                                json!({"header": {"slot": slot},
+                        "transactions": [{"mantle_tx": {"ops": [op]}}]})
+                            })
+                            .collect(),
+                    )
+                }
+                "get_channel_state" => return Err("No channel found".to_owned()),
+                "wallet_get_known_addresses" => json!(["aa".repeat(32)]),
+                "wallet_get_balance" => json!("9000"),
+                "wallet_get_notes" => json!({"notes": [{"id": "01".repeat(32), "value": 9000}]}),
+                "wallet_fund_tx" => {
+                    let ask: Value = serde_json::from_str(args[0].as_str().unwrap()).unwrap();
+                    let op = &ask["tx_builder"]["mantle_tx"]["ops"][0];
+                    json!({"funded_tx": {"ops": [op, {"opcode": 0, "payload": {"inputs": ["01".repeat(32)],
+                        "outputs": [{"value": 7000, "pk": "aa".repeat(32)}]}}]}, "transfer_proof": {}})
+                }
+                "submit_signed_transaction" => {
+                    let tx: Value = serde_json::from_str(args[0].as_str().unwrap()).unwrap();
+                    chain.0 += 500;
+                    let at = chain.0;
+                    chain.1.push((at, tx["mantle_tx"]["ops"][0].clone()));
+                    json!("ok")
+                }
+                _ => json!({"header": {"parent_block": "a", "slot": 0}}),
+            })
+        };
+        b.session
+            .judge_with(
+                answer(),
+                organiser(),
+                Box::new(call),
+                0,
+                6,
+                Some((server, 10)),
+            )
+            .unwrap();
+        let end = std::time::Instant::now() + Duration::from_secs(60);
+        while a.session.feats()["list"][0]["written"] != true {
+            assert!(std::time::Instant::now() < end, "never written");
+            deliver(&a, &b);
+            deliver(&b, &a);
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let posted = lock(&chain).1.clone();
+        assert_eq!(posted.len(), 1);
+        let text = hex::decode(posted[0].1["payload"]["inscription"].as_str().unwrap()).unwrap();
+        let (_, server, list) = album::read(&text, "w").unwrap();
+        assert!(list[0].holds("w", &server));
+        assert_eq!((list[0].name.as_str(), list[0].secs), ("Ada", 90));
+        assert!(a.session.feats()["list"][1]["written"] == false);
     }
 }

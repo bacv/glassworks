@@ -1,3 +1,4 @@
+use crate::feats;
 use crate::hunt::Hunt;
 use crate::pay::{number, richest, Call};
 use crate::reader::{Found, Reader};
@@ -11,6 +12,7 @@ use std::time::Duration;
 const DEPTH: usize = 1;
 const FRESH: usize = 6;
 const LISTED: usize = 20;
+const PEOPLE: usize = 40;
 const KEPT: usize = 2_000;
 const EVERY_MS: u64 = 15_000;
 const LONGEST_MS: u64 = 240_000;
@@ -31,6 +33,12 @@ struct Entry {
     text: String,
 }
 
+#[derive(Default)]
+struct Person {
+    name: String,
+    feats: BTreeMap<String, Value>,
+}
+
 struct Shown {
     asked: u64,
     view: Value,
@@ -45,6 +53,7 @@ struct Watcher {
     organiser: String,
     home: Option<String>,
     log: Vec<Entry>,
+    people: BTreeMap<String, Person>,
     reader: Reader,
     seen: Vec<Seen>,
     known: BTreeSet<(String, String)>,
@@ -72,6 +81,23 @@ impl Watcher {
                     json!({"player": player, "found": found, "place": place}),
                 )
             }
+            Body::Album {
+                world,
+                server,
+                list,
+            } if by == self.organiser && world == self.hunt.world => {
+                let good: Vec<Value> = list
+                    .iter()
+                    .filter(|line| line.holds(&world, &server))
+                    .map(|line| {
+                        let feat = feats::find(&line.feat);
+                        json!({"player": line.player, "who": line.name, "id": line.feat,
+                            "name": feat.map(|one| &one.name), "text": feat.map(|one| &one.text),
+                            "at": line.at, "secs": line.secs, "metres": line.metres})
+                    })
+                    .collect();
+                ("album", json!({"server": server, "list": good}))
+            }
             _ => return None,
         };
         Some(Entry {
@@ -82,6 +108,41 @@ impl Watcher {
             detail,
             text: String::from_utf8_lossy(&one.text).into_owned(),
         })
+    }
+
+    fn meet(&mut self, entry: &Entry) {
+        for one in entry.detail["list"].as_array().into_iter().flatten() {
+            let id = one["player"].as_str().unwrap_or_default();
+            let person = self.people.entry(id.to_owned()).or_default();
+            one["who"]
+                .as_str()
+                .unwrap_or_default()
+                .clone_into(&mut person.name);
+            let mut feat = one.clone();
+            feat["slot"] = json!(entry.slot);
+            let feat_id = one["id"].as_str().unwrap_or_default().to_owned();
+            person.feats.entry(feat_id).or_insert(feat);
+        }
+    }
+
+    fn people(&self, claims: &BTreeMap<&String, usize>) -> Value {
+        let known: BTreeSet<&String> = self.people.keys().chain(claims.keys().copied()).collect();
+        let mut all: Vec<(usize, usize, &String)> = known
+            .into_iter()
+            .map(|id| {
+                let feats = self.people.get(id).map_or(0, |one| one.feats.len());
+                (feats, claims.get(id).copied().unwrap_or(0), id)
+            })
+            .collect();
+        all.sort_by(|a, b| b.cmp(a));
+        all.iter()
+            .take(PEOPLE)
+            .map(|(_, claims, id)| {
+                let one = self.people.get(*id);
+                json!({"id": id, "name": one.map_or("", |one| &one.name), "claims": claims,
+                    "feats": one.map(|one| one.feats.values().collect::<Vec<_>>()).unwrap_or_default()})
+            })
+            .collect()
     }
 
     fn channel(&self) -> Value {
@@ -108,9 +169,20 @@ impl Watcher {
         match self.reader.step() {
             Ok(news) => {
                 for one in news {
+                    let twin = |old: &Entry| {
+                        old.slot == one.slot
+                            && old.channel == one.channel
+                            && old.text.as_bytes() == one.text
+                    };
+                    if self.log.iter().rev().any(twin) {
+                        continue;
+                    }
                     if let Some(entry) = self.entry(&one) {
                         if entry.by == self.organiser && self.home.is_none() {
                             self.home = Some(entry.channel.clone());
+                        }
+                        if entry.kind == "album" {
+                            self.meet(&entry);
                         }
                         self.log.push(entry);
                         if self.log.len() > KEPT {
@@ -151,6 +223,7 @@ impl Watcher {
             })
             .collect();
         view["by_player"] = json!(each);
+        view["people"] = self.people(&each);
         view["organiser"] = json!(self.organiser);
         view["channel"] = self.channel();
         view["log"] = self
@@ -187,6 +260,7 @@ impl Watch {
             organiser,
             home: None,
             log: Vec::new(),
+            people: BTreeMap::new(),
             reader: Reader::new(call, from, DEPTH),
             seen: Vec::new(),
             known: BTreeSet::new(),
@@ -244,6 +318,9 @@ impl Watch {
         for one in view["fresh"].as_array_mut().into_iter().flatten() {
             one["mine"] = json!(me.is_some() && one["player"].as_str() == me);
         }
+        for one in view["people"].as_array_mut().into_iter().flatten() {
+            one["mine"] = json!(me.is_some() && one["id"].as_str() == me);
+        }
         for one in view["log"].as_array_mut().into_iter().flatten() {
             let player = if one["kind"] == "verdict" {
                 &one["detail"]["player"]
@@ -262,6 +339,7 @@ impl Watch {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::album;
     use crate::hunt::{item_hash, work};
     use crate::wire::{public_hex, PowParams};
     use ed25519_dalek::SigningKey;
@@ -275,6 +353,12 @@ mod tests {
             SigningKey::from_bytes(&[2; 32]),
         );
         let done = work(item_hash("w", "s", "vase"), &hunt().pow, |_| true).unwrap();
+        let server = SigningKey::from_bytes(&[3; 32]);
+        let seen = album::witness("w", &public_hex(&player), "oops", 5, 90, 12);
+        let seen = (90, 12, wire::sign(&server, &seen));
+        let line = album::Line::new(&player, "w", "Ada", "oops", 5, seen);
+        let mut bad = line.clone();
+        bad.feat = "marathon".into();
         let verdict = |key: &SigningKey| {
             wire::seal(
                 key,
@@ -295,7 +379,12 @@ mod tests {
             op("fake", verdict(&player)),
             op("home", hunt().seal(&organiser)),
             op("c1", hunt().claim(&player, &done)),
-            op("home", verdict(&organiser))
+            op("home", verdict(&organiser)),
+            op("home", verdict(&organiser)),
+            op(
+                "home",
+                album::page(&organiser, "w", &public_hex(&server), &[line.clone(), bad])
+            )
         ]);
         let call = move |method: &str, _: Value| {
             Ok(match method {
@@ -317,12 +406,28 @@ mod tests {
             .iter()
             .map(|one| (one["kind"].as_str().unwrap(), one["mine"] == true))
             .collect();
-        assert_eq!(kinds, [("verdict", true), ("claim", true), ("hunt", false)]);
+        assert_eq!(
+            kinds,
+            [
+                ("album", false),
+                ("verdict", true),
+                ("claim", true),
+                ("hunt", false)
+            ]
+        );
         assert_eq!(
             view["channel"],
-            json!({"id": "home", "entries": 2, "keys": 1, "tip_slot": 9})
+            json!({"id": "home", "entries": 3, "keys": 1, "tip_slot": 9})
         );
         assert_eq!(view["log"][0]["final"], true);
+        let people = view["people"].as_array().unwrap();
+        assert_eq!(people.len(), 1);
+        assert_eq!(
+            (&people[0]["name"], &people[0]["claims"], &people[0]["mine"]),
+            (&json!("Ada"), &json!(1), &json!(true))
+        );
+        assert_eq!(people[0]["feats"].as_array().unwrap().len(), 1);
+        assert_eq!(people[0]["feats"][0]["name"], "Oops");
     }
 
     fn hunt() -> Hunt {

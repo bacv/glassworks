@@ -16,7 +16,7 @@ const USAGE: &str = "usage:
   glassworks-cli fund <channel-seed-hex> <wallet-public-hex> <claim-file> <max-fee>   (prints the request for wallet_fund_tx)
   glassworks-cli sign <channel-seed-hex> <wallet-public-hex> <claim-file>   (reply of wallet_fund_tx on stdin, prints the transaction)
   glassworks-cli near <hunt-file> <store-dir> <name> <seconds> <per-second> <feed-ms>   (walks in a circle and measures what arrives over the local network)
-  glassworks-cli serve <hunt-file> <address:port>   (passes positions on between the players of this hunt)";
+  glassworks-cli serve <hunt-file> <address:port> [folder]   (passes positions on between the players of this hunt; the folder keeps its key and what it saw)";
 
 fn key(hex_seed: &str) -> Result<SigningKey, Failure> {
     let seed: [u8; 32] = hex::decode(hex_seed)?
@@ -189,19 +189,29 @@ fn main() -> Result<(), Failure> {
             let funded = serde_json::from_reader(std::io::stdin())?;
             println!("{}", post.sign(&funded)?);
         }
-        ["serve", file, bind] => {
-            use glassworks_net::{lan, session};
+        ["serve", file, bind, folder @ ..] if folder.len() < 2 => {
+            use glassworks_net::{lan, session, tally::Tally};
+            let folder = folder.first().map(std::path::Path::new);
             let (hunt, _) = session::open_hunt(&std::fs::read_to_string(file)?)
                 .ok_or("the hunt file is not signed by its organiser")?;
             let mut random = [0u8; 40];
             std::fs::File::open("/dev/urandom")?.read_exact(&mut random)?;
-            let own = SigningKey::from_bytes(random[..32].try_into()?);
+            let own = match folder {
+                Some(folder) => session::player_key(folder)?,
+                None => SigningKey::from_bytes(random[..32].try_into()?),
+            };
             let sid = u64::from_le_bytes(random[32..].try_into()?);
             let socket = std::net::UdpSocket::bind(bind)?;
-            println!("serving {} on {}", hunt.world, socket.local_addr()?);
+            println!(
+                "serving {} on {} as {}",
+                hunt.world,
+                socket.local_addr()?,
+                wire::public_hex(&own)
+            );
             lan::serve(
                 &socket,
                 lan::Lan::new(own, &hunt.world, sid, false),
+                Tally::open(folder.map(|folder| folder.join("seen.json"))),
                 session::now_ms,
             )?;
         }

@@ -1,3 +1,4 @@
+use crate::album::Album;
 use crate::hunt::{Answer, Hunt};
 use crate::pay::Call;
 use crate::reader::Reader;
@@ -8,6 +9,7 @@ pub const DEPTH: usize = 6;
 
 pub struct Judge {
     pub relay: Relay,
+    pub album: Option<Album>,
     reader: Reader,
 }
 
@@ -22,12 +24,25 @@ impl Judge {
     ) -> Self {
         Self {
             relay: Relay::new(hunt, answer, organiser, Limits::default()),
+            album: None,
             reader: Reader::new(call, from, depth),
         }
     }
 
     pub fn step(&mut self) -> Result<Vec<Entry>, String> {
         let found = self.reader.step()?;
+        if let Some(album) = &mut self.album {
+            for one in &found {
+                album.found(&one.text, one.slot);
+            }
+            if self.reader.caught_up() {
+                match album.step(&|method, args| self.reader.ask(method, args)) {
+                    Ok(Some(fee)) => eprintln!("glassworks_core: achievements posted, fee {fee}"),
+                    Ok(None) => {}
+                    Err(why) => eprintln!("glassworks_core: achievements wait: {why}"),
+                }
+            }
+        }
         let judged = found
             .iter()
             .filter_map(|one| self.relay.finalized(&one.text).cloned());

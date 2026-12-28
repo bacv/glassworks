@@ -12,6 +12,7 @@
 | Font `game/fonts/departure.otf` | Departure Mono 1.500 by Helena Zhang, https://departuremono.com | SIL OFL 1.1, `departure-license.txt` |
 | Font `game/fonts/dseg7.ttf` | DSEG 0.46 by keshikan, https://github.com/keshikan/DSEG | SIL OFL 1.1, `dseg-license.txt` |
 | Font `game/fonts/courier.ttf` | Courier Prime, https://github.com/quoteunquoteapps/CourierPrime | SIL OFL 1.1, `courier-license.txt` |
+| Achievement pictures `app/src/qml/feats/*.png` | placeholders drawn for this project with Departure Mono | made for this project |
 | Movements `game/world/moves.bin` | Universal Animation Library 1 and 2 (Standard) by Quaternius, https://quaternius.itch.io, converted by `tools/moves.gd` | CC0 1.0 |
 | Icon `tools/mac/icon.icns` | Godot Engine 4.8 export template, https://godotengine.org | MIT for the engine, CC-BY 4.0 for the logo by Andrea Calabró |
 | Sea and sand in `game/sounds` (`sea`, `sand*`, `rock_sand*`) | synthesised for this project | made for this project |
