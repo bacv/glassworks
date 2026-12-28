@@ -18,6 +18,44 @@ func fits(roll: ScrollContainer, last: Control) -> bool:
 	return roll.get_global_rect().grow(1.0).encloses(last.get_global_rect())
 
 
+func key(down: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = KEY_V
+	event.keycode = KEY_V
+	event.pressed = down
+	Input.parse_input_event(event)
+	await get_tree().process_frame
+
+
+func colours() -> void:
+	main.paint.hold(Paint.WHEEL[0])
+	var seen := {}
+	for i in Paint.WHEEL.size():
+		await key(true)
+		await get_tree().create_timer(0.03, true, false, true).timeout
+		await key(false)
+		await get_tree().process_frame
+		seen[main.paint.held] = true
+	check("sixteen taps on V go through every colour", seen.size() == Paint.WHEEL.size() and main.paint.held == Paint.WHEEL[0], seen.size())
+	await key(true)
+	var since := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - since < 400:
+		await get_tree().process_frame
+	await key(false)
+	await ticks(2)
+	check("holding V keeps the colour", main.paint.held == Paint.WHEEL[0], main.paint.held)
+	var pan := InputEventPanGesture.new()
+	pan.delta = Vector2(0, 0.3)
+	for i in 4:
+		get_viewport().push_input(pan, true)
+	await ticks(2)
+	check("a short slide on the touchpad gives the next colour", main.paint.held == Paint.WHEEL[1], main.paint.held)
+	main.paint.hold(-1)
+	await key(true)
+	await key(false)
+	check("without a can V changes nothing", main.paint.held == -1, main.paint.held)
+
+
 func run() -> void:
 	await ticks(20)
 	var hud: Hud = main.hud
@@ -52,7 +90,17 @@ func run() -> void:
 	await ticks(4)
 	check("the wheel over a slider leaves the setting alone", is_equal_approx(bar.value, before), "")
 	check("and scrolls the page", hud.rolls[2].scroll_vertical != was, "")
+	hud.show_page(2)
+	await ticks(4)
+	var pan := InputEventPanGesture.new()
+	pan.position = hud.rolls[2].get_global_rect().get_center()
+	pan.delta = Vector2(0, 2)
+	for i in 30:
+		get_viewport().push_input(pan, true)
+	await ticks(4)
+	check("the touchpad scrolls a page too", hud.rolls[2].scroll_vertical > 0, hud.rolls[2].scroll_vertical)
 	main.open_menu(false)
+	await colours()
 	for id: String in Quests.ALL:
 		main.quests.known[id] = true
 	main.open_notebook(true)

@@ -519,7 +519,7 @@ func page_sound(to: Node) -> void:
 
 func page_keys(to: Node) -> void:
 	var grid := table(to)
-	for one: Array in [["W A S D", "Move"], ["SHIFT", "Run"], ["SPACE", "Jump and climb"], ["E", "Use, inspect, take, sit"], ["CLICK", "Use what is in your hand"], ["WHEEL", "Colour of the spray can"], ["Q", "Pick up or put away"], ["C", "Claim the thing you inspect"], ["G", "Wave"], ["F", "Lamp"], ["T", "Write"], ["V", "Hold to speak"], ["1 2 3 4", "Whistle, shout, laugh, clap"], ["M", "Games with others"], ["TAB", "Notebook"], ["ESC", "This menu"]]:
+	for one: Array in [["W A S D", "Move"], ["SHIFT", "Run"], ["SPACE", "Jump and climb"], ["E", "Use, inspect, take, sit"], ["CLICK", "Use what is in your hand"], ["V OR WHEEL", "Next colour of the spray can"], ["Q", "Pick up or put away"], ["C", "Claim the thing you inspect"], ["G", "Wave"], ["F", "Lamp"], ["T", "Write"], ["V", "Hold to speak"], ["1 2 3 4", "Whistle, shout, laugh, clap"], ["M", "Games with others"], ["TAB", "Notebook"], ["ESC", "This menu"]]:
 		says(one[0], grid, AMBER).custom_minimum_size = Vector2(110, 0)
 		says(one[1], grid).custom_minimum_size = Vector2(400, 0)
 

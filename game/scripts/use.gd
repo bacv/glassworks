@@ -160,7 +160,7 @@ func words() -> String:
 		out.append("Q   Put it down")
 	elif main.paint.held >= 0:
 		out.append("Hold click   Paint")
-		out.append("Wheel   %s" % Paint.NAMES[main.paint.held].capitalize())
+		out.append("V   %s" % Paint.NAMES[main.paint.held].capitalize())
 		out.append("Q   Put the can away")
 	elif main.bottles.near >= 0 and not now.has("glass"):
 		out.append("Q   Take the %s" % called())

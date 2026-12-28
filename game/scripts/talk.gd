@@ -16,6 +16,7 @@ var capture: AudioEffectCapture
 var source: AudioStreamPlayer
 var on := false
 var driven := false
+var pressed := 0.0
 var left := PackedFloat32Array()
 var phase := 0.0
 var total := 0.0
@@ -66,7 +67,8 @@ func open(wanted: bool) -> void:
 func _process(delta: float) -> void:
 	last_call -= delta
 	if not driven:
-		open(Input.is_action_pressed("voice") and not main.hud.busy() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+		pressed = pressed + delta if Input.is_action_pressed("voice") else 0.0
+		open(pressed > (Paint.TAP / 1000.0 if main.paint.held >= 0 else 0.0) and not main.hud.busy() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	if on and not driven:
 		take(capture.get_buffer(capture.get_frames_available()), AudioServer.get_mix_rate())
 	main.hud.air.visible = on

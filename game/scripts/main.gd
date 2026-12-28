@@ -641,6 +641,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		use.click(event.pressed)
 	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		paint.shift(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+	elif event is InputEventPanGesture:
+		paint.slide(event.delta.y)
+	elif event.is_action_pressed("voice"):
+		paint.tapped = Time.get_ticks_msec()
+	elif event.is_action_released("voice"):
+		if Time.get_ticks_msec() - paint.tapped < Paint.TAP:
+			paint.shift(-1 if Input.is_key_pressed(KEY_SHIFT) else 1)
+		paint.tapped = -Paint.TAP
 	elif event.is_action_pressed("claim") and player.inspecting and opened.type == "item":
 		claim([opened.id])
 	elif event.is_action_pressed("wave"):

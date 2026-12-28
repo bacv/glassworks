@@ -3,6 +3,8 @@ extends Node3D
 
 const COLOURS := [Color("d8342c"), Color("f2b01e"), Color("2f9e4f"), Color("2f6fd0"), Color("f1ece0"), Color("f26a1b"), Color("ff4f8b"), Color("8e3fc4"), Color("3b2a86"), Color("19b5c9"), Color("8fd14f"), Color("145c3a"), Color("7a1f2b"), Color("6b4226"), Color("8b9096"), Color("15161a")]
 const NAMES := ["red", "yellow", "green", "blue", "white", "orange", "pink", "purple", "indigo", "turquoise", "lime", "dark green", "wine", "brown", "grey", "black"]
+const TAP := 250
+const SLIDE := 1.2
 const WHEEL := [0, 5, 1, 10, 2, 11, 9, 3, 8, 7, 6, 12, 13, 15, 14, 4]
 const ON_FLOOR := 5
 const SETS := [Vector3(4.8, 0.6, 2.4), Vector3(-21.0, 0.6, -47.0), Vector3(-28.0, 0.6, -79.2)]
@@ -15,6 +17,8 @@ const MOST := 16
 const KEPT := 400
 const PAUSE := 0.35
 
+var tapped := -TAP
+var slid := 0.0
 var main: Node3D
 var cans: Array[Dictionary] = []
 var pieces := {}
@@ -141,6 +145,15 @@ func hold(colour: int) -> void:
 		can = tin(colour)
 		main.player.body.give(can)
 	main.stones.news.append({"k": "hold", "c": colour})
+
+
+func slide(by: float) -> void:
+	if held < 0:
+		return
+	slid += by
+	if absf(slid) >= SLIDE:
+		shift(1 if slid > 0.0 else -1)
+		slid = 0.0
 
 
 func shift(by: int) -> void:
