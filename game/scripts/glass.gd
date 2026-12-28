@@ -7,11 +7,13 @@ const REST := 25.0
 const PANE := Color(0.62, 0.78, 0.70)
 
 signal broke(id: int)
+signal gone(id: int)
 
 var main: Node3D
 var panes: Array[Dictionary] = []
 var parts: Array[Dictionary] = []
 var broken := {}
+var late := {}
 var many := MultiMesh.new()
 var flying: Array[Dictionary] = []
 var random := RandomNumberGenerator.new()
@@ -136,8 +138,8 @@ func smash(id: int, at: Vector3, push: Vector3, loud := true) -> void:
 	if id < 0 or id >= panes.size() or broken.has(id):
 		return
 	broken[id] = true
-	rebuild(panes[id].part)
-	open_way(panes[id].part)
+	late[panes[id].part] = true
+	gone.emit(id)
 	if not loud:
 		return
 	main.feats.glass()
@@ -219,6 +221,8 @@ func rebuild(which: int) -> void:
 		for k in ring.size():
 			var a := ring[k]
 			var b := ring[(k + 1) % ring.size()]
+			if main.frames and main.frames.cut.has(main.frames.edge_key(part.node.global_transform * place[a], part.node.global_transform * place[b])):
+				continue
 			for step in 3:
 				if seeded.randf() < 0.3:
 					continue
@@ -271,7 +275,15 @@ func around(corners: Array, place: PackedVector3Array) -> Array[int]:
 	return out
 
 
+func catch_up() -> void:
+	for which: int in late:
+		rebuild(which)
+		open_way(which)
+	late = {}
+
+
 func _physics_process(delta: float) -> void:
+	catch_up()
 	var tinkles := 0
 	for one in flying:
 		one.age += delta

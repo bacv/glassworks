@@ -13,6 +13,10 @@ name = "glassworks-cli"
 path = "src/main.rs"
 
 [[bin]]
+name = "glassworks"
+path = "src/solo.rs"
+
+[[bin]]
 name = "glassworks-local"
 path = "src/local.rs"
 

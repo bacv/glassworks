@@ -62,6 +62,11 @@ pub enum Frame {
         sid: u64,
         seq: u64,
     },
+    Say {
+        sid: u64,
+        seq: u64,
+        text: String,
+    },
     Vouch {
         sid: u64,
         feat: String,
@@ -90,6 +95,10 @@ pub enum Event {
     Bye {
         id: String,
         seq: u64,
+    },
+    Say {
+        id: String,
+        text: String,
     },
     Vouch {
         id: String,
@@ -266,7 +275,9 @@ pub fn serve(
                     let _ = socket.send_to(&lan.frame(&answer), from);
                 }
             }
-            if let Some(Event::Pos { id, .. } | Event::Bye { id, .. }) = event {
+            if let Some(Event::Pos { id, .. } | Event::Bye { id, .. } | Event::Say { id, .. }) =
+                event
+            {
                 for to in lan.others(&id, now) {
                     let _ = socket.send_to(bytes, to);
                 }
@@ -756,6 +767,15 @@ impl Lan {
                 }
                 (out, None)
             }
+            Frame::Say { sid, seq, text } => {
+                if let Some(mate) = self.known(&id, from, sid, seq) {
+                    mate.heard = now;
+                    mate.pos_seq = seq;
+                } else if !self.relayed(&id, from, seq, now) {
+                    return (out, None);
+                }
+                (out, Some(Event::Say { id, text }))
+            }
             Frame::Vouch { sid, feat, at } => {
                 let known = self.open && self.sure(&id, from, sid);
                 (out, known.then_some(Event::Vouch { id, feat, at }))
@@ -851,6 +871,15 @@ impl Lan {
             at,
             name: name.to_owned(),
             extra,
+        };
+        self.to_all(&frame, now)
+    }
+
+    pub fn say(&self, seq: u64, text: &str, now: u64) -> Out {
+        let frame = Frame::Say {
+            sid: self.sid,
+            seq,
+            text: text.to_owned(),
         };
         self.to_all(&frame, now)
     }

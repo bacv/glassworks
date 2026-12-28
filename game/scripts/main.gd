@@ -46,6 +46,11 @@ var crowned := ""
 var first_place := 1 << 30
 var settings: Settings
 var quality: Quality
+var thrift: Thrift
+var frames: Frames
+var drones: Drones
+var quests: Quests
+var graded: CanvasLayer
 var wardrobe: Wardrobe
 var ears: Ears
 var glass: Glass
@@ -166,6 +171,11 @@ func _ready() -> void:
 	wreck.main = self
 	add_child(wreck)
 	clock("wreck")
+	thrift = Thrift.new()
+	thrift.main = self
+	add_child(thrift)
+	quality.put(quality.now)
+	clock("thrift")
 	paint = Paint.new()
 	paint.main = self
 	add_child(paint)
@@ -175,6 +185,9 @@ func _ready() -> void:
 	use = Use.new()
 	use.main = self
 	add_child(use)
+	frames = Frames.new()
+	frames.main = self
+	add_child(frames)
 	beach = Beach.new()
 	beach.main = self
 	add_child(beach)
@@ -198,6 +211,12 @@ func _ready() -> void:
 		locks.main = self
 		add_child(locks)
 		hud.journal.main = self
+	drones = Drones.new()
+	drones.main = self
+	add_child(drones)
+	quests = Quests.new()
+	quests.main = self
+	add_child(quests)
 	wardrobe = Wardrobe.new()
 	wardrobe.main = self
 	add_child(wardrobe)
@@ -245,7 +264,7 @@ func _ready() -> void:
 	clock("ready")
 	first_picture()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "limbs", "clothes", "blend", "clues", "fetch"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "limbs", "clothes", "blend", "clues", "fetch", "holes", "pilot", "lamps"]:
 		if DisplayServer.get_name() == "headless":
 			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
@@ -275,6 +294,11 @@ func add_grade() -> void:
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(rect)
 	add_child(canvas)
+	graded = canvas
+
+
+func show_grade() -> void:
+	graded.visible = not quality or quality.now.detail > 0 or grade.get_shader_parameter("ps1") > 0.5
 
 
 func on_setting(key: String, value: Variant) -> void:
@@ -339,6 +363,7 @@ func remember(text: String) -> void:
 
 func set_ps1(on: bool) -> void:
 	grade.set_shader_parameter("ps1", 1.0 if on else 0.0)
+	show_grade()
 	RenderingServer.global_shader_parameter_set("ps1", 1.0 if on else 0.0)
 
 
@@ -651,7 +676,7 @@ func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		look.adapt(camera.global_position, delta)
-	player.held = hud.busy() or dunes.moving or under.beaming or under.arcade.playing or under.cycles.playing
+	player.held = hud.busy() or dunes.moving or under.beaming or under.arcade.playing or under.cycles.playing or player.piloting
 	if player.held:
 		paint.spraying = false
 	var clues: int = Riddles.ALL.filter(locks.has_clue).size()

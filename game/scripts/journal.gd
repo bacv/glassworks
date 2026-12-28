@@ -5,7 +5,7 @@ const Hints := preload("res://scripts/gen/hints.gd")
 const Catalog := preload("res://scripts/gen/catalog.gd")
 const WIDE := 640.0
 const TALL := 430.0
-const PAGES := ["Leads", "Suspects", "Scribbles", "Claims"]
+const PAGES := ["Leads", "Suspects", "Scribbles", "Claims", "Lamps"]
 const RUST := Color(0.52, 0.17, 0.06)
 
 var main: Node3D
@@ -88,6 +88,7 @@ func show_page() -> void:
 		0: leads()
 		1: accused()
 		2: scribbles()
+		4: lamps()
 
 
 func gap(tall := 8.0) -> void:
@@ -219,3 +220,33 @@ func scribbles() -> void:
 			line("“%s”  %s" % [main.hunt.by_id[id].text, main.hunt.by_id[id].room], 15)
 	if many == 0:
 		line("Nothing yet.", 15)
+
+
+func lamps() -> void:
+	var quests: Quests = main.quests
+	line("%d of 20 lamps burn on the board in the Furnace Hall. Each puzzle lights one." % quests.solved.size(), 14, Color(Hud.INK, 0.75))
+	var hidden: PackedStringArray = []
+	for id: String in Quests.ALL:
+		var one: Dictionary = Quests.ALL[id]
+		if not quests.known.has(id):
+			var room: String = main.place_at(one.note[0])
+			if room not in hidden:
+				hidden.append(room)
+			continue
+		gap(4)
+		line("%s%s" % [one.name, "  (solved)" if quests.done(id) else ""], 20, RUST if quests.done(id) else Hud.INK)
+		line("“%s”  %s" % [one.text, one.place], 15)
+		if quests.done(id):
+			continue
+		if quests.asked.has(id):
+			line("Hint: " + one.hint, 14, RUST)
+		else:
+			var row := HBoxContainer.new()
+			body.add_child(row)
+			button("Give me a hint", func() -> void:
+				quests.asked[id] = 1
+				quests.keep()
+				show_page(), row)
+	if hidden.size():
+		gap()
+		line("Notes still unread in: %s." % ", ".join(hidden), 14, Color(Hud.INK, 0.75))

@@ -31,6 +31,9 @@ func run() -> void:
 
 
 func early() -> void:
+	for id: int in main.glass.panes.size():
+		if main.glass.panes[id].middle.distance_to(Vector3(50.4, 2.7, -15.76)) < 1.05:
+			main.glass.smash(id, Vector3.ZERO, Vector3.ZERO, false)
 	main.wreck.smash(FIRST, Vector3.FORWARD, true)
 	main.paint.held = 2
 	for i in 60:
@@ -96,6 +99,18 @@ func early() -> void:
 	main.dunes.travel(true)
 	check("sees the other follow to the dunes", await until(func() -> bool: return not other().is_empty() and Dunes.over_there(other().body.global_position), 40.0), other().get("name"))
 	await ticks(60 * 6)
+	main.dunes.arrive(false, Drones.PADS[1] + Vector3(0, 0.1, 1.2), 0.0)
+	await ticks(60 * 3)
+	main.drones.driven = true
+	main.drones.take(1)
+	main.drones.stick = Vector3(0, 0.6, -0.2)
+	await ticks(60 * 3)
+	main.drones.stick = Vector3.ZERO
+	await ticks(60 * 6)
+	main.drones.crash(main.drones.all[1].node.position)
+	await ticks(60 * 3)
+	main.quests.solve("switch")
+	await ticks(60 * 2)
 	await race(0)
 	main.toys.put("best", absi(hash(main.under.cycles.winner)) % 99999)
 	await football(true)
@@ -143,6 +158,11 @@ func late() -> void:
 	main.dunes.travel(true)
 	await ticks(60 * 4)
 	check("meets the other there", main.player.global_position.distance_to(other().body.global_position) < 5.0, other().body.global_position)
+	check("sees the other fly a drone", await until(func() -> bool: return main.drones.all[1].state == Drones.FLYING and main.drones.all[1].node.position.y > 3.0, 30.0), main.drones.all[1].node.position)
+	check("and cannot take it", not main.drones.ready_to_fly(1), main.drones.all[1].by)
+	check("sees it crash", await until(func() -> bool: return main.drones.all[1].state == Drones.GONE, 30.0), main.drones.all[1].state)
+	check("knows the window broken before", main.glass.broken.size() >= 4 and not main.frames.holes.is_empty(), [main.glass.broken.size(), main.frames.holes.size()])
+	check("sees a lamp the other lit", await until(func() -> bool: return main.quests.done("switch"), 30.0), main.quests.solved.keys())
 	await race(1)
 	var said := absi(hash(main.under.cycles.winner)) % 99999
 	check("both name the same winner", await until(func() -> bool: return main.toys.value("best") == said, 15.0), [main.toys.value("best"), said, main.under.cycles.winner])

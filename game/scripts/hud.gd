@@ -441,11 +441,17 @@ func page_graphics(to: Node) -> void:
 	var grid := table(to)
 	setting(grid, "graphics", "Level", list("graphics", Quality.NAMES))
 	setting(grid, "limit", "Frame limit", list("limit", Quality.LIMITS))
+	var rate := says("", to)
+	var clock := Timer.new()
+	clock.wait_time = 0.5
+	clock.autostart = true
+	clock.timeout.connect(func() -> void: rate.text = "%d frames per second" % Engine.get_frames_per_second())
+	to.add_child(clock)
 	says("SEPARATE SWITCHES", to, AMBER)
 	var more := table(to)
 	var size_one := slider("size", 0.3, 1.0)
 	setting(more, "size", "Sharpness", size_one)
-	for each: Array in [["edges", "Smooth edges"], ["shadow", "Shadows"], ["air", "Haze and dust"], ["plants", "Trees nearby"], ["far", "View distance"], ["shine", "Glow and mirrors"]]:
+	for each: Array in [["edges", "Smooth edges"], ["shadow", "Shadows"], ["air", "Haze and dust"], ["plants", "Trees nearby"], ["far", "View distance"], ["shine", "Glow and mirrors"], ["detail", "Surfaces"]]:
 		setting(more, each[0], each[1], list(each[0], Quality.CHOICES[each[0]]))
 	setting(more, "fullscreen", "Full screen (F11)", switch("fullscreen"))
 	setting(more, "ps1", "Old console look", switch("ps1"))

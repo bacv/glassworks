@@ -96,6 +96,7 @@ struct Inner {
     referee_trouble: String,
     feats: Feats,
     vouch_at: u64,
+    says: Vec<(String, u8)>,
     album_at: u64,
     album_pause: u64,
 }
@@ -310,6 +311,7 @@ impl Session {
                 referee_trouble: String::new(),
                 feats,
                 vouch_at: 0,
+                says: Vec::new(),
                 album_at: 0,
                 album_pause: ALBUM_MS,
             }),
@@ -575,11 +577,15 @@ impl Session {
             for (to, bytes) in out {
                 let _ = socket.send_to(&bytes, to);
             }
+            let served = lan.reach(now) > 0;
             let hello = hello.then(|| (lan.hello(), Arc::clone(socket), lan.far(), lan.hub()));
             let reached = (lan.players(now), lan.served(now));
             if inner.reached != reached {
                 inner.reached = reached;
                 inner.tell(json!({"t": "near", "n": reached.0, "server": reached.1}));
+            }
+            if served {
+                inner.repeat_says(now);
             }
             hello
         };
@@ -627,6 +633,7 @@ impl Session {
                 .room
                 .receive_direct(&id, &name, seq, (at, time), extra, now),
             Some(lan::Event::Bye { id, seq }) => inner.room.left_direct(&id, seq, now),
+            Some(lan::Event::Say { text, .. }) => inner.room.receive(text.as_bytes(), true, now),
             Some(lan::Event::Vouched {
                 server,
                 feat,
@@ -731,7 +738,13 @@ impl Session {
                 let name = inner.room.name.clone();
                 let name = message["as"].as_str().unwrap_or(&name);
                 match inner.room.say_as(name, text, now) {
-                    Some(bytes) => self.send(&inner, "chat", bytes),
+                    Some(bytes) => {
+                        let text = String::from_utf8_lossy(&bytes).into_owned();
+                        if inner.says.len() < 16 {
+                            inner.says.push((text, NEAR_REPEAT));
+                        }
+                        self.send(&inner, "chat", bytes);
+                    }
                     None => inner.tell(
                         json!({"t": "notice", "text": "That was too fast. Try again in a moment."}),
                     ),
@@ -1222,6 +1235,20 @@ impl Inner {
         due
     }
 
+    fn repeat_says(&mut self, now: u64) {
+        let Some((lan, socket)) = &self.lan else {
+            return;
+        };
+        for (text, left) in &mut self.says {
+            let seq = self.room.next_seq(now);
+            for (to, bytes) in lan.say(seq, text, now) {
+                let _ = socket.send_to(&bytes, to);
+            }
+            *left -= 1;
+        }
+        self.says.retain(|(_, left)| *left > 0);
+    }
+
     fn vouched(&mut self, server: &str, feat: &str, at: u64, seen: (u64, u64, String), now: u64) {
         if self.feats.earned(feat) != Some(at) || seen.0 < album::LEAST_SECS {
             return;
@@ -1632,6 +1659,16 @@ mod tests {
         assert!(all(&heard, "times").len() >= 34, "{}", heard.len());
         assert_eq!(heard[0]["name"], "Ada");
         assert_eq!(b.session.summary()["near"], 1);
+        a.session
+            .from_game(&json!({"t": "chat", "text": "hello through the server"}));
+        let line = wait(&b.game, "chat");
+        assert_eq!(
+            (&line["who"], &line["text"]),
+            (&json!("Ada"), &json!("hello through the server"))
+        );
+        std::thread::sleep(Duration::from_millis(700));
+        let again = b.game.try_iter().any(|one| one["t"] == "chat");
+        assert!(!again, "one line is shown once");
         a.session.detach();
         assert_eq!(wait(&b.game, "left")["id"], heard[0]["id"]);
     }

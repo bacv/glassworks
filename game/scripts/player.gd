@@ -34,6 +34,7 @@ var items: Array[Dictionary] = []
 var target := {}
 var inspecting := false
 var held := false
+var piloting := false
 var driven := false
 var wish := Vector2.ZERO
 var want_jump := false
@@ -50,6 +51,7 @@ var rescued := 0
 var climbing := {}
 var grounded := false
 var slipping := Vector3.ZERO
+var way_through: Array[Vector3] = []
 var slipped := {"at": Vector3.INF, "way": Vector3.ZERO, "left": 0.0}
 var checked := 0.0
 var seat := ""
@@ -113,7 +115,7 @@ func place(p: Vector3, angle: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if not piloting and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw -= event.relative.x * 0.0026 * turning
 		pitch = clampf(pitch - event.relative.y * 0.0024 * turning, -1.2, 0.9)
 
@@ -140,6 +142,8 @@ func _physics_process(delta: float) -> void:
 			mantle(delta)
 		"ladder":
 			ladder()
+		"through":
+			go_through(delta)
 		"sit":
 			velocity = Vector3.ZERO
 			if (wish.length() > 0.3 or want_jump) and not strapped:
@@ -147,11 +151,13 @@ func _physics_process(delta: float) -> void:
 		_:
 			walk(delta)
 	var speed := Vector2(velocity.x, velocity.z).length()
-	shown = {"mantle": "mantle", "ladder": "climb"}[state] if state in ["mantle", "ladder"] else ("air" if not grounded and coyote > 0.12 else "ground")
+	shown = {"mantle": "mantle", "ladder": "climb", "through": "mantle"}[state] if state in ["mantle", "ladder", "through"] else ("air" if not grounded and coyote > 0.12 else "ground")
 	kicked -= delta
 	if state == "sit":
 		shown = "sit"
 	elif inspecting:
+		shown = "inspect"
+	elif piloting and shown == "ground":
 		shown = "inspect"
 	elif shown == "ground" and kicked > 0.0:
 		shown = "kick"
@@ -450,6 +456,27 @@ func try_mantle() -> bool:
 		velocity = Vector3.ZERO
 		return true
 	return false
+
+
+func pass_through(points: Array[Vector3]) -> void:
+	if state != "ground":
+		return
+	way_through = points
+	state = "through"
+	progress = 0.0
+	velocity = Vector3.ZERO
+	var ahead := points[2] - points[0]
+	body.rotation.y = atan2(ahead.x, ahead.z)
+
+
+func go_through(delta: float) -> void:
+	progress = minf(progress + delta / 0.95, 1.0)
+	var first := smoothstep(0.0, 0.5, progress)
+	var last := smoothstep(0.5, 1.0, progress)
+	global_position = way_through[0].lerp(way_through[1], first).lerp(way_through[2], last)
+	if progress >= 1.0:
+		state = "ground"
+		coyote = 1.0
 
 
 func mantle(delta: float) -> void:

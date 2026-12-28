@@ -18,7 +18,7 @@ func look() -> void:
 	var player: Player = main.player
 	now = {}
 	chair = ""
-	if player.inspecting or player.state in ["mantle", "ladder"]:
+	if player.inspecting or player.piloting or player.state in ["mantle", "ladder", "through"]:
 		return
 	if player.state != "sit":
 		chair = main.wreck.aimed()
@@ -61,7 +61,9 @@ func called() -> String:
 
 
 func put_or_pick() -> void:
-	if main.rods.held >= 0:
+	if main.player.piloting:
+		main.drones.stop()
+	elif main.rods.held >= 0:
 		main.rods.drop()
 	elif main.bottles.held >= 0:
 		main.bottles.put_down()
@@ -99,6 +101,9 @@ func bench() -> Dictionary:
 
 
 func use() -> void:
+	if main.player.piloting:
+		main.drones.act()
+		return
 	for machine: Arcade in [main.under.arcade, main.under.cycles]:
 		if machine.playing:
 			machine.stop()
@@ -113,7 +118,7 @@ func use() -> void:
 func click(down: bool) -> void:
 	if not down:
 		main.paint.spraying = false
-	elif main.under.arcade.playing or main.under.cycles.playing:
+	elif main.player.piloting or main.under.arcade.playing or main.under.cycles.playing:
 		return
 	elif main.rods.held >= 0:
 		main.rods.swing()
@@ -136,6 +141,8 @@ func click(down: bool) -> void:
 
 func words() -> String:
 	var out: PackedStringArray = []
+	if main.player.piloting:
+		return "W A S D   Fly        Space   Up        Shift   Down        Q   Let go"
 	if main.under.cycles.playing:
 		return "W A S D   Steer        Space   Race again        E   Leave"
 	if main.under.arcade.playing:

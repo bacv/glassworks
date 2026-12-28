@@ -1,0 +1,156 @@
+class_name Thrift
+extends Node
+
+const SIDE := 16.0
+const WHOLE := 400
+const LEAST := 0.35
+const CLEAR := ["panes", "glass"]
+const PLAIN := "res://shaders/plain/"
+const COPIED := [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]
+
+var main: Node3D
+var look: Look
+var pieces: Array[MeshInstance3D] = []
+var parts: Array[MeshInstance3D] = []
+var swapped := {}
+var blocker: OccluderInstance3D
+
+
+func _ready() -> void:
+	look = main.look
+
+
+func use(sparing: bool, plain: bool) -> void:
+	if sparing and not blocker:
+		block()
+		for part: String in look.slots:
+			var node: MeshInstance3D = look.find_child(part, true, false)
+			if node and node.mesh and not part.ends_with("_glass"):
+				cut(node)
+	for node in parts:
+		node.layers = 0 if sparing else 1
+	for piece in pieces:
+		piece.visible = sparing
+	get_viewport().use_occlusion_culling = sparing
+	if plain and swapped.is_empty():
+		take_up(look.environment.sky.sky_material)
+		for node: GeometryInstance3D in main.find_children("*", "GeometryInstance3D", true, false):
+			gather(node)
+	for material: ShaderMaterial in swapped:
+		material.shader = swapped[material][1 if plain else 0]
+
+
+func gather(node: GeometryInstance3D) -> void:
+	var all: Array = [node.material_override]
+	var mesh: Mesh = null
+	if node is MeshInstance3D:
+		mesh = node.mesh
+	elif node is MultiMeshInstance3D and node.multimesh:
+		mesh = node.multimesh.mesh
+	if mesh:
+		for i in mesh.get_surface_count():
+			all.append(mesh.surface_get_material(i))
+			if node is MeshInstance3D:
+				all.append(node.get_surface_override_material(i))
+	for material: Material in all:
+		take_up(material)
+
+
+func take_up(material: Material) -> void:
+	if material is ShaderMaterial and material.shader and not swapped.has(material):
+		var path: String = material.shader.resource_path
+		var simple := PLAIN + path.get_file()
+		if path.get_base_dir() == "res://shaders" and ResourceLoader.exists(simple):
+			swapped[material] = [material.shader, load(simple)]
+
+
+func block() -> void:
+	var corners := PackedVector3Array()
+	var order := PackedInt32Array()
+	for node: MeshInstance3D in look.solids:
+		var at := node.global_transform
+		for i in node.mesh.get_surface_count():
+			var kind: String = look.slots[String(node.name)].materials[i]
+			if kind in CLEAR or kind in Look.LEAVES:
+				continue
+			var a := node.mesh.surface_get_arrays(i)
+			var v: PackedVector3Array = at * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+			var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			for t in range(0, idx.size(), 3):
+				var p := v[idx[t]]
+				var q := v[idx[t + 1]]
+				var r := v[idx[t + 2]]
+				if (q - p).cross(r - p).length() * 0.5 < LEAST:
+					continue
+				for corner: Vector3 in [p, q, r]:
+					order.append(corners.size())
+					corners.append(corner)
+	var shape := ArrayOccluder3D.new()
+	shape.set_arrays(corners, order)
+	blocker = OccluderInstance3D.new()
+	blocker.occluder = shape
+	add_child(blocker)
+
+
+func again(node: MeshInstance3D, surfaces: Array[int]) -> void:
+	if not node in parts:
+		return
+	for piece in pieces.duplicate():
+		if piece.get_parent() == node and piece.get_meta("surface") in surfaces:
+			pieces.erase(piece)
+			piece.queue_free()
+	cut(node, surfaces)
+
+
+func cut(node: MeshInstance3D, only: Array[int] = []) -> void:
+	if not node in parts:
+		parts.append(node)
+	for i in node.mesh.get_surface_count():
+		if only and not i in only:
+			continue
+		var a := node.mesh.surface_get_arrays(i)
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var cells := {}
+		if idx.size() / 3 <= WHOLE:
+			cells[Vector3i.ZERO] = idx
+		else:
+			for t in range(0, idx.size(), 3):
+				var cell := Vector3i(((v[idx[t]] + v[idx[t + 1]] + v[idx[t + 2]]) / 3.0 / SIDE).floor())
+				if not cells.has(cell):
+					cells[cell] = PackedInt32Array()
+				cells[cell].append_array(idx.slice(t, t + 3))
+		for cell: Vector3i in cells:
+			var piece := MeshInstance3D.new()
+			piece.mesh = piece_of(a, cells[cell])
+			piece.material_override = node.get_active_material(i)
+			piece.cast_shadow = node.cast_shadow
+			piece.set_meta("surface", i)
+			piece.visible = get_viewport().use_occlusion_culling
+			node.add_child(piece)
+			pieces.append(piece)
+
+
+func piece_of(a: Array, few: PackedInt32Array) -> ArrayMesh:
+	var renamed := {}
+	var order := PackedInt32Array()
+	var from := PackedInt32Array()
+	for one in few:
+		if not renamed.has(one):
+			renamed[one] = from.size()
+			from.append(one)
+		order.append(renamed[one])
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	for kind: int in COPIED:
+		if a[kind] == null:
+			continue
+		var picked: Variant = a[kind].duplicate()
+		picked.resize(from.size())
+		for k in from.size():
+			picked[k] = a[kind][from[k]]
+		out[kind] = picked
+	out[Mesh.ARRAY_INDEX] = order
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	return mesh

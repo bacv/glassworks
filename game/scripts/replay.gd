@@ -46,6 +46,10 @@ func name_of(raw: Dictionary) -> String:
 		return "ball"
 	if raw.get("k") == "toy":
 		return "toy %s" % raw.get("id")
+	if raw.get("k") in ["drone", "cargo"]:
+		return "%s %s" % [raw.k, raw.get("id", raw.get("n"))]
+	if raw.get("k") == "panes":
+		return "panes %d" % raw.get("ids", []).hash()
 	return "chair %s" % raw.get("id") if raw.get("k") == "wreck" else "paint %d" % (main.paint.key(raw) if main.paint.sound(raw) else 0)
 
 
@@ -60,6 +64,8 @@ func collect() -> void:
 	if main.rods.held >= 0:
 		queue.append({"k": "rod", "c": main.rods.held})
 	queue.append_array(main.toys.history())
+	queue.append_array(main.frames.history())
+	queue.append_array(main.drones.history())
 	queue.append_array(main.play.history())
 	queue.append_array(main.under.cave.history())
 	queue.append_array(main.fair.history())

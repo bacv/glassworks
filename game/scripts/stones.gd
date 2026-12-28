@@ -235,6 +235,14 @@ func hear(raw: Variant, from := "") -> void:
 			main.replay.note(raw)
 			main.toys.hear(raw)
 			return
+		"panes":
+			main.replay.note(raw)
+			main.frames.hear(raw)
+			return
+		"drone", "cargo":
+			main.replay.note(raw)
+			main.drones.hear(raw, from)
+			return
 		"rod":
 			main.rods.hear(raw, from)
 			return
@@ -297,7 +305,10 @@ func hear(raw: Variant, from := "") -> void:
 		"pane":
 			var id := int(raw.get("id", -1))
 			if id >= 0 and id < main.glass.panes.size() and main.glass.panes[id].middle.distance_to(at) < 4.0:
-				main.glass.shatter(id, at, speed)
+				if raw.get("one") is bool and raw.one:
+					main.glass.smash(id, at, speed)
+				else:
+					main.glass.shatter(id, at, speed)
 
 
 func vector(raw: Variant) -> Vector3:

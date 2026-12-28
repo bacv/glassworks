@@ -3,12 +3,12 @@ extends Node
 
 const NAMES := ["Automatic", "Minimal", "Low", "Medium", "High", "My own"]
 const OWN := 5
-const DETAILS := ["size", "edges", "shadow", "air", "plants", "far", "shine"]
+const DETAILS := ["size", "edges", "shadow", "air", "plants", "far", "shine", "detail"]
 const LEVELS := [
-	{"size": 0.5, "edges": 0, "shadow": 0, "air": 0, "plants": 0, "far": 0, "shine": 0},
-	{"size": 0.65, "edges": 1, "shadow": 1, "air": 1, "plants": 1, "far": 1, "shine": 0},
-	{"size": 0.8, "edges": 1, "shadow": 2, "air": 2, "plants": 2, "far": 2, "shine": 1},
-	{"size": 1.0, "edges": 2, "shadow": 3, "air": 3, "plants": 2, "far": 2, "shine": 2},
+	{"size": 0.5, "edges": 0, "shadow": 0, "air": 0, "plants": 0, "far": 0, "shine": 0, "detail": 0},
+	{"size": 0.65, "edges": 1, "shadow": 1, "air": 1, "plants": 1, "far": 1, "shine": 0, "detail": 1},
+	{"size": 0.8, "edges": 1, "shadow": 2, "air": 2, "plants": 2, "far": 2, "shine": 1, "detail": 1},
+	{"size": 1.0, "edges": 2, "shadow": 3, "air": 3, "plants": 2, "far": 2, "shine": 2, "detail": 1},
 ]
 const CHOICES := {
 	"edges": ["Off", "Simple", "Best"],
@@ -17,6 +17,7 @@ const CHOICES := {
 	"plants": ["Few", "Some", "All"],
 	"far": ["Near", "Middle", "Far"],
 	"shine": ["Off", "Some", "Full"],
+	"detail": ["Simple", "Full"],
 }
 const LIMITS := ["None", "60", "30"]
 const STEPS := [0, 7, 10, 16]
@@ -87,6 +88,9 @@ func put(one: Dictionary) -> void:
 	if main.player:
 		main.player.lamp.shadow_enabled = one.shadow > 1
 	look.motes.visible = one.air > 0
+	if main.thrift:
+		main.thrift.use(one.detail == 0 or one.shine == 0, one.detail == 0)
+	main.show_grade()
 	look.woods.thin(one.plants, FAR[one.far])
 	reach()
 	if main.hud:
