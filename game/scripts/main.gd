@@ -225,7 +225,8 @@ func _ready() -> void:
 	clock("lessons")
 	later.call()
 	settings.changed.connect(on_setting)
-	settings.values.quality = ["automatic", "low", "medium", "high"].find(argument("quality", "high")) if argument("quality") or argument("shots") else settings.values.quality
+	hud.tuned.connect(quality.change)
+	settings.values.graphics = ["automatic", "minimal", "low", "medium", "high"].find(argument("quality", "high")) if argument("quality") or argument("shots") else settings.values.graphics
 	settings.values.agent = settings.values.agent or argument("agent") != "" and argument("agent").get_slice(":", 1) in [argument("role"), argument("agent")]
 	settings.values.woman = settings.values.woman or argument("body") == "woman"
 	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
@@ -273,8 +274,10 @@ func add_grade() -> void:
 
 func on_setting(key: String, value: Variant) -> void:
 	match key:
-		"quality":
+		"graphics":
 			quality.choose(value)
+		"limit":
+			quality.limit(value)
 		"ps1":
 			set_ps1(value)
 		"agent":
@@ -569,6 +572,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		use.put_or_pick()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and (not event.pressed or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not player.inspecting):
 		use.click(event.pressed)
+	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		paint.shift(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
 	elif event.is_action_pressed("claim") and player.inspecting and opened.type == "item":
 		claim([opened.id])
 	elif event.is_action_pressed("wave"):
@@ -635,7 +640,7 @@ func _process(delta: float) -> void:
 		stood = here
 		feats.mark("places", here)
 	var waiting := locks.here_unread(here)
-	hud.turn_compass(player.yaw, here + ("  ·  %d unread note%s here" % [waiting, "" if waiting == 1 else "s"] if waiting else ""))
+	hud.turn_compass(player.yaw, here, waiting)
 	hud.lead.text = locks.lead()
 	var camera := get_viewport().get_camera_3d()
 	if camera:
@@ -644,11 +649,8 @@ func _process(delta: float) -> void:
 	if player.held:
 		paint.spraying = false
 	var clues: int = Riddles.ALL.filter(locks.has_clue).size()
-	hud.corner.text = "%d of %d clues found\n%d of %d notes read\n%d of %d things worked" % [clues, Riddles.ALL.size(), hunt.world.spots.filter(func(spot: Dictionary) -> bool: return hunt.read.has(spot.id)).size(), hunt.world.spots.size(), hunt.results.size(), hunt.world.items.size()]
-	hud.corner.text += "\n%d stones" % stones.pocket
+	show_units(clues)
 	hud.prompt.text = "" if player.inspecting else use.words()
-	if hunt.active:
-		hud.corner.text += "\n%s  %d %%" % [hunt.by_id[hunt.active].name, hunt.progress(hunt.active) * 100.0]
 	if player.inspecting and opened.type == "item":
 		var share := hunt.progress(opened.id)
 		hud.bar.value = share
@@ -661,6 +663,22 @@ func _process(delta: float) -> void:
 				"empty": "Claimed. It is not the treasure.",
 				"treasure": "This is the treasure.",
 			}[hunt.results.get(opened.id, "worked")]
+
+
+func show_units(clues: int) -> void:
+	hud.kit.tell({"stones": stones.pocket, "bright": stones.pocket, "clues": clues, "clues_of": Riddles.ALL.size(), "notes": hunt.world.spots.filter(func(spot: Dictionary) -> bool: return hunt.read.has(spot.id)).size(), "done": hunt.results.size(), "things": hunt.world.items.size(), "job": hunt.by_id[hunt.active].name if hunt.active else "", "share": snappedf(hunt.progress(hunt.active), 0.01) if hunt.active else hunt.results.size() / float(hunt.world.items.size())})
+	var nodes := []
+	for id: String in crew.people:
+		var one: Dictionary = crew.people[id]
+		if nodes.size() < 12 and is_instance_valid(one.get("body")):
+			var to: Vector3 = one.body.global_position - player.global_position
+			var flat := Vector2(to.x, to.z).rotated(player.yaw)
+			nodes.append((flat.normalized() * minf(30.0, 5.0 + sqrt(flat.length()) * 3.2)).snappedf(1.0))
+	var on: bool = link != null and state != "offline"
+	hud.mesh.tell({"count": 1 + crew.people.size(), "bright": crew.people.size(), "direct": direct, "nodes": nodes, "bars": 4 if served else 3 if direct else 2 if on else 0, "state": "SERVER" if served else "DIRECT" if direct else "MESH" if on else "OFFLINE", "called": hud.called.text.to_upper().left(14) if hud.called.text else "NO NAME"})
+	hud.can.visible = paint.held >= 0
+	if paint.held >= 0:
+		hud.can.tell({"held": paint.held, "bright": paint.held, "range": snappedf(paint.widths[-1] / Paint.WIDEST, 0.05) if paint.widths else 0.0})
 
 
 func hush() -> void:

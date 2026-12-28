@@ -120,7 +120,7 @@ func run() -> void:
 	main.use.use()
 	await arrive(false)
 	check("is back at the end of the trail", player.grounded and player.global_position.distance_to(Dunes.HOME) < 1.5, player.global_position)
-	check("the factory is there again", main.look.visible and main.look.sun.visible and not dunes.map.visible and player.camera.environment == null and player.camera.far == 260.0, main.look.visible)
+	check("the factory is there again", main.look.visible and main.look.sun.visible and not dunes.map.visible and player.camera.environment == null and player.camera.far == Quality.FAR[main.quality.now.far], main.look.visible)
 	main.crew.hear({"id": "far", "name": "Mia", "path": [[AT.x + 6.0, 0.6, -60.0, 0.0, 0, 0.0]], "times": [200]})
 	await ticks(5)
 	var follow: Dictionary = await mcp.run("follow", {"on": true, "who": "Mia"})

@@ -1,14 +1,16 @@
 class_name Paint
 extends Node3D
 
-const COLOURS := [Color("d8342c"), Color("f2b01e"), Color("2f9e4f"), Color("2f6fd0"), Color("f1ece0")]
-const NAMES := ["red", "yellow", "green", "blue", "white"]
+const COLOURS := [Color("d8342c"), Color("f2b01e"), Color("2f9e4f"), Color("2f6fd0"), Color("f1ece0"), Color("f26a1b"), Color("ff4f8b"), Color("8e3fc4"), Color("3b2a86"), Color("19b5c9"), Color("8fd14f"), Color("145c3a"), Color("7a1f2b"), Color("6b4226"), Color("8b9096"), Color("15161a")]
+const NAMES := ["red", "yellow", "green", "blue", "white", "orange", "pink", "purple", "indigo", "turquoise", "lime", "dark green", "wine", "brown", "grey", "black"]
+const WHEEL := [0, 5, 1, 10, 2, 11, 9, 3, 8, 7, 6, 12, 13, 15, 14, 4]
+const ON_FLOOR := 5
 const SETS := [Vector3(4.8, 0.6, 2.4), Vector3(-21.0, 0.6, -47.0), Vector3(-28.0, 0.6, -79.2)]
 const REACH := 5.5
 const STEP := 0.035
 const JOIN := 0.4
 const WIDTH := 0.035
-const WIDEST := 0.17
+const WIDEST := 0.22
 const MOST := 16
 const KEPT := 400
 const PAUSE := 0.35
@@ -20,6 +22,8 @@ var held := -1
 var spraying := false
 var points := PackedVector3Array()
 var widths := PackedFloat32Array()
+var covers := PackedFloat32Array()
+var turned := 0.0
 var normal := Vector3.ZERO
 var order := 0
 var mist: ShaderMaterial
@@ -71,7 +75,7 @@ func set_out() -> void:
 func set_down(middle: Vector3) -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	for i in COLOURS.size():
+	for i in ON_FLOOR:
 		var from := middle + Vector3(0.17 * (i - 2), 0, 0.03 * (i % 2))
 		var hit: Dictionary = main.player.cast(from + Vector3(0, 0.6, 0), from - Vector3(0, 4.0, 0))
 		if hit.is_empty():
@@ -139,6 +143,18 @@ func hold(colour: int) -> void:
 	main.stones.news.append({"k": "hold", "c": colour})
 
 
+func shift(by: int) -> void:
+	if held < 0:
+		return
+	finish()
+	held = WHEEL[posmod(WHEEL.find(held) + by, WHEEL.size())]
+	if can:
+		can.queue_free()
+	can = tin(held)
+	main.player.body.give(can)
+	turned = 0.35
+
+
 func target() -> Dictionary:
 	var eye: Camera3D = main.player.camera
 	var ahead := -eye.global_basis.z
@@ -160,6 +176,10 @@ func ray(from: Vector3, to: Vector3) -> Dictionary:
 
 func _physics_process(delta: float) -> void:
 	idle += delta
+	if turned > 0.0:
+		turned -= delta
+		if turned <= 0.0 and held >= 0:
+			main.stones.news.append({"k": "hold", "c": held})
 	if held < 0:
 		spraying = false
 	main.player.painting = spraying
@@ -180,11 +200,15 @@ func _physics_process(delta: float) -> void:
 
 
 static func breadth(far: float) -> float:
-	return clampf(0.03 + maxf(0.0, far - 0.8) * 0.029, 0.03, WIDEST)
+	return clampf(0.03 + maxf(0.0, far - 0.75) * 0.075, 0.03, WIDEST)
 
 
 static func strength(wide: float) -> float:
 	return clampf(1.0 - (wide - 0.036) * 6.6, 0.13, 1.0)
+
+
+static func cover(speed: float) -> float:
+	return lerpf(1.0, 0.34, smoothstep(0.8, 7.0, speed))
 
 
 func dab(at: Vector3, facing: Vector3, far := 0.95) -> void:
@@ -192,21 +216,29 @@ func dab(at: Vector3, facing: Vector3, far := 0.95) -> void:
 	if points and (points[-1].distance_to(at) > JOIN or normal.dot(facing) < 0.95 or points.size() >= MOST or idle > PAUSE):
 		var last := points[-1]
 		var last_wide := widths[-1]
+		var last_cover := covers[-1]
 		var joins := last.distance_to(at) < JOIN and normal.dot(facing) > 0.95 and idle < PAUSE
 		finish()
 		if joins:
 			points.append(last)
 			widths.append(last_wide)
+			covers.append(last_cover)
 	if points and points[-1].distance_to(at) < maxf(STEP, wide * 0.6):
 		return
+	var full := cover(points[-1].distance_to(at) / idle) if points and idle > 0.001 else 1.0
+	if covers:
+		full = lerpf(covers[-1], full, 0.55)
+		if covers.size() == 1:
+			covers[0] = full
 	idle = 0.0
 	if points.is_empty() or points.size() == 1:
 		normal = facing
 	points.append(at)
 	widths.append(wide)
+	covers.append(full)
 	if not line:
 		line = stroke()
-	line.mesh = shape(points, normal, held, widths)
+	line.mesh = shape(points, normal, held, widths, covers)
 
 
 func stroke() -> MeshInstance3D:
@@ -224,10 +256,12 @@ func finish() -> void:
 	if points.is_empty():
 		return
 	var raw := pack(points, normal, held, widths)
+	raw.a = Array(covers).map(func(v: float) -> int: return roundi(v * 100.0))
 	for i in points.size() - 1:
 		main.feats.measure("painted", points[i].distance_to(points[i + 1]))
 	points = PackedVector3Array()
 	widths = PackedFloat32Array()
+	covers = PackedFloat32Array()
 	if line:
 		line.queue_free()
 		line = null
@@ -266,6 +300,9 @@ func sound(raw: Dictionary) -> bool:
 	var wide: Variant = raw.get("w")
 	if wide != null and not (wide is Array and flat is Array and wide.size() * 2 == flat.size() and wide.all(func(v: Variant) -> bool: return number.call(v) and v >= 5 and v <= WIDEST * 1000.0 + 1.0)):
 		return false
+	var full: Variant = raw.get("a")
+	if full != null and not (full is Array and flat is Array and full.size() * 2 == flat.size() and full.all(func(v: Variant) -> bool: return number.call(v) and v >= 1 and v <= 100)):
+		return false
 	return flat is Array and flat.size() >= 2 and flat.size() <= (MOST + 1) * 2 and flat.size() % 2 == 0 and flat.all(func(v: Variant) -> bool: return number.call(v) and absf(v) <= MOST * JOIN * 100.0)
 
 
@@ -288,14 +325,16 @@ func keep(raw: Dictionary) -> bool:
 		all.append(from + side * raw.p[i] / 100.0 + up * raw.p[i + 1] / 100.0)
 	var node := stroke()
 	var wide := PackedFloat32Array()
+	var full := PackedFloat32Array()
 	for i in all.size():
+		full.append(raw.a[i] / 100.0 if raw.get("a") else 1.0)
 		wide.append(raw.w[i] / 1000.0 if raw.get("w") else WIDTH)
-	node.mesh = shape(all, facing, int(raw.c), wide)
+	node.mesh = shape(all, facing, int(raw.c), wide, full)
 	pieces[id] = {"node": node, "raw": raw}
 	return true
 
 
-func shape(all: PackedVector3Array, facing: Vector3, colour: int, wide: PackedFloat32Array) -> ArrayMesh:
+func shape(all: PackedVector3Array, facing: Vector3, colour: int, wide: PackedFloat32Array, full: PackedFloat32Array) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	tool.set_normal(facing)
@@ -303,13 +342,16 @@ func shape(all: PackedVector3Array, facing: Vector3, colour: int, wide: PackedFl
 	var up := side.cross(facing)
 	var lift := facing * 0.008
 	var tone: Color = COLOURS[colour].srgb_to_linear()
+	var own := fposmod(floorf(all[0].x * 10.0) * 0.37 + floorf(all[0].y * 10.0) * 0.61 + floorf(all[0].z * 10.0) * 0.83, 1.0)
 	for i in all.size():
 		var stamps := 1 if i == 0 else maxi(1, ceili(all[i].distance_to(all[i - 1]) / (wide[i] * 0.55)))
 		for k in stamps:
 			var share := (k + 1) / float(stamps)
 			var at := all[i] if i == 0 else all[i - 1].lerp(all[i], share)
 			var size := wide[i] if i == 0 else lerpf(wide[i - 1], wide[i], share)
-			tool.set_color(Color(tone, strength(size)))
+			var thick := full[i] if i == 0 else lerpf(full[i - 1], full[i], share)
+			tool.set_color(Color(tone, 1.0 - pow(1.0 - minf(thick, 0.995), 0.36)))
+			tool.set_uv2(Vector2(smoothstep(0.055, 0.15, size), own))
 			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 				tool.set_uv(corner)
 				tool.add_vertex(at + lift + (side * corner.x + up * corner.y) * size)

@@ -124,9 +124,9 @@ func run() -> void:
 		await wait(0.1)
 		var ahead := Vector3.FORWARD.rotated(Vector3.UP, turn)
 		var want: String = "E" if ahead.x > 0.5 else ("W" if ahead.x < -0.5 else ("S" if ahead.z > 0.5 else "N"))
-		named.append("[%s]" % want in hud.compass.text)
+		named.append(["N", "NE", "E", "SE", "S", "SW", "W", "NW"][roundi(hud.compass.data.yaw / 45.0) % 8] == want)
 	player.yaw = faced
-	check("the compass names north, east, south and west", not false in named, hud.compass.text)
+	check("the compass names north, east, south and west", not false in named, hud.compass.data)
 	await tap(KEY_E)
 	await hold(KEY_S, 0.5)
 	check("walking on closes it too", not hud.paper.visible, hud.paper.visible)

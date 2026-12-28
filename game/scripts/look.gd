@@ -28,6 +28,8 @@ var gate: Array = []
 var site: Array = []
 var woods: Woods
 var air: ShaderMaterial
+var haze: MeshInstance3D
+var motes := Node3D.new()
 var sun: DirectionalLight3D
 var environment: Environment
 var exposure := INSIDE
@@ -142,6 +144,7 @@ func bring(path: String) -> Resource:
 
 
 func _ready() -> void:
+	add_child(motes)
 	Shapes.open()
 	var world: Node3D = load("res://world/world.glb").instantiate()
 	add_child(world)
@@ -263,7 +266,7 @@ func add_motes() -> void:
 	var material := ShaderMaterial.new()
 	material.shader = load("res://shaders/mote.gdshader")
 	node.material_override = material
-	add_child(node)
+	motes.add_child(node)
 
 
 func add_sun() -> void:
@@ -334,6 +337,7 @@ func add_air() -> void:
 	add_motes()
 	quad.material_override = material
 	add_child(quad)
+	haze = quad
 
 
 func surface_kind(part: String, face: int) -> String:

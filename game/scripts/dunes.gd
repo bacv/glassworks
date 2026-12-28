@@ -250,7 +250,7 @@ func dress(there: bool) -> void:
 		sun.visible = there
 	var camera: Camera3D = main.player.camera
 	camera.environment = air if there else null
-	camera.far = 620.0 if there else 260.0
+	camera.far = 620.0 if there else Quality.FAR[main.quality.now.far]
 	level = -1
 
 
@@ -309,4 +309,5 @@ func _process(_delta: float) -> void:
 	sea.global_position = Vector3(main.player.global_position.x, 0.0, minf(-84.0, main.player.global_position.z))
 	if level != main.quality.level:
 		level = main.quality.level
-		Plants.apply(get_tree(), Plants.LEVELS.keys()[level])
+		Plants.apply(get_tree(), Plants.LEVELS.keys()[clampi(level - 1, 0, 2)])
+		main.quality.put(main.quality.now)

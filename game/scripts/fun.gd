@@ -56,7 +56,7 @@ func run() -> void:
 	Shapes.open()
 	check("the baked shapes belong to this world", Shapes.kept.get("source", "") == FileAccess.get_md5("res://world/world.glb"), "run --run=bake")
 	Shapes.close()
-	check("the game starts on low quality", Settings.new(false).values.quality == 1, "")
+	check("the game starts on low quality", Settings.new(false).values.graphics == 2, "")
 	var birds: Birds = main.birds
 	check("pigeons sit in the yard", birds.all.size() >= 24, birds.all.size())
 	await stand(Birds.FLOCKS[0] + Vector3(0.5, 0.1, 0.5), 0.0)

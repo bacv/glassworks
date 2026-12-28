@@ -116,7 +116,7 @@ func run() -> void:
 				break
 		check("the cans at %s can be taken" % tin.snappedf(0.1), able, main.use.words())
 	main.use.use()
-	check("holds a can", main.paint.held >= 0 and "Hold the mouse button" in main.use.words(), main.use.words())
+	check("holds a can", main.paint.held >= 0 and "Hold click" in main.use.words(), main.use.words())
 	var painted := false
 	for yaw: float in [0.0, PI / 2.0, PI, -PI / 2.0]:
 		await stand(Vector3(3.0, 0.1, -8.6) if yaw == 0.0 else Vector3(3.0, 0.1, 8.6), yaw, 0.0)

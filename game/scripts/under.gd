@@ -932,8 +932,8 @@ func _process(delta: float) -> void:
 	time += delta
 	if not map.visible:
 		return
-	air.glow_enabled = main.quality.level > 0
-	fog.set_shader_parameter("steps", [6, 10, 16][main.quality.level])
+	air.glow_enabled = main.quality.now.shine > 0
+	fog.set_shader_parameter("steps", [3, 6, 10, 16][main.quality.now.air])
 	if signs and signs[0][0].has_meta("dim") == false:
 		signs[0][0].set_meta("dim", true)
 		colour_signs()

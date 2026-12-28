@@ -4,12 +4,14 @@ extends CanvasLayer
 const PAPER := Color(0.82, 0.76, 0.62)
 const INK := Color(0.13, 0.10, 0.08)
 const PALE := Color(0.93, 0.91, 0.84)
+const AMBER := Color(0.93, 0.56, 0.20)
 
 signal resumed
 signal freed
 signal claimed(ids: Array)
 signal said(text: String)
 signal name_chosen(called: String)
+signal tuned(key: String, value: Variant)
 
 var prompt: Label
 var paper: PanelContainer
@@ -20,8 +22,15 @@ var verdict: Label
 var banner: VBoxContainer
 var agent_row: HBoxContainer
 var agent_text: LineEdit
-var corner: Label
-var compass: Label
+var corner: VBoxContainer
+var mesh: Lcd
+var kit: Lcd
+var can: Lcd
+var keys: Lcd
+var compass: Lcd
+var shade: ColorRect
+var pages: Control
+var tabs: Array[Button] = []
 var toast: Label
 var notebook: PanelContainer
 var journal: Journal
@@ -37,20 +46,34 @@ var network: Label
 var log_box: VBoxContainer
 var entry: LineEdit
 var toast_left := 0.0
+var hand: Font
 
 
 func _ready() -> void:
 	layer = 2
+	Lcd.open()
+	hand = load("res://fonts/courier.ttf")
+	hand.fallbacks = [ThemeDB.fallback_font]
 	prompt = label(20, PALE)
-	prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 80)
-	corner = label(15, PALE)
-	corner.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 22)
-	corner.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	prompt.visible = false
+	keys = Lcd.make("keys", Vector2(10, 34))
+	add_child(keys)
+	corner = VBoxContainer.new()
+	corner.add_theme_constant_override("separation", 6)
+	corner.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
 	corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	compass = label(18, PALE)
-	compass.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 18)
+	add_child(corner)
+	mesh = Lcd.make("mesh", Vector2(200, 100))
+	kit = Lcd.make("kit", Vector2(200, 88))
+	can = Lcd.make("can", Vector2(200, 70))
+	for one: Lcd in [mesh, kit, can]:
+		corner.add_child(one)
+	can.visible = false
+	compass = Lcd.make("way", Vector2(320, 54))
+	add_child(compass)
+	compass.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 14)
 	lead = label(16, Color(1.0, 0.84, 0.55))
-	lead.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 72)
+	lead.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 78)
 	lead.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	lead.add_theme_constant_override("outline_size", 5)
 	dot = Panel.new()
@@ -66,7 +89,7 @@ func _ready() -> void:
 	dot.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	dot.visible = false
 	toast = label(24, PALE)
-	toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 104)
+	toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 112)
 	build_paper()
 	build_notebook()
 	build_menu()
@@ -75,7 +98,8 @@ func _ready() -> void:
 
 func label(size: int, colour: Color, to: Node = self) -> Label:
 	var node := Label.new()
-	node.add_theme_font_size_override("font_size", size)
+	node.add_theme_font_override("font", hand if colour.to_rgba32() | 255 == INK.to_rgba32() else Lcd.words)
+	node.add_theme_font_size_override("font_size", size if colour.to_rgba32() | 255 == INK.to_rgba32() else maxi(11, roundi(size * 0.9)))
 	node.add_theme_color_override("font_color", colour)
 	if colour == PALE:
 		node.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
@@ -213,80 +237,237 @@ func list_claims(worked: Array) -> void:
 
 
 func build_menu() -> void:
-	menu = sheet(Color(0.07, 0.085, 0.075, 0.94))
-	menu.get_theme_stylebox("panel").set_content_margin_all(22)
-	var inside := column(menu, 10)
-	var heading := label(38, PALE, inside)
-	heading.text = "Glassworks"
-	var goal := label(16, PALE, inside)
-	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	goal.custom_minimum_size = Vector2(520, 0)
-	goal.text = "One thing in this factory hides the treasure. Five locks each keep a true clue about it, and the notes on the walls tell how to open them. Tab opens the notebook, with leads and hints. Inspect a thing, and your computer works on it. Then you may claim it. Every claim costs gas, and only then you learn whether you were right."
-	network = label(15, Color(PALE, 0.75), inside)
-	network.text = "Playing alone. Start from Basecamp to play with others."
+	shade = ColorRect.new()
+	shade.color = Color(0.015, 0.02, 0.02, 0.72)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.visible = false
+	add_child(shade)
+	menu = PanelContainer.new()
+	menu.theme = radio()
+	menu.custom_minimum_size = Vector2(1000, 630)
+	menu.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	menu.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	menu.grow_vertical = Control.GROW_DIRECTION_BOTH
+	menu.visible = false
+	menu.visibility_changed.connect(func() -> void: shade.visible = menu.visible)
+	add_child(menu)
+	var halves := HBoxContainer.new()
+	halves.add_theme_constant_override("separation", 26)
+	menu.add_child(halves)
+	var left := column(halves, 6)
+	left.custom_minimum_size = Vector2(250, 0)
+	var heading := label(33, PALE, left)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	heading.text = "GLASSWORKS"
+	var under := label(14, Color(AMBER, 0.9), left)
+	under.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	under.text = "LOGOS MESH / FIELD UNIT 04"
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 10)
+	left.add_child(gap)
+	var start := press("Play", func() -> void: resumed.emit(), left, true)
+	start.custom_minimum_size = Vector2(0, 54)
+	start.add_theme_font_size_override("font_size", 22)
+	pages = Control.new()
+	pages.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pages.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for one: Array in [["Mission", page_mission], ["Graphics", page_graphics], ["Sound and mouse", page_sound], ["Keys", page_keys], ["AI agent", page_agent]]:
+		var inside := VBoxContainer.new()
+		inside.add_theme_constant_override("separation", 10)
+		inside.set_anchors_preset(Control.PRESET_FULL_RECT)
+		inside.visible = false
+		pages.add_child(inside)
+		var tab := press(one[0], show_page.bind(pages.get_child_count() - 1), left)
+		tab.toggle_mode = true
+		tabs.append(tab)
+		var top := label(22, PALE, inside)
+		top.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		top.text = one[0].to_upper()
+		var rule := ColorRect.new()
+		rule.color = Color(AMBER, 0.55)
+		rule.custom_minimum_size = Vector2(0, 1)
+		inside.add_child(rule)
+		one[1].call(inside)
+	var push := Control.new()
+	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_child(push)
+	press("I am stuck", func() -> void: freed.emit(), left)
+	press("Leave", func() -> void: get_tree().quit(), left)
+	halves.add_child(pages)
+	settings.changed.connect(show_setting)
+	show_page(0)
+
+
+func show_page(index: int) -> void:
+	for i in tabs.size():
+		tabs[i].set_pressed_no_signal(i == index)
+		pages.get_child(i).visible = i == index
+
+
+static func radio() -> Theme:
+	Lcd.open()
+	var look := Theme.new()
+	look.default_font = Lcd.words
+	look.default_font_size = 15
+	var case := Lcd.box(Color(0.055, 0.065, 0.068, 0.97), 10, Color(0.24, 0.27, 0.28))
+	case.set_content_margin_all(28)
+	case.shadow_color = Color(0, 0, 0, 0.6)
+	case.shadow_size = 30
+	look.set_stylebox("panel", "PanelContainer", case)
+	for kind: String in ["Button", "OptionButton"]:
+		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+			var style := Lcd.box(Color(0.10, 0.12, 0.125), 3, Color(0.22, 0.25, 0.26))
+			style.content_margin_left = 14
+			style.content_margin_right = 14
+			style.content_margin_top = 6 if kind == "OptionButton" else 9
+			style.content_margin_bottom = 6 if kind == "OptionButton" else 9
+			if state == "hover":
+				style.bg_color = Color(0.17, 0.20, 0.21)
+				style.border_color = AMBER
+			elif "pressed" in state:
+				style.bg_color = Lcd.GLASS
+			elif state == "focus":
+				style.draw_center = false
+				style.border_color = AMBER
+			look.set_stylebox(state, kind, style)
+		look.set_color("font_color", kind, PALE)
+		look.set_color("font_hover_color", kind, PALE)
+		look.set_color("font_pressed_color", kind, Lcd.INK)
+		look.set_color("font_hover_pressed_color", kind, Lcd.INK)
+	var field := Lcd.box(Lcd.GLASS, 3, Color(0, 0, 0, 0.6))
+	field.set_content_margin_all(9)
+	for state: String in ["normal", "read_only", "focus"]:
+		look.set_stylebox(state, "LineEdit", field)
+	look.set_color("font_color", "LineEdit", Lcd.INK)
+	look.set_color("font_uneditable_color", "LineEdit", Lcd.INK)
+	look.set_color("font_placeholder_color", "LineEdit", Color(Lcd.INK, 0.5))
+	look.set_color("caret_color", "LineEdit", Lcd.INK)
+	var track := Lcd.box(Color(0.16, 0.19, 0.19), 2)
+	track.content_margin_top = 4
+	track.content_margin_bottom = 4
+	var filled := Lcd.box(Lcd.GLASS, 2)
+	filled.content_margin_top = 4
+	filled.content_margin_bottom = 4
+	look.set_stylebox("slider", "HSlider", track)
+	look.set_stylebox("grabber_area", "HSlider", filled)
+	look.set_stylebox("grabber_area_highlight", "HSlider", filled)
+	var sheet_one := Lcd.box(Color(0.09, 0.105, 0.11), 3, Color(0.3, 0.33, 0.34))
+	sheet_one.set_content_margin_all(8)
+	look.set_stylebox("panel", "PopupMenu", sheet_one)
+	look.set_stylebox("hover", "PopupMenu", Lcd.box(Color(0.25, 0.29, 0.27), 2))
+	return look
+
+
+func press(text: String, do: Callable, to: Node, first := false) -> Button:
+	var node := Button.new()
+	node.text = text
+	node.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	node.pressed.connect(do)
+	if first:
+		for state: String in ["normal", "hover", "pressed", "focus"]:
+			var style := Lcd.box({"normal": AMBER, "hover": AMBER.lightened(0.2), "pressed": AMBER.darkened(0.2), "focus": Color.TRANSPARENT}[state], 3, PALE if state == "focus" else Color.TRANSPARENT)
+			style.content_margin_left = 16
+			style.draw_center = state != "focus"
+			node.add_theme_stylebox_override(state, style)
+		for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			node.add_theme_color_override(state, Color(0.09, 0.05, 0.02))
+	to.add_child(node)
+	return node
+
+
+func says(text: String, to: Node, colour := Color(PALE, 0.82)) -> Label:
+	var node := label(16, colour, to)
+	node.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	node.add_theme_constant_override("line_spacing", 6)
+	node.text = text
+	return node
+
+
+func table(to: Node) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 24)
+	grid.add_theme_constant_override("v_separation", 5)
+	to.add_child(grid)
+	return grid
+
+
+func page_mission(to: Node) -> void:
+	says("One thing in this factory hides the treasure. Five locks each keep a true clue about it, and the notes on the walls tell how to open them.", to)
+	says("Tab opens the notebook, with leads and hints. Inspect a thing, and your computer works on it. Then you may claim it. Every claim costs gas, and only then you learn whether you were right.", to)
+	says("YOUR NAME ON THE MESH", to, AMBER)
 	called = LineEdit.new()
 	called.placeholder_text = "Your name"
 	called.max_length = 24
 	called.text_submitted.connect(func(text: String) -> void: name_chosen.emit(text))
 	called.focus_exited.connect(func() -> void: name_chosen.emit(called.text))
-	inside.add_child(called)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 24)
-	grid.add_theme_constant_override("v_separation", 4)
-	inside.add_child(grid)
-	var quality := OptionButton.new()
-	for each: String in ["Automatic", "Low", "Medium", "High"]:
-		quality.add_item(each)
-	quality.item_selected.connect(func(index: int) -> void: settings.put("quality", index))
-	setting(grid, "quality", "Quality", quality)
+	to.add_child(called)
+	says("LINK", to, AMBER)
+	network = says("Playing alone. Start from Basecamp to play with others.", to)
+
+
+func page_graphics(to: Node) -> void:
+	var grid := table(to)
+	setting(grid, "graphics", "Level", list("graphics", Quality.NAMES))
+	setting(grid, "limit", "Frame limit", list("limit", Quality.LIMITS))
+	says("SEPARATE SWITCHES", to, AMBER)
+	var more := table(to)
+	var size_one := slider("size", 0.3, 1.0)
+	setting(more, "size", "Sharpness", size_one)
+	for each: Array in [["edges", "Smooth edges"], ["shadow", "Shadows"], ["air", "Haze and dust"], ["plants", "Trees nearby"], ["far", "View distance"], ["shine", "Glow and mirrors"]]:
+		setting(more, each[0], each[1], list(each[0], Quality.CHOICES[each[0]]))
+	setting(more, "fullscreen", "Full screen (F11)", switch("fullscreen"))
+	setting(more, "ps1", "Old console look", switch("ps1"))
+	says("Minimal is for old computers. Sharpness changes the speed most.", to, Color(PALE, 0.6))
+
+
+func page_sound(to: Node) -> void:
+	var grid := table(to)
 	setting(grid, "volume", "Volume", slider("volume", 0.0, 1.0))
 	setting(grid, "speech", "Read chat aloud", switch("speech"))
 	setting(grid, "mouse", "Mouse speed", slider("mouse", 0.3, 2.5))
-	setting(grid, "fullscreen", "Full screen (F11)", switch("fullscreen"))
-	setting(grid, "ps1", "Old console look", switch("ps1"))
-	setting(grid, "agent", "Let my AI agent join me (MCP)", switch("agent"))
-	settings.changed.connect(show_setting)
+
+
+func page_keys(to: Node) -> void:
+	var grid := table(to)
+	for one: Array in [["W A S D", "Move"], ["SHIFT", "Run"], ["SPACE", "Jump and climb"], ["E", "Use, inspect, take, sit"], ["CLICK", "Use what is in your hand"], ["WHEEL", "Colour of the spray can"], ["Q", "Pick up or put away"], ["C", "Claim the thing you inspect"], ["G", "Wave"], ["F", "Lamp"], ["T", "Talk"], ["TAB", "Notebook"], ["ESC", "This menu"]]:
+		says(one[0], grid, AMBER).custom_minimum_size = Vector2(110, 0)
+		says(one[1], grid).custom_minimum_size = Vector2(400, 0)
+
+
+func page_agent(to: Node) -> void:
+	says("Your own AI agent can walk beside you, talk and help to look for clues. Switch this on, then give the command to your agent.", to)
+	setting(table(to), "agent", "Let my AI agent join me (MCP)", switch("agent"))
 	agent_row = HBoxContainer.new()
 	agent_row.visible = false
-	inside.add_child(agent_row)
+	to.add_child(agent_row)
 	agent_text = LineEdit.new()
 	agent_text.editable = false
 	agent_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	agent_row.add_child(agent_text)
-	var copy := Button.new()
-	copy.text = "Copy command"
-	copy.pressed.connect(func() -> void:
-		DisplayServer.clipboard_set(agent_text.text)
-		copy.text = "Copied")
-	agent_row.add_child(copy)
-	var keys := label(15, Color(PALE, 0.75), inside)
-	keys.text = "WASD move     Shift run     Space jump and climb\nE inspect     C claim     Q pick up     G wave     Left click throw     Tab notebook     F lamp     T talk     Esc menu"
-	var others := HBoxContainer.new()
-	others.add_theme_constant_override("separation", 10)
-	for pair: Array in [["Play", func() -> void: resumed.emit()], ["I am stuck", func() -> void: freed.emit()], ["Leave", func() -> void: get_tree().quit()]]:
-		var button := Button.new()
-		button.text = pair[0]
-		button.custom_minimum_size = Vector2(0, 44)
-		var main_one: bool = pair[0] == "Play"
-		for state: String in ["normal", "hover", "pressed", "focus"]:
-			var style := StyleBoxFlat.new()
-			style.set_corner_radius_all(3)
-			style.bg_color = Color(0.80, 0.42, 0.16) if main_one else Color(0.17, 0.20, 0.18)
-			if state == "hover":
-				style.bg_color = style.bg_color.lightened(0.15)
-			elif state == "pressed":
-				style.bg_color = style.bg_color.darkened(0.2)
-			elif state == "focus":
-				style.draw_center = false
-				style.set_border_width_all(2)
-				style.border_color = PALE
-			button.add_theme_stylebox_override(state, style)
-		button.add_theme_color_override("font_color", PALE)
-		button.pressed.connect(pair[1])
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		(inside if main_one else others).add_child(button)
-	inside.add_child(others)
+	var copy := press("Copy command", func() -> void: DisplayServer.clipboard_set(agent_text.text), agent_row)
+	copy.pressed.connect(func() -> void: copy.text = "Copied")
+
+
+func list(key: String, names: Array) -> OptionButton:
+	var node := OptionButton.new()
+	for each: String in names:
+		node.add_item(each)
+	node.item_selected.connect(func(index: int) -> void: chose(key, index))
+	return node
+
+
+func chose(key: String, value: Variant) -> void:
+	if key in Quality.DETAILS:
+		tuned.emit(key, value)
+	else:
+		settings.put(key, value)
+
+
+func show_graphics(now: Dictionary) -> void:
+	for key: String in now:
+		show_setting(key, now[key])
 
 
 func setting(grid: Node, key: String, text: String, control: Control) -> void:
@@ -304,14 +485,15 @@ func slider(key: String, least: float, most: float) -> HSlider:
 	node.max_value = most
 	node.step = 0.05
 	node.custom_minimum_size = Vector2(280, 24)
-	node.value_changed.connect(func(value: float) -> void: settings.put(key, value))
+	node.value_changed.connect(func(value: float) -> void: chose(key, value))
 	return node
 
 
-func switch(key: String) -> CheckButton:
-	var node := CheckButton.new()
-	node.alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	node.toggled.connect(func(on: bool) -> void: settings.put(key, on))
+func switch(key: String) -> OptionButton:
+	var node := OptionButton.new()
+	node.add_item("Off")
+	node.add_item("On")
+	node.item_selected.connect(func(index: int) -> void: settings.put(key, index == 1))
 	return node
 
 
@@ -320,7 +502,7 @@ func show_setting(key: String, value: Variant) -> void:
 		return
 	var control: Control = controls[key]
 	if control is OptionButton:
-		control.select(value)
+		control.select(int(value))
 	elif control is HSlider:
 		control.set_value_no_signal(value)
 	else:
@@ -406,13 +588,15 @@ func _process(delta: float) -> void:
 	toast_left = maxf(0.0, toast_left - delta)
 	toast.modulate.a = clampf(toast_left, 0.0, 1.0)
 	dot.visible = not busy() and not paper.visible
+	keys.visible = prompt.text != "" and not busy()
+	keys.tell({"text": prompt.text})
+	keys.size.x = keys.wide
+	keys.position = Vector2((get_viewport().get_visible_rect().size.x - keys.wide) / 2.0, get_viewport().get_visible_rect().size.y - 104.0)
 
 
 func busy() -> bool:
 	return menu.visible or notebook.visible or entry.visible
 
 
-func turn_compass(yaw: float, place: String) -> void:
-	var names := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
-	var at := roundi(fposmod(-rad_to_deg(yaw), 360.0) / 45.0)
-	compass.text = "%s   ·   [%s]   ·   %s\n%s" % [names[(at + 7) % 8], names[at % 8], names[(at + 1) % 8], place.left(1).to_upper() + place.substr(1)]
+func turn_compass(yaw: float, place: String, unread: int) -> void:
+	compass.tell({"yaw": snappedf(fposmod(-rad_to_deg(yaw), 360.0), 0.5), "place": place, "unread": unread})

@@ -8,6 +8,8 @@ const BLOCK := 28.0
 const NEAR := 52.0
 const KINDS := 4
 
+var crowds: Array[MultiMeshInstance3D] = []
+
 var main_look: Look
 var site: Array
 var random := RandomNumberGenerator.new()
@@ -335,6 +337,16 @@ func plant_trees() -> void:
 		crowd(plain[block.z], lots[block], 0.0, NEAR)
 
 
+func thin(plants: int, far: float) -> void:
+	for node: MultiMeshInstance3D in crowds:
+		var near: float = [16.0, 34.0, NEAR][plants]
+		if node.get_meta("plain"):
+			node.visibility_range_begin = near
+			node.visibility_range_end = far
+		else:
+			node.visibility_range_end = near
+
+
 func crowd(mesh: Mesh, places: Array, far: float, near := 0.0) -> void:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
@@ -347,6 +359,8 @@ func crowd(mesh: Mesh, places: Array, far: float, near := 0.0) -> void:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.visibility_range_end = far
 	node.visibility_range_begin = near
+	node.set_meta("plain", near > 0.0)
+	crowds.append(node)
 	add_child(node)
 
 

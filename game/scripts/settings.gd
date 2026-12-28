@@ -5,7 +5,7 @@ const FILE := "user://settings.cfg"
 
 signal changed(key: String, value: Variant)
 
-var values := {"volume": 0.8, "mouse": 1.0, "quality": 1, "ps1": false, "fullscreen": false, "speech": true, "agent": false, "woman": false}
+var values := {"volume": 0.8, "mouse": 1.0, "graphics": 2, "size": 0.65, "edges": 1, "shadow": 1, "air": 1, "plants": 1, "far": 1, "shine": 0, "limit": 0, "ps1": false, "fullscreen": false, "speech": true, "agent": false, "woman": false}
 var saved := true
 
 
@@ -16,6 +16,9 @@ func _init(persistent: bool) -> void:
 	var file := ConfigFile.new()
 	if file.load(FILE) != OK:
 		return
+	var before: Variant = file.get_value("game", "quality", null)
+	if before is int and before != 1:
+		values.graphics = 0 if before == 0 else clampi(before + 1, 1, 4)
 	for key: String in values:
 		var value: Variant = file.get_value("game", key, values[key])
 		if typeof(value) == typeof(values[key]):

@@ -9,6 +9,9 @@
 | Bell, pigeons and chime in `game/sounds` (`bell`, `flap*`, `feat`) | synthesised by `tools/glass_sounds.py` | made for this project |
 | People `game/people/man.scn`, `woman.scn` | Low Poly Male And Female Models by The-Wild-Dodo, https://damindudesilva1gmailcom.itch.io/low-poly-male-and-female-models-free-low-poly-3d-model, converted by `tools/people.gd` | CC0 1.0 |
 | Movements `game/world/mixamo.bin`: standing, walks, run, ladder, kick, wave, dance, throw, sword slash | Adobe Mixamo, https://www.mixamo.com | Adobe terms: free inside a game, never as separate files. Part of the built game, not of the public source; without it the free movements are used |
+| Font `game/fonts/departure.otf` | Departure Mono 1.500 by Helena Zhang, https://departuremono.com | SIL OFL 1.1, `departure-license.txt` |
+| Font `game/fonts/dseg7.ttf` | DSEG 0.46 by keshikan, https://github.com/keshikan/DSEG | SIL OFL 1.1, `dseg-license.txt` |
+| Font `game/fonts/courier.ttf` | Courier Prime, https://github.com/quoteunquoteapps/CourierPrime | SIL OFL 1.1, `courier-license.txt` |
 | Movements `game/world/moves.bin` | Universal Animation Library 1 and 2 (Standard) by Quaternius, https://quaternius.itch.io, converted by `tools/moves.gd` | CC0 1.0 |
 | Icon `tools/mac/icon.icns` | Godot Engine 4.8 export template, https://godotengine.org | MIT for the engine, CC-BY 4.0 for the logo by Andrea Calabró |
 | Sea and sand in `game/sounds` (`sea`, `sand*`, `rock_sand*`) | synthesised for this project | made for this project |
