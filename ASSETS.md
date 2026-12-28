@@ -26,5 +26,13 @@
 | Natural voice: Kokoro 82M v1.0, voices Heart, Emma and George, with its word list | https://huggingface.co/hexgrad/Kokoro-82M, converted by sherpa-onnx, fetched by `flake.nix` | Apache 2.0 |
 | Speech engine sherpa-onnx 2.0.4 with ONNX Runtime | https://github.com/k2-fsa/sherpa-onnx | Apache 2.0, MIT |
 | Godot 4.8 | https://godotengine.org | MIT |
+| Hand lettering `game/world/hand.json` | drawn for this project, stroke by stroke | made for this project |
+| Title `game/logo.png`, `app/src/qml/logo.png` | made by the project owner with an image model on Venice, https://venice.ai, cut out by `tools/logo.py` | made for this project |
+| Loading picture `game/splash.png` | a view of the game with the title, made by `tools/splash.py` | made for this project |
+| Baked shapes `game/world/shapes.bin` | cut from `game/world/world.glb` by `--run=bake` | made for this project |
+| Tunnel shape, baked light and paths in `game/tunnel` | made by `tools/under.py` and `tools/under_light.py` from `plan.json`, props and paths by `--run=survey` | made for this project |
+| Rods, beam, furballs, radio tunes, booth, whistle and the other toys in `game/sounds` (`rod_*`, `beam`, `purr`, `squeak`, `keys`, `grind`, `lever`, `hatch`, `animal`, `blip_*`, `coin`, `booth`, `ball`, `whistle`, `phone`, `cart`, `crystal`, `answer`, `rocket`, `boom`, `coo`, `seeds`, `splash*`, `tune*`) | synthesised by `tools/toy_sounds.py`, tunes composed there | made for this project |
+| Voices of rev2: all English voices of Kokoro 82M v1.0 | fetched by `tools/voice2.sh`, not in the repository | Apache 2.0 |
+| Street plan of the near bank of the town, `art/plans/osm/porto.json`: Ribeira, Se and Miragaia, Porto, Portugal, queried 2026-12-26 | (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright, fetched by `art/plans/streets.py` through the Overpass API | ODbL 1.0 |
 
 Reference photos guided the look. They are not used in the game and are not in the public repository.
