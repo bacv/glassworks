@@ -776,16 +776,16 @@ func frozen() -> void:
 	Toys.box(room, at + Vector3(0, 1.0, 0.0), Vector3(1.12, 2.08, 0.1), main.toys.paint(Color(0.10, 0.10, 0.11)))
 	for i in 4:
 		Toys.box(room, at + Vector3(0.52, 0.7 + i * 0.16, 0.055), Vector3(0.05, 0.08, 0.02), main.toys.glow([Color(1.0, 0.3, 0.2), Color(0.4, 1.0, 0.5)][i % 2], 1.3))
-	var body := Body.new(Color.WHITE)
+	var body := Body.new({"wears": ["Hair"]})
 	body.position = at + Vector3(0, 0.12, 0.13)
 	room.add_child(body)
-	for called: String in body.parts:
-		body.parts[called].material_override = metal
+	body.figure.coat(metal)
 	body.parts["UpperArmL"].rotation = Vector3(-1.0, 0, 0.35)
 	body.parts["UpperArmR"].rotation = Vector3(-0.8, 0, -0.35)
 	body.parts["ForeArmL"].rotation = Vector3(-0.7, 0, 0)
 	body.parts["ForeArmR"].rotation = Vector3(-0.9, 0, 0)
 	body.parts["Head"].rotation = Vector3(0.05, 0.15, 0)
+	body.hold()
 	paper(Vector3(0.95, 1.3, 0.04), 0.0, "Glazed smuggler, 1983. Collector's item. Property of a very large customer. Do not thaw.")
 	main.toys.spot(room.to_global(Vector3(0, 1.4, 0.1)), "Knock on it", func() -> void:
 		main.ears.knock("metal", room.to_global(Vector3(0, 1.4, 0.2)), 5.0)

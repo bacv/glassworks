@@ -239,7 +239,7 @@ func _ready() -> void:
 	clock("ready")
 	first_picture()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "clues", "fetch"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "blend", "clues", "fetch"]:
 		if DisplayServer.get_name() == "headless":
 			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
@@ -280,7 +280,7 @@ func on_setting(key: String, value: Variant) -> void:
 		"agent":
 			open_door(value)
 		"woman":
-			dress(player.body, settings.values.woman)
+			dress(player.body, me, settings.values.woman)
 			replay.dress()
 		"mouse":
 			player.turning = value
@@ -293,9 +293,11 @@ func on_setting(key: String, value: Variant) -> void:
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if value else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
-func dress(body: Body, woman: bool) -> void:
-	if woman != (body.jiggle != null):
-		body.wear(woman)
+func dress(body: Body, id: String, woman: bool) -> void:
+	var look := Figure.look(id, woman)
+	if look != body.get_meta("look", {}):
+		body.set_meta("look", look)
+		body.wear(look)
 
 
 func open_door(on: bool) -> void:
@@ -480,6 +482,7 @@ func on_message(message: Dictionary) -> void:
 		"welcome":
 			hunt.hear(message)
 			me = String(message.get("me", me))
+			dress(player.body, me, settings.values.woman)
 			for id: String in hunt.results:
 				if hunt.results[id] == "treasure":
 					show_treasure(hunt.by_id[id], false)
@@ -622,7 +625,7 @@ func tell(delta: float) -> void:
 	var extra: Array = stones.news + (mate.share() if mate else [])
 	stones.news = []
 	link.tell([snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), snappedf(player.body.rotation.y, 0.01),
-		Crew.STATES.find(player.shown), snappedf(Vector2(player.velocity.x, player.velocity.z).length(), 0.1)], extra, crew.get("feed"))
+		Crew.STATES.find(player.shown if player.shown != "mantle" else "climb"), snappedf(Vector2(player.velocity.x, player.velocity.z).length(), 0.1)], extra, crew.get("feed"))
 
 
 func _process(delta: float) -> void:

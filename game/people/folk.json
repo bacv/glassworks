@@ -30,8 +30,19 @@
    "Still here? Good. The fire likes company.",
    "Take a spray can if you want. A wall with a name on it is a wall somebody cares about."
   ],
-  "tint": "ffe2c8",
-  "place": "at the camp"
+  "place": "at the camp",
+  "look": {
+   "woman": true,
+   "wears": [
+    "ShortHair_2"
+   ],
+   "dyes": {
+    "shirt": "8a5a3c",
+    "trousers": "3b322a",
+    "hair": "7a6a58",
+    "skin": "c4967a"
+   }
+  }
  },
  {
   "id": "sefa",
@@ -48,7 +59,6 @@
    8.9
   ],
   "state": "sit",
-  "tint": "d5e4ff",
   "place": "in the dunes",
   "lines": [
    "Morning. Hold this mast a second. There. Three bars of nothing, and one neighbour.",
@@ -64,7 +74,21 @@
   "after": [
    "Three bars of nothing, and one neighbour. A good day.",
    "If you find a bottle on the beach, look inside first. Then you may throw it."
-  ]
+  ],
+  "look": {
+   "woman": true,
+   "wears": [
+    "Hat",
+    "ShortHair_1"
+   ],
+   "dyes": {
+    "shirt": "3d4f78",
+    "trousers": "45433e",
+    "hair": "1c1412",
+    "skin": "9a6a4c",
+    "trim": "8f8a7e"
+   }
+  }
  },
  {
   "id": "mg",
@@ -81,7 +105,6 @@
    -146.0
   ],
   "state": "lounge",
-  "tint": "ffffff",
   "place": "on the beach",
   "lines": [
    "Sit down, the sand is warm. You see those two dots far out there? Please don't wave. They'll stop to discuss it.",
@@ -95,6 +118,20 @@
   "after": [
    "Still swimming. The waves bring them back as fast as they go. Nobody has told them.",
    "You can't play UNO alone. I tried. I had one card left and nobody to shout at."
-  ]
+  ],
+  "look": {
+   "wears": [
+    "Hair",
+    "Moustache",
+    "Beard"
+   ],
+   "dyes": {
+    "shirt": "5b7d8c",
+    "trousers": "2f3c55",
+    "hair": "0b0a0a",
+    "skin": "b98a6c",
+    "leather": "6a4a30"
+   }
+  }
  }
 ]

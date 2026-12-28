@@ -291,7 +291,7 @@ func build_hood() -> void:
 	hood.rotation.y = -PI / 2.0
 	hood.visible = false
 	add_child(hood)
-	var body := Body.new(Color(0.08, 0.08, 0.09))
+	var body := Body.new({"wears": [], "dyes": {"skin": "141416", "shirt": "141416", "trousers": "101012", "leather": "0c0c0d", "hair": "0c0c0d"}})
 	hood.add_child(body)
 	Toys.ball(hood, Vector3(0, 1.62, -0.03), Vector3(0.34, 0.40, 0.36), main.toys.paint(Color(0.03, 0.03, 0.035)))
 	Toys.ball(hood, Vector3(0, 1.60, 0.10), Vector3(0.21, 0.27, 0.16), main.toys.paint(Color(0.005, 0.005, 0.005)))

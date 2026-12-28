@@ -52,7 +52,7 @@ var ready_to_walk := false
 func _ready() -> void:
 	if FileAccess.file_exists(NAME):
 		called = FileAccess.get_file_as_string(NAME).strip_edges().left(16)
-	body = Body.new(Color(0.45, 0.85, 0.95))
+	body = Body.new(Figure.look(main.me + "+"))
 	add_child(body)
 	tag = Label3D.new()
 	tag.text = called

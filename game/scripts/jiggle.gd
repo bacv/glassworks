@@ -43,7 +43,7 @@ func argument(key: String, fallback := "") -> String:
 
 func _ready() -> void:
 	Look.bind_globals()
-	body = Body.new(Color.WHITE, argument("body", "woman") == "woman")
+	body = Body.new({"woman": argument("body", "woman") == "woman"})
 	add_child(body)
 	restart()
 	if body.jiggle:

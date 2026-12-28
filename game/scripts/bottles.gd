@@ -457,7 +457,7 @@ func throw_held() -> void:
 	main.player.body.rotation.y = atan2(ahead.x, ahead.z)
 	var way := goal - from
 	var speed := way.normalized() * SPEED + Vector3(0, 4.9 * minf(way.length() / SPEED, 1.2), 0)
-	main.player.body.gesture("throw", 2.6)
+	main.player.body.gesture("throw", 1.6)
 	launch(id, from, speed, true)
 
 

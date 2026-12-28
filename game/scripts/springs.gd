@@ -7,7 +7,6 @@ const SPRINGS := {
 	"RearL": {"part": "Pelvis", "centre": Vector3(0.086, -0.070, -0.082), "radius": Vector3(0.160, 0.180, 0.180), "out": Vector3(0.15, 0.0, -1.0), "pace": 19.5, "loose": 0.19},
 	"RearR": {"part": "Pelvis", "centre": Vector3(-0.086, -0.070, -0.082), "radius": Vector3(0.160, 0.180, 0.180), "out": Vector3(-0.15, 0.0, -1.0), "pace": 18.6, "loose": 0.19},
 }
-const GATES := {"Torso": Vector3(0.02, 0.10, 1.0), "Pelvis": Vector3(-0.01, 0.075, -1.0)}
 const TAIL: Array[Vector3] = [Vector3(0, 0.212, -0.098), Vector3(0, 0.222, -0.140), Vector3(0, 0.185, -0.180), Vector3(0, 0.120, -0.196), Vector3(0, 0.045, -0.200), Vector3(0, -0.030, -0.198), Vector3(0, -0.105, -0.192), Vector3(0, -0.175, -0.182)]
 const GRAVITY := Vector3(0, -9.8, 0)
 const RATE := 240.0
@@ -15,12 +14,11 @@ const LONGEST := 0.1
 const HARDEST := 160.0
 const FARTHEST := 0.130
 const EXTREME := 3.5
-const USUAL := 1.2
+const USUAL := 0.9
 
 @export_range(0.0, 6.0, 0.1) var strength := USUAL
 
 var parts := {}
-var skins := {}
 var springs := {}
 var nodes: Array[Vector3] = []
 var speeds: Array[Vector3] = []
@@ -36,24 +34,10 @@ static func limit(amount: float) -> float:
 	return FARTHEST * tanh(maxf(amount, 0.0) * 0.25)
 
 
-func _init(body_parts: Dictionary, materials: Dictionary) -> void:
+func _init(body_parts: Dictionary) -> void:
 	parts = body_parts
-	skins = materials
 	for called: String in SPRINGS:
 		springs[called] = {"off": Vector3.ZERO, "speed": Vector3.ZERO, "flat": 0.0, "flat_speed": 0.0, "at": Vector3.ZERO, "was": Vector3.ZERO, "local": Vector3.ZERO}
-	for part: String in ["Torso", "Pelvis", "ThighL", "ThighR"]:
-		var one: Array = SPRINGS.values().filter(func(s: Dictionary) -> bool: return s.part == home(part))
-		skins[part].set_shader_parameter("blobs", 2)
-		skins[part].set_shader_parameter("centre", PackedVector3Array(one.map(func(s: Dictionary) -> Vector3: return s.centre)))
-		skins[part].set_shader_parameter("radius", PackedVector3Array(one.map(func(s: Dictionary) -> Vector3: return s.radius)))
-		skins[part].set_shader_parameter("gate", GATES[home(part)])
-	skins["Head"].set_shader_parameter("links", TAIL.size())
-	for part: String in parts:
-		parts[part].extra_cull_margin = 0.5
-
-
-static func home(part: String) -> String:
-	return "Pelvis" if part.begins_with("Thigh") else part
 
 
 func reset() -> void:
@@ -97,7 +81,6 @@ func step(delta: float, seated := false) -> void:
 	for called: String in springs:
 		wobble(called, delta, time / count, count, begun, seated)
 	sway(head, delta, time / count, count, begun)
-	show_all()
 
 
 func wobble(called: String, delta: float, h: float, count: int, begun: bool, seated: bool) -> void:
@@ -240,16 +223,3 @@ func links() -> Array[Transform3D]:
 		var turned := (back * turns[i].slerp(turns[mini(i + 1, TAIL.size() - 1)], 0.5)).normalized()
 		out.append(Transform3D(Basis(turned), inside * nodes[i]) * Transform3D(Basis(), -TAIL[i]))
 	return out
-
-
-func show_all() -> void:
-	var bust := [shape("BustL"), shape("BustR")]
-	var rear := [shape("RearL"), shape("RearR")]
-	skins["Torso"].set_shader_parameter("moved", bust)
-	skins["Pelvis"].set_shader_parameter("moved", rear)
-	for part: String in ["ThighL", "ThighR"]:
-		var to: Transform3D = parts[part].transform
-		skins[part].set_shader_parameter("moved", rear)
-		skins[part].set_shader_parameter("to_frame", to)
-		skins[part].set_shader_parameter("from_frame", to.affine_inverse())
-	skins["Head"].set_shader_parameter("chain", links())

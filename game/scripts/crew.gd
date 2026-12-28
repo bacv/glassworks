@@ -1,7 +1,6 @@
 class_name Crew
 extends Node3D
 
-const TINTS := [Color(0.95, 0.60, 0.45), Color(0.50, 0.75, 0.95), Color(0.65, 0.90, 0.55), Color(0.95, 0.85, 0.45), Color(0.80, 0.62, 0.95), Color(0.95, 0.95, 0.95)]
 const STATES := ["ground", "air", "climb", "inspect", "sit", "paint", "kick", "dance"]
 const LIMIT := 32
 const SILENCE := 16.0
@@ -139,7 +138,7 @@ func others(id: String, extra: Variant) -> void:
 
 
 func welcome(id: String, called: String) -> Dictionary:
-	var body := Body.new(TINTS[absi(hash(id)) % TINTS.size()])
+	var body := Body.new(Figure.look(id))
 	add_child(body)
 	var tag := Label3D.new()
 	tag.text = called

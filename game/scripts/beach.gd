@@ -10,34 +10,11 @@ var swimmers: Array[Dictionary] = []
 var time := 0.0
 
 
-static func undress(body: Body, shorts: Color, hair: Color, model := "actor_bare") -> void:
-	var bare: Node3D = load("res://world/%s.glb" % model).instantiate()
-	for from: MeshInstance3D in bare.find_children("*", "MeshInstance3D", true, false):
-		var arrays := from.mesh.surface_get_arrays(0)
-		var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-		for i in colours.size():
-			if colours[i].b > 0.9:
-				colours[i] = shorts
-			elif colours[i].g > 0.9:
-				colours[i] = hair
-		arrays[Mesh.ARRAY_COLOR] = colours
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		var node: MeshInstance3D = body.parts[String(from.name)]
-		node.mesh = mesh
-		if String(from.name).begins_with("UpperArm"):
-			node.position = from.position
-		(node.material_override as ShaderMaterial).set_shader_parameter("cloth", 0.0)
-	bare.free()
-
-
 func settle(form: Body) -> void:
-	var shorts := Color(0.02, 0.10, 0.27)
-	undress(form, shorts, Color(0.012, 0.011, 0.013), "actor_mg")
 	towel(form.parts["Torso"])
 	for x: float in [-0.036, 0.036]:
-		Toys.box(form.parts["Head"], Vector3(x, 0.128, 0.106), Vector3(0.052, 0.034, 0.012), main.toys.paint(Color(0.015, 0.015, 0.02)))
-	Toys.box(form.parts["Head"], Vector3(0, 0.138, 0.106), Vector3(0.12, 0.008, 0.01), main.toys.paint(Color(0.015, 0.015, 0.02)))
+		Toys.box(form.parts["Head"], Vector3(x, 0.080, 0.122), Vector3(0.054, 0.034, 0.012), main.toys.paint(Color(0.015, 0.015, 0.02)))
+	Toys.box(form.parts["Head"], Vector3(0, 0.091, 0.122), Vector3(0.13, 0.008, 0.01), main.toys.paint(Color(0.015, 0.015, 0.02)))
 	cards(form)
 
 
@@ -96,10 +73,9 @@ func cards(form: Body) -> void:
 
 func swim() -> void:
 	for i in 2:
-		var body := Body.new(Color.WHITE)
+		var skin: String = ["b98a6c", "a87a5c"][i]
+		var body := Body.new({"wears": [], "dyes": {"skin": skin, "shirt": skin, "trousers": ["7a2420", "24583a"][i], "leather": skin}})
 		add_child(body)
-		var shorts: Color = [Color(0.55, 0.08, 0.06), Color(0.08, 0.30, 0.12)][i]
-		undress(body, shorts, Color(0.03, 0.025, 0.02))
 		Toys.ball(body.parts["Head"], Vector3(0, 0.175, -0.012), Vector3(0.21, 0.24, 0.24), main.toys.paint([Color(0.95, 0.75, 0.08), Color(0.92, 0.18, 0.08)][i]))
 		var spray: Array[CPUParticles3D] = []
 		for k in 3:
@@ -154,6 +130,7 @@ func _process(delta: float) -> void:
 		pose.ThighR.rotation.x = -kick if i == 0 else kick
 		pose.ShinL.rotation.x = 0.25 + maxf(0.0, -kick)
 		pose.ShinR.rotation.x = 0.25 + maxf(0.0, kick if i == 0 else -kick)
+		body.hold("air")
 		for k in 3:
 			var foam: CPUParticles3D = swimmers[i].spray[k]
 			foam.position = place * Vector3(1, 0, 1) + [Vector3(-0.35, 0.05, -1.9), Vector3(0.35, 0.05, -1.9), Vector3(0, 0.05, 0.0)][k]

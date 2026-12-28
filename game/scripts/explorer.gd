@@ -106,10 +106,7 @@ func _process(delta: float) -> void:
 
 
 func arrive() -> void:
-	form = Body.new(Color("fff1e6"), true)
-	for part: MeshInstance3D in form.parts.values():
-		part.material_override.set_shader_parameter("shirt", Vector3(0.10, 0.52, 0.55))
-		part.material_override.set_shader_parameter("trousers", Vector3(1.5, 1.05, 0.75))
+	form = Body.new({"woman": true, "wears": ["ShortHair_1"], "dyes": {"shirt": "2f7f82", "trousers": "6b543c", "hair": "3a2214", "skin": "c4967a", "leather": "3a261a"}})
 	add_child(form)
 	mouth = Node3D.new()
 	form.add_child(mouth)
@@ -120,13 +117,13 @@ func arrive() -> void:
 	braid = []
 	for i in 6:
 		var joint := Node3D.new()
-		joint.position = Vector3(0, 0.13, -0.125) if i == 0 else Vector3(0, -0.085, 0)
+		joint.position = Vector3(0, 0.07, -0.098) if i == 0 else Vector3(0, -0.085, 0)
 		from.add_child(joint)
 		Toys.ball(joint, Vector3(0, -0.04, 0), Vector3(0.066 - i * 0.006, 0.105, 0.066 - i * 0.006), hair)
 		braid.append(joint)
 		from = joint
-	Toys.box(form.parts["Torso"], Vector3(0, 0.27, -0.17), Vector3(0.24, 0.28, 0.12), canvas)
-	Toys.box(form.parts["Torso"], Vector3(0, 0.40, -0.18), Vector3(0.26, 0.05, 0.14), leather)
+	Toys.box(form.parts["Torso"], Vector3(0, 0.27, -0.145), Vector3(0.24, 0.28, 0.12), canvas)
+	Toys.box(form.parts["Torso"], Vector3(0, 0.40, -0.155), Vector3(0.26, 0.05, 0.14), leather)
 	for part: String in ["ThighL", "ThighR"]:
 		var out := 0.095 if part == "ThighL" else -0.095
 		Toys.box(form.parts[part], Vector3(out, -0.16, 0), Vector3(0.035, 0.17, 0.09), leather)

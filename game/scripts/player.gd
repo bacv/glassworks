@@ -146,7 +146,7 @@ func _physics_process(delta: float) -> void:
 		_:
 			walk(delta)
 	var speed := Vector2(velocity.x, velocity.z).length()
-	shown = "climb" if state in ["mantle", "ladder"] else ("air" if not grounded and coyote > 0.12 else "ground")
+	shown = {"mantle": "mantle", "ladder": "climb"}[state] if state in ["mantle", "ladder"] else ("air" if not grounded and coyote > 0.12 else "ground")
 	kicked -= delta
 	if state == "sit":
 		shown = "sit"

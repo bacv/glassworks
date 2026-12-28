@@ -18,7 +18,7 @@ func _ready() -> void:
 func add(one: Dictionary) -> void:
 	var at := Vector3(one.at[0], one.at[1], one.at[2])
 	var to := Vector3(one.looks_at[0], one.looks_at[1], one.looks_at[2]) - at
-	var form := Body.new(Color(one.tint))
+	var form := Body.new(one.look)
 	form.position = at
 	form.rotation.y = atan2(to.x, to.z)
 	add_child(form)

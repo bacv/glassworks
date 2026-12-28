@@ -10,6 +10,8 @@ const CHAIN := {
 const TIPS := {"UpperArm": "LowerArm", "LowerArm": "Hand", "UpperLeg": "LowerLeg", "LowerLeg": "Foot"}
 const SWAY := {"walk": 1.7, "stroll": 1.7, "jog": 1.35, "idle": 1.3}
 const STANDS := ["stroll", "crouch", "arms", "reach", "push", "sword", "slash_b", "nod", "shake", "lamp", "hit", "idle", "walk", "jog", "run", "land", "pick_up", "throw", "drink", "talk", "carry", "spray", "wave", "kick", "dance", "slash"]
+const KEEP := ["idle", "walk", "stroll", "jog", "run", "fall", "land", "sit", "chat", "talk", "kneel", "dance", "ladder", "mantle", "kick", "wave", "throw", "reach", "sword", "slash", "slash_b"]
+const MIRROR := ["wave"]
 const HIP := {"m": 0.09, "f": 0.098}
 
 var up := {}
@@ -33,6 +35,8 @@ func _init() -> void:
 		var library: AnimationLibrary = load("res://assets/anim/%s.res" % body)
 		out[body] = {}
 		for called in library.get_animation_list():
+			if String(called) not in KEEP or (OS.get_cmdline_user_args().size() > 1 and not library.get_animation(called).get_meta("mixamo", false)):
+				continue
 			out[body][String(called)] = convert_clip(library.get_animation(called), String(called), body)
 	var file := FileAccess.open_compressed(OS.get_cmdline_user_args()[0], FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	file.store_var(out)
@@ -53,12 +57,19 @@ func convert_clip(clip: Animation, called: String, body: String) -> Dictionary:
 	var parts := {}
 	var offs := PackedVector3Array()
 	var lowest := INF
+	var face := Quaternion.IDENTITY
 	for i in count:
 		var time := minf(clip.length * i / (count - 1), clip.length)
 		var world := {}
 		for bone: String in up:
 			var turn: Quaternion = clip.rotation_track_interpolate(tracks[bone], time) if tracks.has(bone) else Quaternion.IDENTITY
-			world[bone] = (world[up[bone]] if up[bone] else Quaternion.IDENTITY) * turn
+			world[bone] = (world[up[bone]] if up[bone] else face) * turn
+		if i == 0 and called == "ladder":
+			var ahead: Vector3 = world.Hips * Vector3.BACK
+			face = Quaternion(Vector3.UP, -atan2(ahead.x, ahead.z))
+			print("TURN %s %.2f" % [called, rad_to_deg(face.get_angle())])
+			for bone: String in world:
+				world[bone] = face * world[bone]
 		if body == "f" and SWAY.has(called):
 			world.Hips = Quaternion.IDENTITY.slerp(world.Hips, SWAY[called]).normalized()
 		var aimed := {}
@@ -75,13 +86,21 @@ func convert_clip(clip: Animation, called: String, body: String) -> Dictionary:
 				if above:
 					from = aimed[above if above in ["Hips", "Chest"] else side + above]
 				parts[name].append((from.inverse() * aimed[side + CHAIN[part][1]]).normalized())
-		var off: Vector3 = (clip.position_track_interpolate(hips, time) - rests.Hips) * 0.94 / rests.Hips.y
+		var off: Vector3 = face * (clip.position_track_interpolate(hips, time) - rests.Hips) * 0.94 / rests.Hips.y
 		offs.append(off)
 		for side: String in ["Left", "Right"]:
 			var x: float = HIP[body] * (1.0 if side == "Left" else -1.0)
 			var ankle: Vector3 = Vector3(0, 0.94, 0) + off + aimed.Hips * Vector3(x, -0.05, 0) + aimed[side + "UpperLeg"] * Vector3(0, -0.42, 0) + aimed[side + "LowerLeg"] * Vector3(0, -0.40, 0)
 			var sole := minf((ankle + world[side + "Foot"] * Vector3(0, -0.07, 0.15)).y, (ankle + world[side + "Foot"] * Vector3(0, -0.07, -0.05)).y)
 			lowest = minf(lowest, sole)
+	if called == "kick":
+		parts.ThighR = parts.ThighR.map(func(q: Quaternion) -> Quaternion: return Quaternion.IDENTITY.slerp(q, 1.3).normalized())
+	if called in MIRROR:
+		var other := {}
+		for part: String in parts:
+			var twin := part.trim_suffix("L") + "R" if part.ends_with("L") else (part.trim_suffix("R") + "L" if part.ends_with("R") else part)
+			other[twin] = parts[part].map(func(q: Quaternion) -> Quaternion: return Quaternion(q.x, -q.y, -q.z, q.w))
+		parts = other
 	var middle := Vector3.ZERO
 	for off in offs:
 		middle += off / count

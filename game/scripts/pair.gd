@@ -118,7 +118,7 @@ func late() -> void:
 	check("but has to read the paper alone", not main.locks.has_clue("clock"), main.hunt.read)
 	check("the sheet lies in the open clock", main.locks.nodes.clock.get_node("sheet").visible, "")
 	check("sees the rod", await until(func() -> bool: return main.rods.carried.size() == 1, 20.0), main.rods.carried.size())
-	check("sees it swing", await until(func() -> bool: return other().body.slashing > 0.0, 20.0), other().body.slashing)
+	check("sees it swing", await until(func() -> bool: return other().body.moves.gesture.begins_with("slash"), 20.0), other().body.moves.gesture)
 	check("hears the radio", await until(func() -> bool: return main.toys.value("radio") == 2, 20.0), main.toys.value("radio"))
 	check("sees the dance", await until(func() -> bool: return other().get("from", {}).get("state", "") == "dance", 20.0), other().get("from"))
 	check("sees the other in the tunnel", await until(func() -> bool: return Under.below(other().body.global_position), 20.0), other().body.global_position)

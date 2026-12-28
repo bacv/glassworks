@@ -2,8 +2,10 @@ class_name Moves
 extends RefCounted
 
 const FILE := "res://world/moves.bin"
+const MORE := "res://world/mixamo.bin"
 const GAITS := ["idle", "walk", "jog", "run"]
-const STATES := {"air": "fall", "sit": "sit", "inspect": "kneel"}
+const STATES := {"air": "fall", "sit": "sit", "inspect": "kneel", "climb": "ladder", "kick": ""}
+const ARM := ["UpperArmL", "ForeArmL", "HandL"]
 const UPPER := ["Torso", "Head", "UpperArmL", "UpperArmR", "ForeArmL", "ForeArmR", "HandL", "HandR"]
 const LONG := 1.35
 const LEGS := ["ThighL", "ThighR"]
@@ -21,10 +23,12 @@ var hip := 0.09
 var stride_of := "walk"
 var gesture := ""
 var gesture_at := 0.0
+var gesture_from := 0.0
 var gesture_pace := 1.0
 var whole := false
-var hold := ""
-var held := 0.0
+var holds := {}
+var cuts := 0
+var legs := 1.0
 var was := ""
 var fallen := 0.0
 
@@ -32,6 +36,10 @@ var fallen := 0.0
 static func open() -> void:
 	if all.is_empty() and FileAccess.file_exists(FILE):
 		all = FileAccess.open_compressed(FILE, FileAccess.READ, FileAccess.COMPRESSION_ZSTD).get_var()
+		if FileAccess.file_exists(MORE):
+			var more: Dictionary = FileAccess.open_compressed(MORE, FileAccess.READ, FileAccess.COMPRESSION_ZSTD).get_var()
+			for body: String in more:
+				all[body].merge(more[body], true)
 
 
 func _init(woman: bool) -> void:
@@ -61,21 +69,28 @@ func gait(speed: float) -> Dictionary:
 	return {"idle": 1.0 - moving, stride_of: moving * (1.0 - fast), "jog": moving * fast * (1.0 - sprint), "run": moving * fast * sprint}
 
 
-func do(called: String, pace := 1.0, with_legs := false) -> void:
+func do(called: String, pace := 1.0, with_legs := false, from := 0.0) -> void:
 	if clips.has(called):
+		cuts += 1
 		gesture = called
-		gesture_at = 0.0
+		gesture_at = from
+		gesture_from = from
 		gesture_pace = pace
 		whole = with_legs
 
 
-func keep(called: String, delta: float) -> void:
-	if called:
-		hold = called
-	held = move_toward(held, 1.0 if called else 0.0, delta * 6.0)
+func keep(wanted: Array, delta: float) -> void:
+	for called: String in wanted:
+		if not holds.has(called):
+			holds[called] = 0.0
+			times[called] = 0.0
+	for called: String in holds.keys():
+		holds[called] = move_toward(holds[called], 1.0 if called in wanted else 0.0, delta * 4.5)
+		if holds[called] <= 0.0:
+			holds.erase(called)
 
 
-func play(state: String, speed: float, delta: float) -> Array:
+func play(state: String, speed: float, delta: float, rise := 0.0) -> Array:
 	var goal := {}
 	var called_for: String = STATES.get(state, state)
 	if clips.has(called_for) and called_for not in GAITS:
@@ -90,6 +105,8 @@ func play(state: String, speed: float, delta: float) -> Array:
 	was = state
 	if state != now:
 		now = state
+		if state == "kick":
+			do("kick", 1.0, true)
 		for called: String in goal:
 			if called not in GAITS and called != stride_of and weights.get(called, 0.0) < 0.01:
 				times[called] = 0.0
@@ -109,7 +126,7 @@ func play(state: String, speed: float, delta: float) -> Array:
 	var moving := 0.0
 	for called: String in [stride_of, "jog", "run"]:
 		var w: float = weights.get(called, 0.0)
-		stride += w * clips[called].pace * clips[called].length * (stretch if called == stride_of else 1.0)
+		stride += w * clips[called].pace * clips[called].length * (stretch if called == stride_of else 1.0) * legs
 		moving += w
 	if moving > 0.01:
 		step = fposmod(step + delta * maxf(speed, 0.3) / (stride / moving), 1.0)
@@ -121,7 +138,7 @@ func play(state: String, speed: float, delta: float) -> Array:
 		if w <= 0.0:
 			continue
 		var clip: Dictionary = clips[called]
-		times[called] = times.get(called, 0.0) + delta
+		times[called] = times.get(called, 0.0) + (delta if called != "ladder" else delta * rise / clip.pace)
 		var stepping: bool = called in [stride_of, "jog", "run"]
 		var time: float = (step + clip.step) * clip.length if stepping else times[called]
 		so_far += w
@@ -135,14 +152,15 @@ func play(state: String, speed: float, delta: float) -> Array:
 			off += lift * w
 		else:
 			off += pick(clip, time, parts, w / so_far) * w
-	if held > 0.0 and clips.has(hold):
-		times[hold] = times.get(hold, 0.0) + delta
-		lay(clips[hold], times[hold], parts, smoothstep(0.0, 1.0, held), UPPER)
+	for called: String in holds:
+		if clips.has(called):
+			times[called] = times.get(called, 0.0) + delta
+			lay(clips[called], times[called], parts, smoothstep(0.0, 1.0, holds[called]), ARM if called == "wave" else UPPER)
 	if gesture:
 		gesture_at += delta * gesture_pace
 		var clip: Dictionary = clips[gesture]
 		var left: float = (clip.length - gesture_at) / gesture_pace
-		var share := smoothstep(0.0, 0.12, gesture_at / gesture_pace) * smoothstep(0.0, 0.22, left)
+		var share := smoothstep(0.0, 0.12, (gesture_at - gesture_from) / gesture_pace) * smoothstep(0.0, 0.22, left)
 		if whole:
 			off = off.lerp(lay(clip, gesture_at, parts, share, clip.parts.keys()), share)
 		else:
@@ -150,7 +168,7 @@ func play(state: String, speed: float, delta: float) -> Array:
 		if left <= 0.0:
 			gesture = ""
 	var standing: float = weights.get("idle", 0.0) + weights.get(stride_of, 0.0) + weights.get("kneel", 0.0) + weights.get("dance", 0.0)
-	if state not in ["air", "sit", "climb", "swim", "float", "lounge"]:
+	if state not in ["air", "sit", "climb", "mantle", "swim", "float", "lounge"]:
 		var sole := lowest(parts, off)
 		off.y -= sole * (1.0 if sole < 0.0 else clampf(standing / total, 0.0, 1.0))
 	return [parts, off]
