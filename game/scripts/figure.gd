@@ -9,6 +9,19 @@ const SOFT := {
 	"RearL": {"centre": Vector3(0.086, 0.915, -0.098), "radius": Vector3(0.125, 0.14, 0.14)},
 	"RearR": {"centre": Vector3(-0.086, 0.915, -0.098), "radius": Vector3(0.125, 0.14, 0.14)},
 }
+const NEAR := 18.0
+const CUSHION := 0.085
+const HOLD := 0.62
+const GRIPS := {
+	"LeftHand": [["LeftArm", "LeftForeArm", "LeftHand"], -0.2, 1.494],
+	"RightFoot": [["RightUpLeg", "RightLeg", "RightFoot"], 0.86, 0.33],
+	"RightHand": [["RightArm", "RightForeArm", "RightHand"], 0.3, 1.494],
+	"LeftFoot": [["LeftUpLeg", "LeftLeg", "LeftFoot"], 0.36, 0.33],
+}
+const Ladders := preload("res://scripts/ladders.gd")
+
+static var skip: Array[RID] = []
+
 const KNOT := Vector3(0, 1.60, -0.125)
 const LOOSE := ["sit", "air", "climb", "mantle", "lounge"]
 
@@ -32,6 +45,15 @@ var align := {}
 var firm := 1.0
 var tailed := false
 var crown := Quaternion.IDENTITY
+var limbs := {}
+var lift := 0.0
+var wanted_lift := 0.0
+var looked := 0.0
+var braced := ""
+var ghosts := {}
+var ghost_lift := 0.0
+var left_over := 0.0
+var sunk := 0.0
 var ankle := 0.1
 var trunk := Quaternion.IDENTITY
 var seat := Quaternion.IDENTITY
@@ -160,6 +182,7 @@ func follow(state: String, delta: float) -> void:
 			theirs = minf(theirs, (other + foot * (point - Vector3(0, 0.07, 0))).y)
 	hips.y += (theirs - mine) * firm
 	bones.set_bone_pose_position(0, hips)
+	brace(state, delta)
 	bones.set_bone_pose_scale(at.Head, body.parts.Head.scale)
 	var chest: Transform3D = bones.get_bone_global_pose(at.Spine2)
 	var low: Vector3 = chest.origin + turned.Torso * (Vector3(0, spot.Spine.y - 0.05, spot.Spine2.z) - spot.Spine2)
@@ -173,6 +196,195 @@ func follow(state: String, delta: float) -> void:
 		settle("ForeArm" + letter, elbow, shoulder, turned["UpperArm" + letter])
 		settle("Hand" + letter, bones.get_bone_global_pose(at[side + "Hand"]).origin, elbow, turned["ForeArm" + letter])
 		settle("Thigh" + letter, bones.get_bone_global_pose(at[side + "UpLeg"]).origin, pelvis, turned.Pelvis)
+
+
+func brace(state: String, delta: float) -> void:
+	if delta <= 0.0 or not body.is_inside_tree():
+		return
+	var eye := body.get_viewport().get_camera_3d()
+	if eye and eye.global_position.distance_to(body.global_position) > NEAR:
+		shed()
+		return
+	var manner := state if state in ["climb", "sit", "lounge", "air", "mantle"] else "ground"
+	if manner != braced:
+		braced = manner
+		ghosts = {}
+		for called: String in limbs:
+			if GRIPS.has(called) and limbs[called].tip != Vector3.INF:
+				ghosts[called] = limbs[called].tip
+		ghost_lift = sunk
+		left_over = 1.0
+		shed()
+	sunk = 0.0
+	left_over = move_toward(left_over, 0.0, delta / 0.24)
+	var share := smoothstep(0.0, 1.0, left_over)
+	if share > 0.0:
+		sink(ghost_lift * share)
+		sunk = 0.0
+	match manner:
+		"climb":
+			grip(delta)
+		"sit", "lounge":
+			perch(manner, delta)
+		"ground":
+			plant(delta)
+	if share > 0.0:
+		for called: String in ghosts:
+			reach(GRIPS[called][0], ghosts[called], share)
+
+
+func shed() -> void:
+	limbs = {}
+	lift = 0.0
+	looked = 0.0
+
+
+func ray(from: Vector3, to: Vector3) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(from, to, 1, skip)
+	return body.get_world_3d().direct_space_state.intersect_ray(query)
+
+
+func sink(by: float) -> void:
+	sunk += by
+	bones.set_bone_pose_position(0, bones.get_bone_pose_position(0) + Vector3(0, by, 0))
+
+
+func limb(called: String) -> Dictionary:
+	if not limbs.has(called):
+		limbs[called] = {"share": 0.0, "goal": Vector3.ZERO, "was": INF, "held": false, "off": 0.0, "tilt": Quaternion.IDENTITY, "tip": Vector3.INF}
+	return limbs[called]
+
+
+func reach(chain: Array, goal: Vector3, share: float) -> void:
+	if share <= 0.001:
+		return
+	var top: Transform3D = bones.get_bone_global_pose(at[chain[0]])
+	var mid: Transform3D = bones.get_bone_global_pose(at[chain[1]])
+	var end: Transform3D = bones.get_bone_global_pose(at[chain[2]])
+	var a := top.origin.distance_to(mid.origin)
+	var b := mid.origin.distance_to(end.origin)
+	var to := end.origin.lerp(goal, share)
+	var way := to - top.origin
+	var far := clampf(way.length(), absf(a - b) + 0.02, (a + b) * 0.998)
+	way = way.normalized()
+	var pole := mid.origin - top.origin
+	pole -= way * pole.dot(way)
+	if pole.length() < 0.004:
+		pole = (Vector3.BACK if chain[2].ends_with("Foot") else Vector3.FORWARD + Vector3.DOWN)
+		pole -= way * pole.dot(way)
+	pole = pole.normalized()
+	var along := (a * a - b * b + far * far) / (2.0 * far)
+	var joint := top.origin + way * along + pole * sqrt(maxf(a * a - along * along, 0.0))
+	var tip := top.origin + way * far
+	var first := (Quaternion((mid.origin - top.origin).normalized(), (joint - top.origin).normalized()) * top.basis.get_rotation_quaternion()).normalized()
+	var second := (Quaternion((end.origin - mid.origin).normalized(), (tip - joint).normalized()) * mid.basis.get_rotation_quaternion()).normalized()
+	var above: Quaternion = bones.get_bone_global_pose(at[up[chain[0]]]).basis.get_rotation_quaternion()
+	bones.set_bone_pose_rotation(at[chain[0]], (above.inverse() * first).normalized())
+	bones.set_bone_pose_rotation(at[chain[1]], (first.inverse() * second).normalized())
+	bones.set_bone_pose_rotation(at[chain[2]], (second.inverse() * end.basis.get_rotation_quaternion()).normalized())
+
+
+func plant(delta: float) -> void:
+	var space := bones.global_transform
+	var least := 0.0
+	for side: String in ["Left", "Right"]:
+		var one := limb(side + "Foot")
+		var foot: Vector3 = space * bones.get_bone_global_pose(at[side + "Foot"]).origin
+		var base := body.global_position.y
+		var hit := ray(Vector3(foot.x, base + 0.5, foot.z), Vector3(foot.x, base - 0.45, foot.z))
+		var wanted := 0.0
+		var tilt := Quaternion.IDENTITY
+		if hit and hit.normal.y > 0.7:
+			wanted = clampf(hit.position.y - base, -0.4, 0.4)
+			tilt = Quaternion(Vector3.UP, (space.basis.orthonormalized().inverse() * hit.normal).normalized())
+		var ease := 1.0 - exp(-delta * 13.0)
+		one.off = lerpf(one.off, wanted, ease)
+		one.tilt = one.tilt.slerp(tilt, ease)
+		least = minf(least, one.off)
+	sink(maxf(least, -0.32))
+	for side: String in ["Left", "Right"]:
+		var one: Dictionary = limbs[side + "Foot"]
+		var gap: float = one.off - maxf(least, -0.32)
+		if absf(gap) > 0.003:
+			var foot: Vector3 = bones.get_bone_global_pose(at[side + "Foot"]).origin
+			reach([side + "UpLeg", side + "Leg", side + "Foot"], foot + Vector3(0, gap, 0), 1.0)
+		if one.tilt.get_angle() > 0.02:
+			tip_foot(side, one.tilt)
+		one.tip = bones.get_bone_global_pose(at[side + "Foot"]).origin
+
+
+func tip_foot(side: String, tilt: Quaternion) -> void:
+	var foot: Quaternion = bones.get_bone_global_pose(at[side + "Foot"]).basis.get_rotation_quaternion()
+	var shin: Quaternion = bones.get_bone_global_pose(at[side + "Leg"]).basis.get_rotation_quaternion()
+	bones.set_bone_pose_rotation(at[side + "Foot"], (shin.inverse() * tilt * foot).normalized())
+
+
+func perch(manner: String, delta: float) -> void:
+	var space := bones.global_transform
+	looked -= delta
+	if looked <= 0.0:
+		var fresh := limbs.is_empty()
+		looked = 0.2
+		var middle: Vector3 = space * ((bones.get_bone_global_pose(at.LeftUpLeg).origin + bones.get_bone_global_pose(at.RightUpLeg).origin) * 0.5)
+		var hit := ray(middle + Vector3(0, 0.4, 0), middle - Vector3(0, 0.5, 0))
+		var by: float = hit.position.y + CUSHION - middle.y if hit else 0.0
+		wanted_lift = by if absf(by) < 0.24 else 0.0
+		if fresh:
+			lift = wanted_lift
+	lift = lerpf(lift, wanted_lift, 1.0 - exp(-delta * 10.0))
+	sink(lift)
+	if manner == "lounge":
+		limb("LeftFoot")
+		return
+	for side: String in ["Left", "Right"]:
+		var one := limb(side + "Foot")
+		var foot: Vector3 = space * bones.get_bone_global_pose(at[side + "Foot"]).origin
+		var hit := ray(foot + Vector3(0, 0.12, 0), foot - Vector3(0, ankle + 0.22, 0))
+		one.share = move_toward(one.share, 1.0 if hit else 0.0, delta * 6.0)
+		if hit:
+			one.off = hit.position.y + ankle - foot.y
+		reach([side + "UpLeg", side + "Leg", side + "Foot"], bones.get_bone_global_pose(at[side + "Foot"]).origin + Vector3(0, one.off, 0), one.share)
+		one.tip = bones.get_bone_global_pose(at[side + "Foot"]).origin
+
+
+func grip(delta: float) -> void:
+	var ladder := Ladders.beside(body.global_position)
+	if ladder.is_empty():
+		return
+	var space := bones.global_transform
+	var back := space.affine_inverse()
+	var out := Vector3(ladder.nx, 0, ladder.nz)
+	var left := Vector3.UP.cross(-out)
+	var plane := Vector3(ladder.x, 0, ladder.z) - out * float(ladder.get("deep", 0.4))
+	var high: float = body.global_position.y - ladder.base
+	var near := move_toward(limb("LeftHand").off, 1.0, delta * 5.0)
+	limbs.LeftHand.off = near
+	bones.set_bone_pose_position(0, bones.get_bone_pose_position(0) - space.basis.inverse() * out * 0.16 * smoothstep(0.0, 1.0, near))
+	var most := floorf((ladder.top + 0.05 - ladder.base) / Ladders.RUNG) * Ladders.RUNG
+	for called: String in GRIPS:
+		var rule: Array = GRIPS[called]
+		var hand: bool = called.ends_with("Hand")
+		var over := 0.02 if hand else ankle - 0.045
+		var limit := most + 0.9 if hand else most
+		var p: float = high / Moves.CLIMB + rule[1]
+		var n := floorf(p)
+		var f := p - n
+		var here := rung(n, rule, limit)
+		var way := smoothstep(HOLD, 1.0, f)
+		var tall := lerpf(here, rung(n + 1.0, rule, limit), way)
+		var away := sin(way * PI) * (0.07 if hand else 0.10)
+		var side := 1.0 if called.begins_with("Left") else -1.0
+		var one := limb(called)
+		one.held = f <= HOLD
+		one.goal = plane + left * side * (lerpf(0.19, 0.29, smoothstep(most - 0.05, most + 0.25, tall)) if hand else 0.11) + out * ((0.045 if hand else 0.10) + away) + Vector3(0, ladder.base + tall + over, 0)
+		one.share = move_toward(one.share, 1.0, delta * 5.0)
+		reach(rule[0], back * one.goal, smoothstep(0.0, 1.0, one.share))
+		one.tip = bones.get_bone_global_pose(at[called]).origin
+
+
+func rung(n: float, rule: Array, most: float) -> float:
+	var middle: float = (n + HOLD * 0.5 - rule[1]) * Moves.CLIMB + rule[2]
+	return clampf(roundf(middle / Ladders.RUNG) * Ladders.RUNG, Ladders.RUNG, most)
 
 
 func settle(part: String, where: Vector3, above: Vector3, turn: Quaternion) -> void:

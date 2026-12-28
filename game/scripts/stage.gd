@@ -6,6 +6,8 @@ const HELPS := "left / right: movement    up / down: speed    S: slow motion    
 
 const MG := {"wears": ["Hair", "Moustache", "Beard"], "dyes": {"shirt": "5b7d8c", "trousers": "2f3c55", "hair": "0b0a0a", "skin": "b98a6c", "leather": "6a4a30"}}
 
+const Ladders := preload("res://scripts/ladders.gd")
+
 var cast: Array[Dictionary] = []
 var state := 0
 var speed := 0.0
@@ -46,14 +48,38 @@ func gather() -> void:
 		if solo:
 			one.jiggle.strength = Springs.USUAL * i
 		one.rotation.y = argument("face", "0").to_float()
-		cast.append({"body": one})
+		cast.append({"body": one, "ladder": ladder(one.position)})
+
+
+func ladder(at: Vector3) -> Node3D:
+	Ladders.all().append({"x": at.x, "z": at.z, "nx": 0, "nz": 1, "base": at.y, "top": at.y + 3.5, "ex": at.x, "ez": at.z - 1.0})
+	var out := Node3D.new()
+	add_child(out)
+	out.position = at + Vector3(0, 0, -0.4)
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.62, 0.48, 0.12)
+	for i in 13:
+		var rail := MeshInstance3D.new()
+		rail.mesh = BoxMesh.new()
+		rail.mesh.size = Vector3(0.6, 0.04, 0.04) if i < 11 else Vector3(0.06, 4.4, 0.06)
+		rail.position = Vector3(0, 0.3 * (i + 1), 0) if i < 11 else Vector3(-0.3 if i == 11 else 0.3, 2.2, 0)
+		rail.material_override = steel
+		out.add_child(rail)
+	out.visible = false
+	return out
 
 
 func perform(delta: float) -> void:
 	var called: String = STATES[state]
 	for one in cast:
 		var form: Body = one.body
-		form.position.y = AT.y + (pingpong(lifted * 0.8, 1.2) if called == "climb" else 0.0)
+		form.position.y = AT.y + (0.35 + pingpong(lifted * Ladders.PACE, 1.6) if called == "climb" else 0.0)
+		if one.has("ladder"):
+			one.ladder.visible = called == "climb"
+			if called == "climb":
+				form.rotation.y = PI
+			elif form.rotation.y == PI:
+				form.rotation.y = argument("face", "0").to_float()
 		if called == "wave" and form.waving <= 0.0:
 			form.waving = 2.0
 		form.armed = called in ["sword", "swing"]

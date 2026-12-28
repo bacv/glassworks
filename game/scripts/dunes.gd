@@ -166,7 +166,7 @@ func ladder(mark: Node3D) -> void:
 	var foot := mark.global_position
 	var top := foot.y + float(mark.get_meta("height", 3.0))
 	var head := foot - out * 0.6
-	var one := {"x": foot.x + out.x * 0.3, "z": foot.z + out.z * 0.3, "nx": out.x, "nz": out.z, "base": foot.y, "top": top, "ex": head.x, "ez": head.z}
+	var one := {"x": foot.x + out.x * 0.3, "z": foot.z + out.z * 0.3, "nx": out.x, "nz": out.z, "base": foot.y, "top": top, "ex": head.x, "ez": head.z, "deep": 0.3}
 	if not Ladders.all().any(func(known: Dictionary) -> bool: return absf(known.x - one.x) < 0.1 and absf(known.z - one.z) < 0.1):
 		Ladders.all().append(one)
 

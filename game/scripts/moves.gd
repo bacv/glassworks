@@ -8,6 +8,7 @@ const STATES := {"air": "fall", "sit": "sit", "inspect": "kneel", "climb": "ladd
 const ARM := ["UpperArmL", "ForeArmL", "HandL"]
 const UPPER := ["Torso", "Head", "UpperArmL", "UpperArmR", "ForeArmL", "ForeArmR", "HandL", "HandR"]
 const LONG := 1.35
+const CLIMB := 0.6
 const LEGS := ["ThighL", "ThighR"]
 const FADE := 7.0
 
@@ -138,7 +139,7 @@ func play(state: String, speed: float, delta: float, rise := 0.0) -> Array:
 		if w <= 0.0:
 			continue
 		var clip: Dictionary = clips[called]
-		times[called] = times.get(called, 0.0) + (delta if called != "ladder" else delta * rise / clip.pace)
+		times[called] = times.get(called, 0.0) + (delta if called != "ladder" else delta * rise * clip.length / CLIMB)
 		var stepping: bool = called in [stride_of, "jog", "run"]
 		var time: float = (step + clip.step) * clip.length if stepping else times[called]
 		so_far += w

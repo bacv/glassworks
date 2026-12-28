@@ -75,6 +75,7 @@ func _ready() -> void:
 	add_child(shape)
 	floor_snap_length = 0.0
 	floor_max_angle = deg_to_rad(50)
+	Figure.skip = [get_rid()]
 	body = Body.new()
 	add_child(body)
 	pivot = Node3D.new()
@@ -189,17 +190,27 @@ func stand_up() -> void:
 
 func brink() -> float:
 	var ahead := body.global_basis.z
-	for out: float in [0.3, 0.5, 0.7]:
-		var at := global_position + ahead * out
-		if cast(at + Vector3(0, 0.3, 0), at - Vector3(0, 0.6, 0)).is_empty() and cast(global_position + Vector3(0, 0.9, 0), at + ahead * 0.3 + Vector3(0, 0.9, 0)).is_empty():
-			return out
-	return INF
+	var edge := INF
+	for i in 13:
+		var at := global_position + ahead * (0.05 * i)
+		var hit := cast(at + Vector3(0, 0.3, 0), at - Vector3(0, 0.3, 0))
+		if hit.is_empty() or absf(hit.position.y - global_position.y) > 0.12:
+			break
+		edge = 0.05 * i
+	if edge == INF or edge > 0.59:
+		return INF
+	for further: float in [0.12, 0.25, 0.4]:
+		var at := global_position + ahead * (edge + further)
+		if not cast(at + Vector3(0, 0.3, 0), at - Vector3(0, 0.6, 0)).is_empty():
+			return INF
+	var clear := cast(global_position + Vector3(0, 0.9, 0), global_position + ahead * (edge + 0.5) + Vector3(0, 0.9, 0)).is_empty()
+	return edge if clear else INF
 
 
 func sit_on_brink() -> void:
 	var out := brink()
 	if out != INF:
-		sit(global_position + body.global_basis.z * maxf(0.0, out - 0.25) - Vector3(0, 0.45, 0), body.rotation.y)
+		sit(global_position + body.global_basis.z * (out - 0.10) - Vector3(0, 0.45, 0), body.rotation.y)
 
 
 func kick() -> void:

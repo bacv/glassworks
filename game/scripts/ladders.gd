@@ -1,5 +1,8 @@
 extends RefCounted
 
+const RUNG := 0.3
+const PACE := 1.1
+
 static var known: Array = []
 
 
@@ -7,6 +10,13 @@ static func all() -> Array:
 	if known.is_empty() and FileAccess.file_exists("res://world/factory.json"):
 		known = JSON.parse_string(FileAccess.get_file_as_string("res://world/factory.json")).ladders
 	return known
+
+
+static func beside(at: Vector3) -> Dictionary:
+	for ladder: Dictionary in all():
+		if absf(at.x - ladder.x) < 0.45 and absf(at.z - ladder.z) < 0.45 and at.y > ladder.base - 1.0 and at.y < ladder.top + 1.0:
+			return ladder
+	return {}
 
 
 static func foot(ladder: Dictionary) -> Vector3:
@@ -44,7 +54,7 @@ static func climb(player: CharacterBody3D, ladder: Dictionary) -> void:
 		player.descending = false
 	if player.descending:
 		rise = -absf(rise)
-	player.velocity = Vector3(0, rise * 1.9, 0)
+	player.velocity = Vector3(0, rise * PACE, 0)
 	player.move_and_slide()
 	if player.want_jump and player.wish.y > 0.0:
 		player.state = "ground"
