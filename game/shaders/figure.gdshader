@@ -16,6 +16,9 @@ uniform vec3 radius[4];
 uniform mat4 moved[4];
 uniform mat4 turned[4];
 uniform float ring = 0.0;
+uniform float vest = 0.0;
+uniform float hat = 0.0;
+uniform float overalls = 0.0;
 uniform float tailed = 0.0;
 uniform mat4 tail = mat4(1.0);
 uniform mat4 head = mat4(1.0);
@@ -59,6 +62,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (hat > 0.5 && kind == 4 && still.y > 1.715) {
+		discard;
+	}
 	vec3 n = normalize(world_normal);
 	vec3 view = normalize(CAMERA_POSITION_WORLD - world);
 	vec3 albedo = seen(skin);
@@ -84,6 +90,25 @@ void fragment() {
 		float lips = 1.0 - smoothstep(0.9, 1.0, length((at - vec2(0.0, 0.002)) / vec2(0.019, 0.0055)));
 		albedo = mix(albedo, albedo * vec3(0.62, 0.36, 0.34), lips);
 	}
+	float glint = 0.0;
+	if (vest > 0.5 && kind == 1 && abs(still.x) < 0.175) {
+		albedo = seen(vec3(0.95, 0.36, 0.08));
+		float band = max(1.0 - step(0.022, abs(still.y - 1.09)), 1.0 - step(0.022, abs(still.y - 1.21)));
+		band = max(band, (1.0 - step(0.018, abs(abs(still.x) - 0.095))) * step(1.21, still.y));
+		albedo = mix(albedo, vec3(0.78, 0.80, 0.70), band);
+		glint = band * pow(max(dot(n, view), 0.0), 3.0) * 0.25;
+		albedo *= still.z > 0.0 ? smoothstep(0.003, 0.006, abs(still.x)) * 0.8 + 0.2 : 1.0;
+	}
+	if (overalls > 0.5) {
+		bool bib = kind == 1 && abs(still.x) < 0.105 && still.y < 1.30 && still.z > 0.0;
+		bool strap = kind == 1 && abs(abs(still.x) - 0.085) < 0.020 && still.y > 1.15;
+		bool low = kind == 1 && still.y < 1.09 && abs(still.x) < 0.2;
+		if (kind == 2 || bib || strap || low) {
+			albedo = seen(vec3(0.18, 0.30, 0.52));
+			float seam = 1.0 - step(0.0025, abs(abs(still.x) - 0.055)) * step(0.0025, abs(still.y - 1.25));
+			albedo *= bib && abs(still.x) < 0.058 && still.y > 1.16 && still.y < 1.253 ? 1.0 - 0.35 * seam : 1.0;
+		}
+	}
 	if (kind == 1 || kind == 2) {
 		float soil = noise3(still * 7.0) * 0.6 + noise3(still * 19.0) * 0.4;
 		albedo *= mix(vec3(1.0), vec3(0.86, 0.82, 0.76), smoothstep(0.45, 0.80, soil));
@@ -92,7 +117,7 @@ void fragment() {
 	sun = sun_at(world + n * 0.12) * leaf_light(world);
 	float rim = pow(1.0 - max(dot(n, view), 0.0), 3.0);
 	ALBEDO = shown(albedo);
-	EMISSION = shown(albedo * ambient_towards(world, n) + ambient_at(world - view * 1.5) * rim * 0.10 + vec3(1.0, 0.8, 0.45) * highlight * (0.015 + rim * 0.12));
+	EMISSION = shown(albedo * ambient_towards(world, n) + ambient_at(world - view * 1.5) * rim * 0.10 + vec3(1.0, 0.8, 0.45) * highlight * (0.015 + rim * 0.12) + ambient_at(world + view * 1.5) * glint);
 }
 
 void light() {

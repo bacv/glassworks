@@ -46,6 +46,7 @@ var crowned := ""
 var first_place := 1 << 30
 var settings: Settings
 var quality: Quality
+var wardrobe: Wardrobe
 var ears: Ears
 var glass: Glass
 var bottles: Bottles
@@ -197,6 +198,10 @@ func _ready() -> void:
 		locks.main = self
 		add_child(locks)
 		hud.journal.main = self
+	wardrobe = Wardrobe.new()
+	wardrobe.main = self
+	add_child(wardrobe)
+	hud.fill_clothes(wardrobe)
 	rods = Rods.new()
 	rods.main = self
 	add_child(rods)
@@ -240,7 +245,7 @@ func _ready() -> void:
 	clock("ready")
 	first_picture()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "limbs", "blend", "clues", "fetch"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "limbs", "clothes", "blend", "clues", "fetch"]:
 		if DisplayServer.get_name() == "headless":
 			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
@@ -282,8 +287,8 @@ func on_setting(key: String, value: Variant) -> void:
 			set_ps1(value)
 		"agent":
 			open_door(value)
-		"woman":
-			dress(player.body, me, settings.values.woman)
+		"woman", "worn":
+			dress(player.body, me, settings.values.woman, settings.values.worn)
 			replay.dress()
 		"mouse":
 			player.turning = value
@@ -296,11 +301,12 @@ func on_setting(key: String, value: Variant) -> void:
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if value else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
-func dress(body: Body, id: String, woman: bool) -> void:
-	var look := Figure.look(id, woman)
+func dress(body: Body, id: String, woman: bool, worn := 0) -> void:
+	var look := Wardrobe.adapt(Figure.look(id, woman), worn)
 	if look != body.get_meta("look", {}):
 		body.set_meta("look", look)
 		body.wear(look)
+		wardrobe.fit(body, worn)
 
 
 func open_door(on: bool) -> void:
@@ -485,7 +491,7 @@ func on_message(message: Dictionary) -> void:
 		"welcome":
 			hunt.hear(message)
 			me = String(message.get("me", me))
-			dress(player.body, me, settings.values.woman)
+			dress(player.body, me, settings.values.woman, settings.values.worn)
 			for id: String in hunt.results:
 				if hunt.results[id] == "treasure":
 					show_treasure(hunt.by_id[id], false)

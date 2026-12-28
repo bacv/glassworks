@@ -136,7 +136,7 @@ func build_thrower() -> void:
 	main.toys.shared(foot + Vector3(0, 0.55, 0), func() -> String: return "Pull! Five glass plates" if cooling <= 0.0 else "", func() -> void:
 		var turn := randi() % 100000
 		main.stones.news.append({"k": "plates", "n": turn})
-		main.stones.pocket = Stones.HOLD
+		main.stones.pocket = maxi(main.stones.pocket, Stones.HOLD)
 		fling(turn), 2.2)
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)

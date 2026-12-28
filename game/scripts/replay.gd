@@ -22,12 +22,16 @@ func _ready() -> void:
 
 
 func dress() -> void:
-	if shown or main.settings.values.woman:
+	if shown or dressed():
 		outfit = 0.5
 
 
+func dressed() -> bool:
+	return main.settings.values.woman or main.settings.values.worn != 0
+
+
 func look() -> Dictionary:
-	return {"k": "look", "w": main.settings.values.woman, "j": Springs.USUAL}
+	return {"k": "look", "w": main.settings.values.woman, "j": Springs.USUAL, "c": main.settings.values.worn}
 
 
 func note(raw: Dictionary) -> void:
@@ -47,7 +51,7 @@ func name_of(raw: Dictionary) -> String:
 
 func collect() -> void:
 	queue.clear()
-	if main.settings.values.woman:
+	if dressed():
 		queue.append(look())
 	if main.paint.held >= 0:
 		queue.append({"k": "hold", "c": main.paint.held})
@@ -74,7 +78,7 @@ func _process(delta: float) -> void:
 		outfit -= delta
 		if outfit <= 0.0:
 			main.stones.news.append(look())
-			shown = main.settings.values.woman
+			shown = dressed()
 			outfit = AGAIN if shown else -1.0
 	since += delta
 	while queue and since > PACE:

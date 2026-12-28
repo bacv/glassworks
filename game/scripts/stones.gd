@@ -91,7 +91,7 @@ func pick(to: Vector3) -> bool:
 
 
 func pick_up() -> void:
-	if pocket < HOLD and pick(main.player.global_position):
+	if pocket < main.wardrobe.room() and pick(main.player.global_position):
 		pocket += 1
 
 
@@ -143,7 +143,7 @@ func cut(v: Vector3) -> Array:
 
 
 func _physics_process(delta: float) -> void:
-	near = closest(main.player.global_position) if pocket < HOLD else {}
+	near = closest(main.player.global_position) if pocket < main.wardrobe.room() else {}
 	for one in flying.duplicate():
 		one.age += delta
 		one.speed.y -= 9.8 * delta
@@ -274,7 +274,8 @@ func hear(raw: Variant, from := "") -> void:
 			return
 		"look":
 			if main.crew.people.has(from) and raw.get("w") is bool:
-				main.dress(main.crew.people[from].body, from, raw.w)
+				var clothes: Variant = raw.get("c", 0)
+				main.dress(main.crew.people[from].body, from, raw.w, int(clothes) & Wardrobe.EVERY if (clothes is float or clothes is int) and is_finite(clothes) else 0)
 			return
 		"line":
 			main.folk.hear(raw)

@@ -48,7 +48,7 @@ func look() -> void:
 	var seat := bench()
 	if seat:
 		now = {"text": "Sit down", "do": player.sit.bind(seat.at, seat.yaw)}
-	elif main.stones.near and main.stones.pocket < Stones.HOLD:
+	elif main.stones.near and main.stones.pocket < main.wardrobe.room():
 		now = {"text": "Pick up the stone", "do": pick}
 	elif player.grounded and player.wish.length() < 0.1 and player.velocity.length() < 0.3:
 		var out := player.brink()

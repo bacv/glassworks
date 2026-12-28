@@ -30,6 +30,7 @@ var keys: Lcd
 var compass: Lcd
 var shade: ColorRect
 var pages: Control
+var clothes: GridContainer
 var tabs: Array[Button] = []
 var toast: Label
 var notebook: PanelContainer
@@ -271,7 +272,7 @@ func build_menu() -> void:
 	pages = Control.new()
 	pages.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pages.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	for one: Array in [["Mission", page_mission], ["Graphics", page_graphics], ["Sound and mouse", page_sound], ["Keys", page_keys], ["AI agent", page_agent]]:
+	for one: Array in [["Mission", page_mission], ["Clothes", page_clothes], ["Graphics", page_graphics], ["Sound and mouse", page_sound], ["Keys", page_keys], ["AI agent", page_agent]]:
 		var inside := VBoxContainer.new()
 		inside.add_theme_constant_override("separation", 10)
 		inside.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -405,6 +406,35 @@ func page_mission(to: Node) -> void:
 	to.add_child(called)
 	says("LINK", to, AMBER)
 	network = says("Playing alone. Start from Basecamp to play with others.", to)
+
+
+func page_clothes(to: Node) -> void:
+	says("Clothes hang on pegs around the factory. What you once put on stays yours, and you can change here. The others see what you wear.", to)
+	clothes = table(to)
+
+
+func fill_clothes(from: Wardrobe) -> void:
+	for i in Wardrobe.ALL.size():
+		var caption := says("", clothes)
+		caption.custom_minimum_size = Vector2(230, 0)
+		var node := OptionButton.new()
+		node.add_item("Off")
+		node.add_item("On")
+		node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		node.item_selected.connect(func(index: int) -> void:
+			if from.on(i) != (index == 1):
+				from.change(i))
+		clothes.add_child(node)
+	var update := func() -> void:
+		for i in Wardrobe.ALL.size():
+			var one: Dictionary = Wardrobe.ALL[i]
+			clothes.get_child(i * 2).text = one.name.capitalize() if from.found(i) else "? ? ?"
+			clothes.get_child(i * 2 + 1).disabled = not from.found(i)
+			clothes.get_child(i * 2 + 1).select(int(from.on(i)))
+	settings.changed.connect(func(key: String, _value: Variant) -> void:
+		if key in ["found", "worn"]:
+			update.call())
+	update.call()
 
 
 func page_graphics(to: Node) -> void:
