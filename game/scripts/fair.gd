@@ -333,7 +333,7 @@ func _process(delta: float) -> void:
 	cooling -= delta
 	rocket_in -= delta
 	haunt(delta)
-	if boxed and (main.player.state in ["ladder", "mantle"] or main.rods.held >= 0 or main.bottles.held >= 0 or main.paint.held >= 0):
+	if boxed and (main.player.state in ["ladder", "mantle", "hang", "vault"] or main.rods.held >= 0 or main.bottles.held >= 0 or main.paint.held >= 0):
 		wear(false)
 	if boxed:
 		var speed := Vector2(main.player.velocity.x, main.player.velocity.z).length()

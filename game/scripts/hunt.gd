@@ -146,12 +146,20 @@ func progress(id: String) -> float:
 	return 1.0 if results.has(id) else shares.get(id, 0.0)
 
 
+const TREASURES := 13
+
+
+static func prize_of(message: Dictionary) -> int:
+	var n: Variant = message.get("prize")
+	return int(n) if (n is float or n is int) and int(n) > 0 else TREASURES
+
+
 func hear(message: Dictionary) -> void:
 	match message.get("t"):
 		"welcome":
 			for one: Dictionary in message.done:
 				if by_hash.has(one.item):
-					results[by_hash[one.item].id] = String(one.state)
+					results[by_hash[one.item].id] = "treasure" if one.state == "prize" else String(one.state)
 		"work":
 			if by_hash.has(message.item):
 				active = by_hash[message.item].id

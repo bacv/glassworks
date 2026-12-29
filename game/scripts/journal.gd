@@ -101,7 +101,7 @@ func gap(tall := 8.0) -> void:
 func leads() -> void:
 	var locks: Locks = main.locks
 	var hidden := 0
-	line("Five locks each keep one true clue about the treasure. The notes on the walls tell how to open them.", 14, Color(Hud.INK, 0.75))
+	line("Five locks each keep one true clue about treasure 13. The notes on the walls tell how to open them.", 14, Color(Hud.INK, 0.75))
 	for id: String in Riddles.ALL:
 		if not locks.heard_of(id):
 			hidden += 1
@@ -225,18 +225,35 @@ func scribbles() -> void:
 
 func lamps() -> void:
 	var quests: Quests = main.quests
-	line("%d of 20 lamps burn on the board in the Furnace Hall. Each puzzle lights one." % quests.solved.size(), 14, Color(Hud.INK, 0.75))
+	line("%d of 36 lamps burn on the board in the Furnace Hall. Each puzzle lights one." % quests.solved.size(), 14, Color(Hud.INK, 0.75))
+	line("Every three puzzles tell you about one treasure. Find that thing and claim it.", 14, Color(Hud.INK, 0.75))
+	for n in Quests.GROUPS.size():
+		var clues: Array = Quests.GROUPS[n].filter(func(id: String) -> bool: return quests.done(id)).map(func(id: String) -> String: return quests.clue(id).get_slice(": ", 1))
+		if clues:
+			gap(4)
+			line("Treasure %d, %d of 3 clues" % [n + 1, clues.size()], 18, RUST)
+			line(" ".join(clues), 15)
+	gap(4)
+	line("Power to the stack", 20, RUST)
+	line("Storage, Delivery and Blockchain have no power. Bring it into the factory, then mend the wires in the three boxes.", 14, Color(Hud.INK, 0.75))
+	for text: String in main.power.told():
+		line("“%s”" % text, 15)
 	var hidden: PackedStringArray = []
 	for id: String in Quests.ALL:
 		var one: Dictionary = Quests.ALL[id]
 		if not quests.known.has(id):
-			var room: String = main.place_at(one.note[0])
+			var room: String = main.place_at(Scraps.ALL[id][0][0])
 			if room not in hidden:
 				hidden.append(room)
 			continue
 		gap(4)
 		line("%s%s" % [one.name, "  (solved)" if quests.done(id) else ""], 20, RUST if quests.done(id) else Hud.INK)
-		line("“%s”  %s" % [one.text, one.place], 15)
+		var said := quests.told(id)
+		var left: int = Scraps.ALL[id].size() - String.num_int64(int(quests.known[id]), 2).count("1")
+		if said:
+			line("“%s”" % said, 15)
+		if left and not quests.done(id):
+			line("%s of the writing about it %s still somewhere near." % ["One part" if left == 1 else "%d parts" % left, "is" if left == 1 else "are"], 13, Color(Hud.INK, 0.6))
 		if quests.done(id):
 			continue
 		if quests.asked.has(id):
@@ -250,4 +267,4 @@ func lamps() -> void:
 				show_page(), row)
 	if hidden.size():
 		gap()
-		line("Notes still unread in: %s." % ", ".join(hidden), 14, Color(Hud.INK, 0.75))
+		line("Scraps nobody has read yet, among others in: %s." % ", ".join(hidden), 14, Color(Hud.INK, 0.75))

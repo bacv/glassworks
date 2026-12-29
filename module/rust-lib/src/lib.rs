@@ -99,7 +99,13 @@ fn referee(session: &Arc<Session>, folder: &Path) -> Result<(), String> {
         let per_day = setup["album"]["per_day"].as_u64().unwrap_or(50);
         (server.to_owned(), per_day as usize)
     });
-    session.judge_with(answer, SigningKey::from_bytes(&key), chain::caller(), from, depth, album)
+    let more = folder.join("prizes.json");
+    let others = if more.exists() {
+        serde_json::from_str(&secret(&more)?).map_err(|e| format!("prizes.json: {e}"))?
+    } else {
+        Vec::new()
+    };
+    session.judge_with(answer, others, SigningKey::from_bytes(&key), chain::caller(), from, depth, album)
 }
 
 impl GlassworksCore {
@@ -113,7 +119,7 @@ impl GlassworksCore {
         let (hunt, organiser) = session::open_hunt(&text).ok_or("the hunt is not signed")?;
         let setup: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
         let from = setup["from_slot"].as_u64().unwrap_or(0);
-        let watch = Watch::start(hunt, organiser, chain::caller(), from).map_err(|e| e.to_string())?;
+        let watch = Watch::start(hunt, organiser, session::open_prizes(&text), chain::caller(), from).map_err(|e| e.to_string())?;
         self.watch = Some(Arc::clone(&watch));
         Ok(watch)
     }
@@ -184,6 +190,7 @@ impl GlassworksCore {
             .map_err(|e| format!("cannot take over the earlier save: {e}"))?;
         let session = Session::start(hunt, organiser, "Explorer", store, network)
             .map_err(|e| format!("cannot open the save folder: {e}"))?;
+        session.prizes(session::open_prizes(&text));
         session
             .pay_with(chain::caller())
             .map_err(|e| format!("cannot read the payments: {e}"))?;

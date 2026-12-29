@@ -111,12 +111,12 @@ func aim() -> void:
 func goal_ahead(ahead: Vector3) -> Vector3:
 	var camera: Camera3D = main.player.camera
 	var goal := camera.global_position + ahead * 30.0
-	var query := PhysicsRayQueryParameters3D.create(camera.global_position + ahead * 3.4, goal, 1 | Glass.LAYER)
+	var query := PhysicsRayQueryParameters3D.create(camera.global_position + ahead * (main.player.reach + 0.1), goal, 1 | Glass.LAYER)
 	query.exclude = [main.player.get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty():
 		goal = hit.position
-	var bottle: Dictionary = main.bottles.strike(camera.global_position + ahead * 3.0, goal)
+	var bottle: Dictionary = main.bottles.strike(camera.global_position + ahead * maxf(0.0, main.player.reach - 0.3), goal)
 	return bottle.at if bottle else goal
 
 

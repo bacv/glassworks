@@ -29,7 +29,7 @@ func sample(raw: Variant) -> Dictionary:
 	for v: Variant in raw:
 		if not (v is float or v is int) or not is_finite(v) or absf(v) > 1000.0:
 			return {}
-	return {"at": Vector3(raw[0], raw[1], raw[2]), "yaw": float(raw[3]), "state": STATES[clampi(int(raw[4]), 0, STATES.size() - 1)], "speed": clampf(raw[5], 0.0, 8.0), "t": -1.0}
+	return {"at": Vector3(raw[0], raw[1], raw[2]), "yaw": float(raw[3]), "state": Parkour.shape(int(raw[4]), raw[5]) if Parkour.shape(int(raw[4]), raw[5]) else STATES[clampi(int(raw[4]), 0, STATES.size() - 1)], "speed": clampf(raw[5], 0.0, 8.0), "t": -1.0}
 
 
 func stamp(path: Array[Dictionary], times: Variant) -> void:
@@ -235,7 +235,7 @@ func walk(one: Dictionary, delta: float) -> void:
 			state = state if state != "air" else "ground"
 	var gap: float = one.body.position.distance_to(at)
 	var was: Vector3 = one.body.position
-	one.body.position = at if gap > 4.0 else one.body.position.move_toward(at, clampf(gap * 10.0, 4.0, 7.0) * delta)
+	one.body.position = at if gap > 4.0 else one.body.position.move_toward(at, clampf(gap * 10.0, 4.0, 10.0) * delta)
 	one.body.rotation.y = lerp_angle(one.body.rotation.y, yaw, 1.0 - exp(-delta * 20.0))
 	if state == "ground" and gap <= 4.0 and delta > 0.0:
 		var moved: Vector3 = one.body.position - was

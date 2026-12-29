@@ -366,7 +366,7 @@ func crowd(mesh: Mesh, places: Array, far: float, near := 0.0) -> void:
 
 func in_the_way(p: Vector2, kind: int) -> bool:
 	for keep: Vector3 in [Explorer.IDOL, Under.HATCH, Under.TRAP]:
-		if p.distance_to(Vector2(keep.x, keep.z)) < 1.6 + kind * 1.1:
+		if p.distance_to(Vector2(keep.x, keep.z)) < (1.6 + kind * 1.1 if keep == Explorer.IDOL else 1.0 + kind * 0.7):
 			return true
 	if Trail.away(p) < 0.75 + kind * 0.9:
 		return true

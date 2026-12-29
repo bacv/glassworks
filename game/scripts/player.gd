@@ -12,6 +12,8 @@ const SOLE := 0.26
 const STEEP := 0.64
 const SHOULDER := 0.45
 const BEHIND := 3.3
+const FOV := 62.0
+const CLOSE := {"behind": 1.25, "shoulder": 0.50, "fov": 42.0}
 const Ladders := preload("res://scripts/ladders.gd")
 
 signal focused(item: Dictionary)
@@ -20,6 +22,8 @@ var body: Body
 var pivot: Node3D
 var arm: Node3D
 var reach := BEHIND
+var zooming := false
+var zoom := 0.0
 var camera: Camera3D
 var lamp: SpotLight3D
 var state := "ground"
@@ -40,6 +44,8 @@ var wish := Vector2.ZERO
 var want_jump := false
 var want_run := false
 var want_climb := false
+var want_low := false
+var park := Parkour.new()
 var turning := 1.0
 var edge := Rect2(-1000, -1000, 2000, 2000)
 var trail: Array[Vector3] = []
@@ -68,6 +74,7 @@ var lens := SphereShape3D.new()
 
 
 func _ready() -> void:
+	park.player = self
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.28
@@ -89,7 +96,7 @@ func _ready() -> void:
 	arm.position = Vector3(SHOULDER, 0, 0)
 	pivot.add_child(arm)
 	camera = Camera3D.new()
-	camera.fov = 62
+	camera.fov = FOV
 	camera.near = 0.08
 	camera.position.z = reach
 	camera.far = 260
@@ -118,8 +125,9 @@ func place(p: Vector3, angle: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not piloting and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= event.relative.x * 0.0026 * turning
-		pitch = clampf(pitch - event.relative.y * 0.0024 * turning, -1.2, 0.9)
+		var fine := turning * lerpf(1.0, 0.6, zoom)
+		yaw -= event.relative.x * 0.0026 * fine
+		pitch = clampf(pitch - event.relative.y * 0.0024 * fine, -1.2, 0.9)
 
 
 func read_input() -> void:
@@ -129,12 +137,14 @@ func read_input() -> void:
 	want_jump = false
 	want_run = false
 	want_climb = false
+	want_low = false
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or inspecting or held:
 		return
 	wish = Input.get_vector("left", "right", "forward", "back")
 	want_jump = Input.is_action_just_pressed("jump")
 	want_run = Input.is_action_pressed("run")
 	want_climb = Input.is_action_pressed("jump")
+	want_low = Input.is_action_just_pressed("low")
 
 
 func _physics_process(delta: float) -> void:
@@ -146,6 +156,10 @@ func _physics_process(delta: float) -> void:
 			ladder()
 		"through":
 			go_through(delta)
+		"hang":
+			park.hang(delta)
+		"vault":
+			park.vault(delta)
 		"sit":
 			velocity = Vector3.ZERO
 			if (wish.length() > 0.3 or want_jump) and not strapped:
@@ -155,6 +169,8 @@ func _physics_process(delta: float) -> void:
 	var speed := Vector2(velocity.x, velocity.z).length()
 	shown = {"mantle": "mantle", "ladder": "climb", "through": "mantle"}[state] if state in ["mantle", "ladder", "through"] else ("air" if not grounded and coyote > 0.12 else "ground")
 	kicked -= delta
+	if park.on:
+		shown = park.shown(shown)
 	if state == "sit":
 		shown = "sit"
 	elif inspecting:
@@ -252,6 +268,10 @@ func keep_safe(delta: float) -> void:
 		rescue()
 
 
+func flat_speed() -> float:
+	return Vector2(velocity.x, velocity.z).length()
+
+
 func jammed() -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	var capsule := CapsuleShape3D.new()
@@ -288,20 +308,30 @@ func rescue() -> void:
 	place(home, yaw)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		zooming = false
+
+
 func _process(delta: float) -> void:
+	zooming = zooming and not piloting and not inspecting
+	zoom = move_toward(lerpf(zoom, float(zooming), 1.0 - exp(-delta * 12.0)), float(zooming), delta * 0.2)
+	var behind := lerpf(BEHIND, CLOSE.behind, zoom)
+	var shoulder := lerpf(SHOULDER, CLOSE.shoulder, zoom)
+	camera.fov = lerpf(FOV, CLOSE.fov, zoom)
 	var goal := global_position + Vector3(0, 1.15 if inspecting or state == "sit" else 1.55, 0)
 	pivot.global_position = pivot.global_position.lerp(goal, 1.0 - exp(-delta * 16.0))
 	pivot.rotation = Vector3(pitch, yaw, 0)
 	var middle := pivot.global_position
 	var right := pivot.global_basis.x
-	var wall := cast(middle, middle + right * (SHOULDER + 0.25))
-	var room := SHOULDER if wall.is_empty() else clampf(middle.distance_to(wall.position) - 0.25, 0.0, SHOULDER)
+	var wall := cast(middle, middle + right * (shoulder + 0.25))
+	var room := shoulder if wall.is_empty() else clampf(middle.distance_to(wall.position) - 0.25, 0.0, shoulder)
 	arm.position.x = room if room < arm.position.x else lerpf(arm.position.x, room, 1.0 - exp(-delta * 6.0))
 	var start := middle + right * arm.position.x
 	var back := pivot.global_basis.z
-	var block := cast(start, start + back * (BEHIND + 0.25))
-	var free := BEHIND if block.is_empty() else clampf(start.distance_to(block.position) - 0.25, 0.05, BEHIND)
-	free = minf(free, sweep(start, back * BEHIND))
+	var block := cast(start, start + back * (behind + 0.25))
+	var free := behind if block.is_empty() else clampf(start.distance_to(block.position) - 0.25, 0.05, behind)
+	free = minf(free, sweep(start, back * behind))
 	reach = free if free < reach else lerpf(reach, free, 1.0 - exp(-delta * 8.0))
 	camera.position.z = reach
 	body.visible = reach > (0.75 if body.visible else 0.95)
@@ -325,10 +355,14 @@ func sweep(from: Vector3, motion: Vector3) -> float:
 func walk(delta: float) -> void:
 	coyote = 0.0 if grounded else coyote + delta
 	var direction := (Basis(Vector3.UP, yaw) * Vector3(wish.x, 0, wish.y)).limit_length(1.0)
-	var speed := RUN if want_run else WALK
+	if park.on and park.step(direction, delta):
+		return
+	var speed := park.pace(want_run) if park.on else (RUN if want_run else WALK)
 	var goal := direction * speed
 	leaping = leaping and not grounded
 	var grip := 11.0 if grounded else (0.6 if leaping else 3.0)
+	if park.on and not leaping:
+		grip = park.grip(grip)
 	velocity.x = lerpf(velocity.x, goal.x, 1.0 - exp(-delta * grip))
 	velocity.z = lerpf(velocity.z, goal.z, 1.0 - exp(-delta * grip))
 	velocity.y -= GRAVITY * delta
@@ -487,12 +521,13 @@ func go_through(delta: float) -> void:
 
 
 func mantle(delta: float) -> void:
-	progress = minf(progress + delta / (0.35 + 0.25 * (to.y - from.y)), 1.0)
+	progress = minf(progress + delta * park.haste() / (0.35 + 0.25 * (to.y - from.y)), 1.0)
 	var rise := smoothstep(0.0, 0.7, progress)
 	var push := smoothstep(0.55, 1.0, progress)
 	global_position = Vector3(lerpf(from.x, to.x, push), lerpf(from.y, to.y, rise), lerpf(from.z, to.z, push))
 	if progress >= 1.0:
 		state = "ground"
+		park.risen()
 
 
 func ladder() -> void:

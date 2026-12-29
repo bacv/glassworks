@@ -2,14 +2,14 @@ extends Node3D
 
 const KEYS := {
 	"forward": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
-	"jump": [KEY_SPACE], "run": [KEY_SHIFT], "inspect": [KEY_E], "notebook": [KEY_TAB], "talk": [KEY_T, KEY_ENTER], "lamp": [KEY_F], "pick": [KEY_Q], "claim": [KEY_C], "wave": [KEY_G], "dance": [KEY_B],
+	"jump": [KEY_SPACE], "run": [KEY_SHIFT], "inspect": [KEY_E], "notebook": [KEY_TAB], "talk": [KEY_T, KEY_ENTER], "lamp": [KEY_F], "pick": [KEY_Q], "claim": [KEY_C], "low": [KEY_C], "wave": [KEY_G], "dance": [KEY_B],
 	"voice": [KEY_V], "party": [KEY_M], "call0": [KEY_1], "call1": [KEY_2], "call2": [KEY_3], "call3": [KEY_4],
 }
 
-const STATES := {"worked": "worked, not claimed", "sent": "claim sent", "empty": "not the treasure", "treasure": "the treasure"}
+const STATES := {"worked": "worked, not claimed", "sent": "claim sent", "empty": "not a treasure", "treasure": "a treasure"}
 
 var places: Array = []
-var purse := "Every claim costs gas."
+var purse := ""
 var wanted: Array = []
 var look: Look
 var hunt: Hunt
@@ -44,13 +44,15 @@ var direct := 0
 var served := false
 var reveal: Reveal
 var crowned := ""
-var first_place := 1 << 30
+var first_place := {}
+var shown_treasures := {}
 var settings: Settings
 var quality: Quality
 var thrift: Thrift
 var frames: Frames
 var drones: Drones
 var quests: Quests
+var power: Power
 var talk: Talk
 var poles: Poles
 var party: Party
@@ -121,6 +123,9 @@ func _ready() -> void:
 	player.items = hunt.things
 	add_child(player)
 	player.focused.connect(on_focus)
+	player.park.did.connect(func(what: String, great: bool) -> void:
+		hud.trick(what, great, player.park.flow, player.park.streak)
+		ears.crash("flap%d" % (randi() % 2), player.global_position + Vector3(0, 0.8, 0), -6.0 if great else -13.0))
 	add_grade()
 	hud = Hud.new()
 	hud.settings = settings
@@ -230,6 +235,9 @@ func _ready() -> void:
 	quests = Quests.new()
 	quests.main = self
 	add_child(quests)
+	power = Power.new()
+	power.main = self
+	add_child(power)
 	wardrobe = Wardrobe.new()
 	wardrobe.main = self
 	add_child(wardrobe)
@@ -277,7 +285,7 @@ func _ready() -> void:
 	clock("ready")
 	first_picture()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "limbs", "clothes", "blend", "clues", "fetch", "holes", "pilot", "lamps", "gang", "scrolls"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "leaps", "watts", "limbs", "clothes", "blend", "clues", "fetch", "holes", "pilot", "lamps", "gang", "scrolls"]:
 		if DisplayServer.get_name() == "headless":
 			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
@@ -327,6 +335,11 @@ func on_setting(key: String, value: Variant) -> void:
 		"woman", "worn":
 			dress(player.body, me, settings.values.woman, settings.values.worn)
 			replay.dress()
+		"parkour":
+			player.park.on = value
+			player.park.reset()
+		"zoom":
+			player.zooming = false
 		"mouse":
 			player.turning = value
 		"volume":
@@ -335,7 +348,7 @@ func on_setting(key: String, value: Variant) -> void:
 			Voice.on = value
 		"fullscreen":
 			if DisplayServer.get_name() != "headless" and not argument("shots") and not argument("run"):
-				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if value else DisplayServer.WINDOW_MODE_WINDOWED)
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if value else DisplayServer.WINDOW_MODE_MAXIMIZED)
 
 
 func dress(body: Body, id: String, woman: bool, worn := 0) -> void:
@@ -381,6 +394,7 @@ func set_ps1(on: bool) -> void:
 
 
 func open_menu(on: bool) -> void:
+	player.zooming = false
 	hud.menu.visible = on
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
 
@@ -409,6 +423,7 @@ func inspect(on: bool) -> void:
 	if on:
 		opened = player.target
 		hunt.inspect(opened)
+		power.looked_at(opened)
 		lessons.did("read" if opened.type == "hint" else "inspect")
 		hud.show_thing(opened, 0.0)
 
@@ -419,16 +434,16 @@ func on_asked(thing: Dictionary) -> void:
 
 
 func on_worked(thing: Dictionary) -> void:
-	hud.announce("%s: worked. Claim it if you think it is the treasure." % thing.name)
-	remember("%s (%s) is worked. Whether it is the treasure shows only after your teammate sends a claim, which %s." % [thing.name, thing.id, "is free here" if state == "server only" else "costs gas"])
+	hud.announce("%s: worked. Claim it if you think it is a treasure." % thing.name)
+	remember("%s (%s) is worked. Whether it is a treasure shows only after your teammate sends a claim, which %s." % [thing.name, thing.id, "is free here" if state == "server only" else "costs gas"])
 
 
 func on_judged(thing: Dictionary, treasure: bool) -> void:
 	if treasure:
 		show_treasure(thing, true)
-		remember("%s (%s) IS THE TREASURE. The channel has confirmed it." % [thing.name, thing.id])
+		remember("%s (%s) IS A TREASURE. The claim is confirmed." % [thing.name, thing.id])
 	else:
-		remember("%s (%s) was claimed. It is not the treasure." % [thing.name, thing.id])
+		remember("%s (%s) was claimed. It is not a treasure." % [thing.name, thing.id])
 
 
 func claim(ids: Array) -> void:
@@ -492,6 +507,7 @@ func wallet_line(message: Dictionary) -> String:
 
 
 func open_notebook(on: bool) -> void:
+	player.zooming = false
 	hud.notebook.visible = on
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
 	if on:
@@ -514,8 +530,9 @@ func room_name(id: String) -> String:
 
 
 func show_treasure(thing: Dictionary, fresh: bool) -> void:
-	if reveal:
+	if shown_treasures.has(thing.id):
 		return
+	shown_treasures[thing.id] = true
 	reveal = Reveal.new(thing, fresh)
 	add_child(reveal)
 
@@ -574,13 +591,15 @@ func on_message(message: Dictionary) -> void:
 			link.send({"t": "wallet"})
 		"verdict":
 			hunt.hear(message)
-			if message.found and (message.mine or int(message.place) < first_place):
-				first_place = mini(first_place, int(message.place))
+			var prize := Hunt.prize_of(message)
+			if message.found and (message.mine or int(message.place) < int(first_place.get(prize, 1 << 30))):
+				first_place[prize] = mini(int(first_place.get(prize, 1 << 30)), int(message.place))
 				var who: String = "You" if message.mine else String(message.who).left(24)
-				crowned = "%s found the treasure%s" % [who, " first" if message.place == 1 else ", as number %d" % message.place]
-				hud.crown("The heart of the glassworks", crowned + ".")
+				crowned = "%s found treasure %d%s" % [who, prize, " first" if message.place == 1 else ", as number %d" % message.place]
+				hud.crown("Treasure %d of %d" % [prize, Hunt.TREASURES], crowned + ".")
+				remember(crowned + ".")
 			elif message.mine and not message.found:
-				hud.add_line("", "Your claim was checked. It is not the treasure.")
+				hud.add_line("", "Your claim was checked. It is not a treasure.")
 		"chat":
 			if message.get("old", false):
 				return
@@ -606,7 +625,19 @@ func on_message(message: Dictionary) -> void:
 			hud.announce(String(message.get("text", "")).left(120))
 
 
+func zoom(down: bool) -> void:
+	var click: bool = settings.values.zoom == 1
+	if not down:
+		player.zooming = player.zooming and click
+	elif not (hud.menu.visible or hud.entry.visible or hud.notebook.visible or party.panel.visible or player.inspecting or player.piloting):
+		player.zooming = not (click and player.zooming)
+		lessons.did("zoom")
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		zoom(event.pressed)
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F11:
 		settings.put("fullscreen", not settings.values.fullscreen)
 	elif event.is_action_pressed("ui_cancel"):
@@ -705,7 +736,7 @@ func tell(delta: float) -> void:
 	var extra: Array = stones.news + (mate.share() if mate else [])
 	stones.news = []
 	link.tell([snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), snappedf(player.body.rotation.y, 0.01),
-		Crew.STATES.find(player.shown if player.shown != "mantle" else "climb"), snappedf(Vector2(player.velocity.x, player.velocity.z).length(), 0.1)], extra, crew.get("feed"))
+		Parkour.code(player.shown, maxi(0, Crew.STATES.find(player.shown))), Parkour.hint(player.shown, player.flat_speed())], extra, crew.get("feed"))
 
 
 func _process(delta: float) -> void:
@@ -733,10 +764,10 @@ func _process(delta: float) -> void:
 			hud.verdict.text = "Working it on one core. You can walk away; it keeps going." if link else "Start the game from Basecamp to work items."
 		else:
 			hud.verdict.text = {
-				"worked": "Worked. Nobody can see from this whether it hides the treasure. Press C to send a claim, if you think it does. " + purse,
+				"worked": "Worked. Nobody can see from this whether it hides a treasure. Press C to send a claim, if you think it does. " + purse,
 				"sent": "Your claim is sent. The answer comes soon.",
-				"empty": "Claimed. It is not the treasure.",
-				"treasure": "This is the treasure.",
+				"empty": "Claimed. It is not a treasure.",
+				"treasure": "This is a treasure, and you found it.",
 			}[hunt.results.get(opened.id, "worked")]
 
 

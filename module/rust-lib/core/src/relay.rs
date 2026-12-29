@@ -111,7 +111,7 @@ impl Post {
 
 pub struct Relay {
     hunt: Hunt,
-    answer: Answer,
+    answers: Vec<Answer>,
     organiser: SigningKey,
     limits: Limits,
     board: Board,
@@ -141,7 +141,7 @@ impl Relay {
     pub fn new(hunt: Hunt, answer: Answer, organiser: SigningKey, limits: Limits) -> Self {
         Self {
             hunt,
-            answer,
+            answers: vec![answer],
             organiser,
             budget: Budget::new(limits.posts_per_hour, 3600, limits.burst),
             limits,
@@ -162,6 +162,14 @@ impl Relay {
             again_at: [0; 2],
             rest: 0,
         }
+    }
+
+    pub fn also(&mut self, others: Vec<Answer>) {
+        self.answers.extend(others);
+    }
+
+    fn which(&self, key: &str) -> Option<usize> {
+        self.answers.iter().position(|answer| answer.key == key)
     }
 
     pub fn board(&self) -> &Board {
@@ -194,7 +202,7 @@ impl Relay {
         if self.ahead.contains_key(&id) || self.finders.iter().any(|(held, _)| *held == id) {
             return Heard::Known;
         }
-        if self.answer.wins(&claim) {
+        if self.which(&claim.key).is_some() {
             let ahead = self.ahead.values().filter(|h| h.found).count();
             if self.board.finders + ahead + self.finders.len() >= self.limits.finders {
                 return Heard::Refused("too many finders");
@@ -296,7 +304,7 @@ impl Relay {
             Post::Announcement(_) => self.announcing = true,
             Post::Claim(id, bytes) => {
                 self.forget(&id);
-                let found = id.1 == self.answer.key;
+                let found = self.which(&id.1).is_some();
                 if !found {
                     self.paid = false;
                     self.turn.clone_from(&id.0);
@@ -327,7 +335,7 @@ impl Relay {
         }
         let claim = self.hunt.judge(bytes)?;
         self.forget(&id(&claim));
-        let found = self.answer.wins(&claim);
+        let found = self.which(&claim.key).is_some();
         self.board.add(claim, found)?;
         let n = self.board.entries.len() - 1;
         if n < self.recheck && (found || n + RECHECK >= self.recheck) {
@@ -349,7 +357,7 @@ impl Relay {
                     before.remove(&id);
                     self.forget(&id);
                     let held = Held {
-                        found: self.answer.wins(&claim),
+                        found: self.which(&claim.key).is_some(),
                         bytes: bytes.to_vec(),
                     };
                     self.ahead.insert(id, held);
@@ -386,15 +394,22 @@ impl Relay {
             found,
             place,
         } = &entries[n];
+        let answer = &self.answers[self.which(&claim.key).unwrap_or(0)];
+        let same = |one: &&Entry| one.found && one.claim.key == claim.key;
+        let place = if *found {
+            u32::try_from(entries[..=n].iter().filter(same).count()).unwrap_or(u32::MAX)
+        } else {
+            *place
+        };
         let body = Body::Verdict {
             world: self.hunt.world.clone(),
-            hunt: self.hunt.treasure.clone(),
+            hunt: answer.commitment(),
             player: claim.player.clone(),
             key: claim.key.clone(),
             found: *found,
-            place: *place,
+            place,
             salt: if *found {
-                self.answer.salt.clone()
+                answer.salt.clone()
             } else {
                 String::new()
             },

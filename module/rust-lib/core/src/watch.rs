@@ -51,6 +51,7 @@ pub struct Watch {
 struct Watcher {
     hunt: Hunt,
     organiser: String,
+    prizes: Vec<String>,
     home: Option<String>,
     log: Vec<Entry>,
     people: BTreeMap<String, Person>,
@@ -75,10 +76,15 @@ impl Watcher {
                 found,
                 place,
                 ..
-            } if by == self.organiser && world == self.hunt.world && hunt == self.hunt.treasure => {
+            } if by == self.organiser && world == self.hunt.world => {
+                let n = if hunt == self.hunt.treasure {
+                    self.prizes.len()
+                } else {
+                    self.prizes.iter().position(|one| *one == hunt)?
+                };
                 (
                     "verdict",
-                    json!({"player": player, "found": found, "place": place}),
+                    json!({"player": player, "found": found, "place": place, "treasure": n + 1}),
                 )
             }
             Body::Album {
@@ -246,6 +252,7 @@ impl Watch {
     pub fn start(
         hunt: Hunt,
         organiser: String,
+        prizes: Vec<String>,
         call: Call,
         from: u64,
     ) -> std::io::Result<Arc<Self>> {
@@ -258,6 +265,7 @@ impl Watch {
         let mut watcher = Watcher {
             hunt,
             organiser,
+            prizes,
             home: None,
             log: Vec::new(),
             people: BTreeMap::new(),
@@ -398,7 +406,7 @@ mod tests {
                 _ => json!({"header": {"parent_block": "a", "slot": 9}}),
             })
         };
-        let watch = Watch::start(hunt(), public_hex(&organiser), Box::new(call), 0).unwrap();
+        let watch = Watch::start(hunt(), public_hex(&organiser), vec![], Box::new(call), 0).unwrap();
         let view = wait(&watch, &public_hex(&player), "online");
         let kinds: Vec<_> = view["log"]
             .as_array()
@@ -474,7 +482,7 @@ mod tests {
                 _ => json!({"header": {"parent_block": "a", "slot": 9}}),
             })
         };
-        let watch = Watch::start(hunt(), ORGANISER.into(), Box::new(call), 0).unwrap();
+        let watch = Watch::start(hunt(), ORGANISER.into(), vec![], Box::new(call), 0).unwrap();
         let me = public_hex(&key);
         let view = wait(&watch, &me, "online");
         assert_eq!(
@@ -501,7 +509,7 @@ mod tests {
             *count.lock().unwrap() += 1;
             Err("the blockchain module does not answer: gone".to_owned())
         };
-        let watch = Watch::start(hunt(), ORGANISER.into(), Box::new(call), 0).unwrap();
+        let watch = Watch::start(hunt(), ORGANISER.into(), vec![], Box::new(call), 0).unwrap();
         assert!(wait(&watch, "me", "missing")["why"]
             .as_str()
             .unwrap()

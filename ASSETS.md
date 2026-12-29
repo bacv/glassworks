@@ -32,5 +32,30 @@
 | Baked shapes `game/world/shapes.bin` | cut from `game/world/world.glb` by `--run=bake` | made for this project |
 | Tunnel shape, baked light and paths in `game/tunnel` | made by `tools/under.py` and `tools/under_light.py` from `plan.json`, props and paths by `--run=survey` | made for this project |
 | Rods, beam, furballs, radio tunes, booth, whistle and the other toys in `game/sounds` (`rod_*`, `beam`, `purr`, `squeak`, `keys`, `grind`, `lever`, `hatch`, `animal`, `blip_*`, `coin`, `booth`, `ball`, `whistle`, `phone`, `cart`, `crystal`, `answer`, `rocket`, `boom`, `coo`, `seeds`, `splash*`, `tune*`) | synthesised by `tools/toy_sounds.py`, tunes composed there | made for this project |
+| Bench Vice 01, model in `game/relics/bench_vice_01.res` with its colour picture | Yann Kervran, Antanas Kep, Poly Haven, https://polyhaven.com/a/bench_vice_01, reduced by `tools/relics.gd` | CC0 1.0 |
+| Boombox, model in `game/relics/boombox.res` with its colour picture | Thomas Paul Mouilleron, Poly Haven, https://polyhaven.com/a/boombox, reduced by `tools/relics.gd` | CC0 1.0 |
+| Can Rusted, model in `game/relics/can_rusted.res` with its colour picture | Rahul Chaudhary, Poly Haven, https://polyhaven.com/a/can_rusted, reduced by `tools/relics.gd` | CC0 1.0 |
+| Cardboard Box 01, model in `game/relics/cardboard_box_01.res` with its colour picture | Rahul Chaudhary, Poly Haven, https://polyhaven.com/a/cardboard_box_01, reduced by `tools/relics.gd` | CC0 1.0 |
+| Cassette Player, model in `game/relics/cassette_player.res` with its colour picture | Oday Abuzaeed, Poly Haven, https://polyhaven.com/a/cassette_player, reduced by `tools/relics.gd` | CC0 1.0 |
+| Circuit Board, model in `game/relics/circuit_board.res` with its colour picture | Benny Weimer, Poly Haven, https://polyhaven.com/a/circuit_board, reduced by `tools/relics.gd` | CC0 1.0 |
+| Fire Alarm, model in `game/relics/fire_alarm.res` with its colour picture | Slinc, Poly Haven, https://polyhaven.com/a/fire_alarm, reduced by `tools/relics.gd` | CC0 1.0 |
+| Hanging Industrial Lamp, model in `game/relics/hanging_industrial_lamp.res` with its colour picture | Kuutti Siitonen, Poly Haven, https://polyhaven.com/a/hanging_industrial_lamp, reduced by `tools/relics.gd` | CC0 1.0 |
+| Industrial Wall Lamp, model in `game/relics/industrial_wall_lamp.res` with its colour picture | Kuutti Siitonen, Poly Haven, https://polyhaven.com/a/industrial_wall_lamp, reduced by `tools/relics.gd` | CC0 1.0 |
+| Metal Toolbox, model in `game/relics/metal_toolbox.res` with its colour picture | Mateusz Sadek, Poly Haven, https://polyhaven.com/a/metal_toolbox, reduced by `tools/relics.gd` | CC0 1.0 |
+| Modular Industrial Pipes 01, model in `game/relics/modular_industrial_pipes_01.res` with its colour picture | Jorge Camacho, Poly Haven, https://polyhaven.com/a/modular_industrial_pipes_01, reduced by `tools/relics.gd` | CC0 1.0 |
+| Oil Tin, model in `game/relics/oil_tin.res` with its colour picture | Niklas, Poly Haven, https://polyhaven.com/a/oil_tin, reduced by `tools/relics.gd` | CC0 1.0 |
+| Old Drill Press, model in `game/relics/old_drill_press.res` with its colour picture | Harsh Vardhan Singh, Poly Haven, https://polyhaven.com/a/old_drill_press, reduced by `tools/relics.gd` | CC0 1.0 |
+| Portable Cassette Player, model in `game/relics/portable_cassette_player.res` with its colour picture | Mateusz Sadek, Poly Haven, https://polyhaven.com/a/portable_cassette_player, reduced by `tools/relics.gd` | CC0 1.0 |
+| Power Box 01, model in `game/relics/power_box_01.res` with its colour picture | Rico Cilliers, Yann Kervran, Poly Haven, https://polyhaven.com/a/power_box_01, reduced by `tools/relics.gd` | CC0 1.0 |
+| Propane Tank, model in `game/relics/propane_tank.res` with its colour picture | Slinc, Poly Haven, https://polyhaven.com/a/propane_tank, reduced by `tools/relics.gd` | CC0 1.0 |
+| Pull Chain Light Socket, model in `game/relics/pull_chain_light_socket.res` with its colour picture | Josh Dean, Poly Haven, https://polyhaven.com/a/pull_chain_light_socket, reduced by `tools/relics.gd` | CC0 1.0 |
+| Retro Multimeter, model in `game/relics/retro_multimeter.res` with its colour picture | elli moeller, Poly Haven, https://polyhaven.com/a/retro_multimeter, reduced by `tools/relics.gd` | CC0 1.0 |
+| Russian Food Cans 01, model in `game/relics/russian_food_cans_01.res` with its colour picture | Kosan Aziz, Poly Haven, https://polyhaven.com/a/russian_food_cans_01, reduced by `tools/relics.gd` | CC0 1.0 |
+| Security Camera 01, model in `game/relics/security_camera_01.res` with its colour picture | Alexander Otterbeck, Yann Kervran, Poly Haven, https://polyhaven.com/a/security_camera_01, reduced by `tools/relics.gd` | CC0 1.0 |
+| Television 02, model in `game/relics/television_02.res` with its colour picture | Benny Weimer, Poly Haven, https://polyhaven.com/a/television_02, reduced by `tools/relics.gd` | CC0 1.0 |
+| Utility Box 01, model in `game/relics/utility_box_01.res` with its colour picture | James Ray Cock, Poly Haven, https://polyhaven.com/a/utility_box_01, reduced by `tools/relics.gd` | CC0 1.0 |
+| Utility Box 02, model in `game/relics/utility_box_02.res` with its colour picture | James Ray Cock, Poly Haven, https://polyhaven.com/a/utility_box_02, reduced by `tools/relics.gd` | CC0 1.0 |
+| Vintage Telephone Wall Clock, model in `game/relics/vintage_telephone_wall_clock.res` with its colour picture | Adrian C, Poly Haven, https://polyhaven.com/a/vintage_telephone_wall_clock, reduced by `tools/relics.gd` | CC0 1.0 |
+| Rust on painted metal `game/relics/rusty_metal_04.webp` | Rusty Metal 04 by Amal Kumar, Poly Haven, https://polyhaven.com/a/rusty_metal_04, reduced by `tools/relics.gd` | CC0 1.0 |
 
 Reference photos guided the look. They are not used in the game and are not in the public repository.

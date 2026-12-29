@@ -27,6 +27,44 @@ func key(down: bool) -> void:
 	await get_tree().process_frame
 
 
+func right(down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_RIGHT
+	event.pressed = down
+	get_viewport().push_input(event, true)
+	await ticks(60)
+
+
+func zooms() -> void:
+	var player: Player = main.player
+	main.settings.put("zoom", 0)
+	player.place(Vector3(20, 0.1, 13), 0.0)
+	await ticks(60)
+	var wide := player.camera.fov
+	var far := player.reach
+	await right(true)
+	var seen := player.camera.unproject_position(player.global_position + Vector3(0, 1.55, 0)) / get_viewport().get_visible_rect().size
+	check("holding the right button zooms in", player.camera.fov < wide - 15.0 and player.reach < far - 1.5, [player.camera.fov, player.reach])
+	check("the head is on the left and in the picture", seen.x > 0.1 and seen.x < 0.4 and seen.y > 0.2 and seen.y < 0.8 and player.body.visible, seen)
+	await right(false)
+	check("letting go zooms out again", absf(player.camera.fov - wide) < 0.5 and absf(player.reach - far) < 0.1, [player.camera.fov, player.reach])
+	main.settings.put("zoom", 1)
+	await right(true)
+	await right(false)
+	check("a click keeps the zoom if set so", player.zooming and player.zoom > 0.9, player.zoom)
+	await right(true)
+	await right(false)
+	check("a second click ends it", not player.zooming and player.zoom < 0.1, player.zoom)
+	await right(true)
+	main.open_menu(true)
+	await right(false)
+	check("the menu ends the zoom", not player.zooming, "")
+	await right(true)
+	check("no zoom inside the menu", not player.zooming, "")
+	main.open_menu(false)
+	main.settings.put("zoom", 0)
+
+
 func colours() -> void:
 	main.paint.hold(Paint.WHEEL[0])
 	var seen := {}
@@ -73,10 +111,10 @@ func run() -> void:
 		check("%s: the page stays inside the menu" % called, roll.get_global_rect().end.y <= hud.menu.get_global_rect().end.y, "")
 		var long := not fits(roll, last)
 		print("     %s %s: %d of %d" % [called, "scrolls" if long else "fits", roll.size.y, body.size.y])
-		await wheel(roll.get_global_rect().get_center(), MOUSE_BUTTON_WHEEL_DOWN, 40)
+		await wheel(roll.get_global_rect().get_center(), MOUSE_BUTTON_WHEEL_DOWN, 40 + int(body.size.y / 25.0))
 		await ticks(4)
 		check("%s: the wheel reaches the last line" % called, fits(roll, last), "")
-		await wheel(roll.get_global_rect().get_center(), MOUSE_BUTTON_WHEEL_UP, 40)
+		await wheel(roll.get_global_rect().get_center(), MOUSE_BUTTON_WHEEL_UP, 40 + int(body.size.y / 25.0))
 		await ticks(4)
 		check("%s: and back to the top" % called, roll.scroll_vertical == 0, "")
 	hud.show_page(2)
@@ -101,13 +139,14 @@ func run() -> void:
 	check("the touchpad scrolls a page too", hud.rolls[2].scroll_vertical > 0, hud.rolls[2].scroll_vertical)
 	main.open_menu(false)
 	await colours()
+	await zooms()
 	for id: String in Quests.ALL:
-		main.quests.known[id] = true
+		main.quests.known[id] = 3
 	main.open_notebook(true)
 	hud.journal.turn_to(4)
 	await ticks(8)
 	var notes: ScrollContainer = hud.journal.roll
-	await wheel(notes.get_global_rect().get_center(), MOUSE_BUTTON_WHEEL_DOWN, 90)
+	await wheel(notes.get_global_rect().get_center(), MOUSE_BUTTON_WHEEL_DOWN, 160)
 	await ticks(4)
 	check("the notebook scrolls to its last lamp", notes.scroll_vertical > 200 and fits(notes, hud.journal.body.get_child(-1)), "")
 	hud.journal.turn_to(0)

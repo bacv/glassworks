@@ -18,7 +18,7 @@ func look() -> void:
 	var player: Player = main.player
 	now = {}
 	chair = ""
-	if player.inspecting or player.piloting or player.state in ["mantle", "ladder", "through"]:
+	if player.inspecting or player.piloting or player.state in ["mantle", "ladder", "through", "hang", "vault"]:
 		return
 	if player.state != "sit":
 		chair = main.wreck.aimed()

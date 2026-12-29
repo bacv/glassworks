@@ -48,6 +48,8 @@ var lean := 0.0
 var surge := 0.0
 var paced := 0.0
 var cut := false
+var doing := ""
+var since := 0.0
 
 
 func _init(look := {}) -> void:
@@ -127,7 +129,70 @@ func animate(state: String, speed: float, delta: float) -> void:
 	phase += delta * (2.0 + speed * 1.75)
 	var drop := 0.0
 	pose.clear()
+	since = since + delta if state == doing else 0.0
+	doing = state
 	match state:
+		"hang":
+			swing("UpperArmL", -2.85, 0.10)
+			swing("UpperArmR", -2.85, -0.10)
+			swing("ForeArmL", -0.25)
+			swing("ForeArmR", -0.25)
+			swing("Torso", 0.04)
+			swing("Head", -0.35)
+			swing("ThighL", -0.55, 0.05)
+			swing("ThighR", -0.25, -0.05)
+			swing("ShinL", 0.85)
+			swing("ShinR", 0.55)
+		"vault":
+			var t := smoothstep(0.0, 0.12, since)
+			swing("Pelvis", 0.12 * t, -0.34 * t)
+			swing("Torso", 0.72 * t, -0.08 * t)
+			swing("Head", -0.55 * t)
+			swing("UpperArmL", -0.75, 0.25)
+			swing("ForeArmL", -0.25)
+			swing("UpperArmR", 0.55, -0.45)
+			swing("ForeArmR", -0.8)
+			swing("ThighL", -1.70 * t, 0.10)
+			swing("ShinL", 0.55 * t)
+			swing("ThighR", -1.25 * t, -0.18)
+			swing("ShinR", 1.05 * t)
+			drop = -0.60 * t
+		"slide":
+			swing("Pelvis", -0.75)
+			swing("Torso", 0.30)
+			swing("Head", 0.35)
+			swing("ThighL", -0.92, 0.05)
+			swing("ShinL", 0.12)
+			swing("ThighR", -1.15, -0.25)
+			swing("ShinR", 1.45)
+			swing("UpperArmL", 0.75, 0.55)
+			swing("ForeArmL", -0.35)
+			swing("UpperArmR", -0.65, -0.45)
+			swing("ForeArmR", -0.6)
+			drop = -0.70
+		"roll":
+			var t := clampf(since / 0.46, 0.0, 1.0)
+			swing("Pelvis", TAU * t if t < 1.0 else 0.0)
+			swing("Torso", 0.75)
+			swing("Head", 0.55)
+			for side: float in [1.0, -1.0]:
+				var letter := "L" if side > 0.0 else "R"
+				swing("UpperArm" + letter, -1.1, 0.2 * side)
+				swing("ForeArm" + letter, -1.5)
+				swing("Thigh" + letter, -2.05)
+				swing("Shin" + letter, 2.15)
+			drop = -0.58 - 0.20 * smoothstep(0.4, 0.65, t)
+		"wall":
+			swing("Torso", 0.10)
+			swing("Head", -0.30)
+			swing("UpperArmL", -2.3, 0.2)
+			swing("UpperArmR", -1.2, -0.3)
+			swing("ForeArmL", -0.5)
+			swing("ForeArmR", -0.9)
+			swing("ThighL", 0.35)
+			swing("ShinL", 0.75)
+			swing("ThighR", -1.45)
+			swing("ShinR", 1.35)
 		"lounge":
 			swing("ThighL", -2.02, 0.12)
 			swing("ThighR", -1.86, -0.14)
@@ -155,10 +220,12 @@ func animate(state: String, speed: float, delta: float) -> void:
 	var high := global_position.y if is_inside_tree() else 0.0
 	rise = lerpf(rise, clampf((high - height) / maxf(delta, 0.001), -2.5, 2.5), 1.0 - exp(-delta * 14.0))
 	height = high
-	var known := "chat" if talking > 0.0 and state == "sit" else ("ground" if state == "paint" else state)
+	var known := "chat" if talking > 0.0 and state == "sit" else ("ground" if state == "paint" else ("air" if state in Parkour.SHAPES and state != "mantle" else state))
 	var played := moves.play(known, speed, delta, rise)
 	var clip: Dictionary = played[0]
 	var off: Vector3 = played[1]
+	if state in ["hang", "vault", "slide", "roll", "wall"]:
+		off = Vector3(0, drop, 0)
 	if state == "lounge":
 		clip = {}
 		off = Vector3(0, drop, 0)

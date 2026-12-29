@@ -605,6 +605,7 @@ func draw(one: Dictionary) -> void:
 
 
 func open(on: bool) -> void:
+	main.player.zooming = false
 	panel.visible = on
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
 	drawn = ""

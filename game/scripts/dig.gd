@@ -84,16 +84,24 @@ func run() -> void:
 	var toys: Toys = main.toys
 	var player: Player = main.player
 	var at := Under.AT
-	var wood: Vector3 = under.hatches.get_child(0).position
-	var trap: Vector3 = under.hatches.get_child(1).position
+	var wood: Vector3 = under.lids[0]
+	var trap: Vector3 = under.lids[1]
 	check("the hatches lie on the ground", absf(trap.y) < 1.0 and absf(wood.y) < 1.5, [wood, trap])
 	player.edge = Rect2(-1000, -1000, 2000, 2000)
+	check("a buried hatch says nothing from two metres", not await offered("leaves", trap + Vector3(0, 0.15, 0), trap + Vector3(-1.9, 0.1, 0)), main.use.words())
+	check("steps on it sound like metal", main.ears.surface(trap + Vector3(0.1, 0.05, 0)) == "metal", "")
+	check("the leaves can be pushed aside", await offered("Push the leaves", trap + Vector3(0, 0.15, 0), trap + Vector3(-0.6, 0.1, 0)), main.use.words())
+	main.use.use()
+	await ticks(4)
 	check("the hatch in the south woods can be opened", await offered("Climb down", trap + Vector3(0, 0.15, 0), trap + Vector3(-1.2, 0.1, 0)), main.use.words())
 	await stand(Vector3(-38.6, 0.0, -80.0), 0.0)
 	var there := true
 	for p: Vector3 in [Vector3(-46, 0, -79.5), Vector3(-55, 0, -76), wood + Vector3(-1.2, 0, 0.6)]:
 		there = there and await walk_to(p)
 	check("one can walk from the gap in the fence to the hatch", there, player.global_position)
+	await offered("Push the leaves", wood + Vector3(0, 0.15, 0), wood + Vector3(-0.6, 0.1, 0.2))
+	main.use.use()
+	await ticks(4)
 	check("the hatch in the woods can be opened", await offered("Climb down", wood + Vector3(0, 0.15, 0), wood + Vector3(-1.2, 0.1, 0.4)), main.use.words())
 	main.use.use()
 	await ticks(120)
@@ -295,8 +303,8 @@ func pictures(folder: String) -> void:
 	var at := Under.AT
 	var wanted: String = main.argument("only")
 	var under: Under = main.under
-	var wood: Vector3 = under.hatches.get_child(0).position
-	var trap: Vector3 = under.hatches.get_child(1).position
+	var wood: Vector3 = under.lids[0]
+	var trap: Vector3 = under.lids[1]
 	if wanted == "out":
 		await stand(wood + Vector3(-2.0, 0.2, 1.0), 0.0)
 		await shot(folder, "hatch", wood + Vector3(-2.6, 1.7, 2.6), wood + Vector3(0.2, 0.2, 0))

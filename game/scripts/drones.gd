@@ -17,6 +17,21 @@ const SIZE := 0.24
 const FLYING := 1
 const RESTING := 2
 const GONE := 3
+const TURNS := {"front": ["Front flip", Vector3(-TAU, 0, 0), Vector3(0, 0, -1)], "back": ["Back flip", Vector3(TAU, 0, 0), Vector3(0, 0, 1)], "left": ["Roll left", Vector3(0, 0, TAU), Vector3(-1, 0, 0)], "right": ["Roll right", Vector3(0, 0, -TAU), Vector3(1, 0, 0)], "spin": ["Spin", Vector3(0, TAU, 0), Vector3.ZERO]}
+const FLIP := 0.55
+const CLOSE := 0.62
+const BRISK := 5.0
+const CHAIN := 3.0
+const MOST := 3.0
+const GUIDE := [
+	["W A S D, SPACE, SHIFT", "Fly, up, down. The mouse turns."],
+	["CLICK WITH W, S, A OR D", "Front flip, back flip, roll left, roll right"],
+	["CLICK ALONE", "Spin"],
+	["FLY FAST PAST A WALL", "Close shave"],
+	["FLY FAST THROUGH A GAP", "Threaded: walls on both sides"],
+	["TRICKS IN A ROW", "A different trick within 3 seconds adds up and makes the drone faster"],
+	["Q", "Land and put the controls down"],
+]
 
 signal acted(what: String)
 
@@ -36,6 +51,12 @@ var driven := false
 var stick := Vector3.ZERO
 var pitch := -0.1
 var aimed := {}
+var flow := 0.0
+var streak := 0
+var turned := -9.0
+var last := ""
+var shaved := -9.0
+var lean := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -86,33 +107,56 @@ func whirr() -> AudioStreamWAV:
 func pad(at: Vector3, code: String) -> void:
 	var node := Node3D.new()
 	node.position = at
+	node.rotation.y = fposmod(at.x * 1.7, TAU)
 	add_child(node)
-	Toys.box(node, Vector3(0, 0.02, 0), Vector3(1.0, 0.04, 1.0), main.toys.paint(Color("25282a")))
-	Toys.tube(node, Vector3(0, 0.041, 0), 0.40, 0.004, main.toys.paint(Color(code)))
-	Toys.tube(node, Vector3(0, 0.043, 0), 0.34, 0.004, main.toys.paint(Color("25282a")))
-	for x: float in [-0.09, 0.09]:
-		Toys.box(node, Vector3(x, 0.045, 0), Vector3(0.035, 0.004, 0.30), main.toys.paint(Color("f1ece0")))
-	Toys.box(node, Vector3(0, 0.045, 0), Vector3(0.18, 0.004, 0.035), main.toys.paint(Color("f1ece0")))
+	var card := Relics.metal(Color("8d6a42"), 0.08)
+	var pale := Relics.metal(Color("a98558"), 0.05)
+	Toys.box(node, Vector3(0, 0.010, 0), Vector3(0.96, 0.012, 0.70), card)
+	for side: float in [-1.0, 1.0]:
+		var flap := Toys.box(node, Vector3(side * 0.62, 0.030, 0), Vector3(0.28, 0.010, 0.68), pale)
+		flap.rotation.z = side * 0.13
+		var lip := Toys.box(node, Vector3(0, 0.026, side * 0.46), Vector3(0.92, 0.010, 0.22), pale)
+		lip.rotation.x = -side * 0.10
+	Toys.box(node, Vector3(0.05, 0.018, 0.02), Vector3(0.94, 0.003, 0.055), Relics.metal(Color("b9b09a"), 0.05))
+	Toys.box(node, Vector3(-0.33, 0.019, 0.23), Vector3(0.20, 0.003, 0.05), main.toys.paint(Color(code).darkened(0.35)))
+	var words := Node3D.new()
+	words.position = Vector3(0.10, 0.021, 0.26)
+	words.rotation.x = -PI / 2.0
+	node.add_child(words)
+	Hand.put(words, "DO NOT STEP ON IT", Vector3.ZERO, 0.6, 0.045, Hand.PEN, Color(0.08, 0.06, 0.05), hash(code))
+	Relics.put(node, "russian_food_cans_01", Vector3(0.36, 0.022, -0.20), Vector3(0, 0.6, 0), 1.0, ["can_fish"])
 
 
 func craft(colour: Color) -> Node3D:
 	var node := Node3D.new()
 	add_child(node)
+	var wood := Relics.metal(Color("9a7a4e"), 0.10)
+	var tape: Material = main.toys.paint(colour.darkened(0.25))
 	var dark: Material = main.toys.paint(Color("1b1d1f"))
-	Toys.box(node, Vector3.ZERO, Vector3(0.15, 0.065, 0.24), main.toys.paint(colour))
-	Toys.box(node, Vector3(0, 0.042, 0.02), Vector3(0.09, 0.03, 0.13), dark)
-	Toys.ball(node, Vector3(0, -0.015, -0.125), Vector3.ONE * 0.06, dark)
-	Toys.ball(node, Vector3(0, -0.015, -0.15), Vector3.ONE * 0.03, main.toys.glow(Color(0.9, 0.2, 0.15), 1.6))
+	var steel := Relics.metal(Color("8b9096"), 0.35)
+	for turn: float in [0.78, -0.78]:
+		Toys.box(node, Vector3(0, 0.004 if turn > 0 else 0.014, 0), Vector3(0.020, 0.010, 0.60), wood).rotation.y = turn
+	Relics.put(node, "russian_food_cans_01", Vector3(0, -0.062, 0.02), Vector3.ZERO, 1.25, ["can_fish"])
+	Relics.put(node, "circuit_board", Vector3(0.0, 0.024, 0.01), Vector3.ZERO, 0.36)
+	Toys.box(node, Vector3(0, 0.055, 0.075), Vector3(0.058, 0.030, 0.085), dark)
+	Toys.box(node, Vector3(0, 0.056, 0.075), Vector3(0.062, 0.033, 0.022), tape)
+	Toys.box(node, Vector3(0.012, 0.0, -0.105), Vector3(0.052, 0.040, 0.035), dark)
+	Toys.tube(node, Vector3(0.012, 0.0, -0.130), 0.013, 0.022, steel).rotation.x = PI / 2.0
+	Toys.box(node, Vector3(-0.006, 0.004, -0.103), Vector3(0.020, 0.046, 0.039), tape)
+	Toys.tube(node, Vector3(-0.055, 0.095, 0.09), 0.0025, 0.16, dark).rotation.z = 0.22
 	for x: float in [-1.0, 1.0]:
-		Toys.box(node, Vector3(0.09 * x, -0.10, 0), Vector3(0.014, 0.014, 0.24), dark)
+		var skid := Toys.box(node, Vector3(0.10 * x, -0.135, 0), Vector3(0.012, 0.012, 0.26), wood)
+		skid.rotation.y = 0.05 * x
 		for z: float in [-1.0, 1.0]:
-			Toys.box(node, Vector3(0.09 * x, -0.065, 0.07 * z), Vector3(0.012, 0.07, 0.012), dark)
-			var arm := Toys.box(node, Vector3(0.115 * x, 0.012, 0.125 * z), Vector3(0.022, 0.018, 0.23), dark)
-			arm.rotation.y = x * z * 0.78
-			var hub := Vector3(0.19 * x, 0.03, 0.20 * z)
-			Toys.tube(node, hub, 0.020, 0.045, dark)
-			Toys.ball(node, hub - Vector3(0, 0.03, 0), Vector3.ONE * 0.022, main.toys.glow(Color(0.3, 1.0, 0.45) if z > 0 else Color(1.0, 0.3, 0.2), 1.8))
-			var blade := Toys.box(node, hub + Vector3(0, 0.028, 0), Vector3(0.23, 0.004, 0.022), main.toys.paint(Color("8b9096")))
+			var leg := Toys.tube(node, Vector3(0.085 * x, -0.068, 0.07 * z), 0.0035, 0.14, steel)
+			leg.rotation.z = 0.22 * x
+			var hub := Vector3(0.19 * x, 0.022, 0.20 * z)
+			Toys.tube(node, hub, 0.017, 0.040, steel)
+			Toys.box(node, hub - Vector3(0, 0.020, 0), Vector3(0.040, 0.014, 0.040), tape).rotation.y = 0.78
+			var wire := Toys.tube(node, Vector3(0.10 * x, 0.030, 0.105 * z), 0.0025, 0.21, main.toys.paint(Color("8a2418") if x > 0 else Color("20201f")))
+			wire.rotation = Vector3(PI / 2.0, 0.74 * x * z, 0.0)
+			Toys.ball(node, hub - Vector3(0, 0.032, 0), Vector3.ONE * 0.013, main.toys.glow(Color(0.3, 1.0, 0.45) if z > 0 else Color(1.0, 0.3, 0.2), 1.8))
+			var blade := Toys.box(node, hub + Vector3(0, 0.026, 0), Vector3(0.23, 0.003, 0.020), Relics.metal(Color("c9bf9f") if (x > 0) == (z > 0) else Color("3a3d3c"), 0.15))
 			blade.name = "blade_%d%d" % [int(x > 0), int(z > 0)]
 	return node
 
@@ -132,6 +176,13 @@ func take(i: int) -> void:
 	one.yaw = main.player.yaw
 	pitch = -0.1
 	time = 0.0
+	flow = 0.0
+	streak = 0
+	turned = -9.0
+	shaved = -9.0
+	last = ""
+	lean = Vector2.ZERO
+	one.flip = {}
 	main.player.piloting = true
 	eye.global_transform = view(one)
 	eye.make_current()
@@ -179,7 +230,7 @@ func crash(at: Vector3) -> void:
 	tell(GONE, i)
 	let_go(true)
 	fall(i, at)
-	main.hud.announce("The drone crashed. A new one lands on its pad in a minute.")
+	main.hud.announce("The drone crashed. Somebody builds a new one. It stands on its cardboard in a minute.")
 	main.feats.count("crashes")
 
 
@@ -211,6 +262,71 @@ func _unhandled_input(event: InputEvent) -> void:
 	if flown >= 0 and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		all[flown].yaw = wrapf(all[flown].yaw - event.relative.x * 0.0026 * main.player.turning, -PI, PI)
 		pitch = clampf(pitch - event.relative.y * 0.0024 * main.player.turning, -1.45, 0.9)
+	elif flown >= 0 and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		flip(steer())
+
+
+func flip(want: Vector3) -> void:
+	if flown < 0 or not all[flown].get("flip", {}).is_empty():
+		return
+	var way := "spin"
+	if maxf(absf(want.x), absf(want.z)) > 0.3:
+		way = ("right" if want.x > 0.0 else "left") if absf(want.x) > absf(want.z) else ("back" if want.z > 0.0 else "front")
+	var one := all[flown]
+	one.flip = {"way": way, "left": FLIP}
+	speed += Basis(Vector3.UP, one.yaw) * TURNS[way][2] * 3.0 + Vector3(0, 1.6 if way != "spin" else 0.4, 0)
+	main.ears.at("rod_on", one.node.position, -14.0)
+	main.stones.news.append({"k": "drone", "n": flown, "s": FLYING, "at": main.stones.cut(one.node.position), "y": snappedf(one.yaw, 0.02), "t": 0, "f": TURNS.keys().find(way)})
+
+
+func tumble(one: Dictionary, delta: float) -> bool:
+	var now: Dictionary = one.get("flip", {})
+	if now.is_empty():
+		return false
+	now.left -= delta
+	if now.left <= 0.0:
+		one.flip = {}
+		return true
+	var turn: Vector3 = TURNS[now.way][1]
+	one.node.rotate_object_local(turn.normalized(), turn.length() * smoothstep(0.0, 1.0, 1.0 - now.left / FLIP))
+	return false
+
+
+func did(what: String) -> void:
+	streak = (streak + 1 if what != last else 1) if time - turned < CHAIN else 1
+	flow = minf(flow + (0.7 if streak > 1 else 0.35), MOST)
+	turned = time
+	last = what
+	main.feats.count("tricks")
+	if streak >= 5:
+		main.feats.count("combos")
+	main.hud.trick(what, streak >= 3, flow, streak)
+
+
+func shave(node: Node3D) -> void:
+	if speed.length() < BRISK or time - shaved < 1.2:
+		return
+	var way := speed.normalized()
+	var side := way.cross(Vector3.UP)
+	if side.length() < 0.3:
+		return
+	side = side.normalized()
+	var space := get_world_3d().direct_space_state
+	var near_one := [side, -side, Vector3.UP, Vector3.DOWN].map(func(out: Vector3) -> bool:
+		var query := PhysicsRayQueryParameters3D.create(node.position, node.position + out * (1.1 if out.y == 0.0 else CLOSE), 1)
+		query.exclude = [main.player.get_rid()]
+		return not space.intersect_ray(query).is_empty())
+	if near_one[0] and near_one[1]:
+		shaved = time
+		did("Threaded")
+		return
+	for out: Vector3 in [side, -side]:
+		var query := PhysicsRayQueryParameters3D.create(node.position, node.position + out * CLOSE, 1)
+		query.exclude = [main.player.get_rid()]
+		if not space.intersect_ray(query).is_empty():
+			shaved = time
+			did("Close shave")
+			return
 
 
 func steer() -> Vector3:
@@ -255,9 +371,11 @@ func rest(i: int, delta: float) -> void:
 			var before := node.position
 			node.position = node.position.lerp(one.goal, 1.0 - exp(-delta * 9.0))
 			var way := (node.position - before) / maxf(delta, 0.001)
-			var turn := lerp_angle(node.rotation.y, one.yaw, 1.0 - exp(-delta * 9.0))
+			one.faced = lerp_angle(one.get("faced", node.rotation.y), one.yaw, 1.0 - exp(-delta * 9.0))
+			var turn: float = one.faced
 			var local := way.rotated(Vector3.UP, -turn)
 			node.rotation = Vector3(clampf(local.z * 0.05, -0.4, 0.4), turn, clampf(-local.x * 0.05, -0.4, 0.4))
+			tumble(one, delta)
 			if one.quiet > 6.0:
 				one.state = RESTING
 				one.by = ""
@@ -292,12 +410,15 @@ func fly(delta: float) -> void:
 	var one := all[flown]
 	var node: Node3D = one.node
 	var want := steer()
-	var flat := Vector3(want.x, 0, want.z).limit_length(1.0) * SPEED
+	var flat := Vector3(want.x, 0, want.z).limit_length(1.0) * (SPEED + flow)
 	var goal: Vector3 = Basis(Vector3.UP, one.yaw) * flat + Vector3(0, clampf(want.y, -1.0, 1.0) * LIFT, 0)
 	var home: Vector3 = main.player.global_position - node.position
 	if home.length() > RANGE:
 		goal += home.normalized() * (home.length() - RANGE) * 1.2
 	speed = speed.lerp(goal, 1.0 - exp(-delta * 2.6))
+	if time - turned > CHAIN:
+		flow = move_toward(flow, 0.0, delta * 1.2)
+		streak = 0
 	var left := speed * delta
 	for again in 3:
 		var hit := sweep(node.position, left)
@@ -319,23 +440,33 @@ func fly(delta: float) -> void:
 			return
 		if push > 0.8:
 			shaken = maxf(shaken, push * 0.12)
+			shaved = time
 			main.ears.at("metal%d" % (randi() % 4), hit.at, -14.0 + push * 2.0)
 		speed = speed.bounce(hit.normal) * 0.35 if push > 0.8 else speed.slide(hit.normal)
 		left = left.slide(hit.normal) * (1.0 - hit.share)
 		node.position += hit.normal * 0.004
 	var local := speed.rotated(Vector3.UP, -one.yaw)
-	node.rotation = Vector3(lerpf(node.rotation.x, local.z * 0.045, 0.2), one.yaw, lerpf(node.rotation.z, -local.x * 0.045, 0.2))
+	lean = lean.lerp(Vector2(local.z, -local.x) * 0.045, 0.2)
+	node.rotation = Vector3(lean.x, one.yaw, lean.y)
+	var now: Dictionary = one.get("flip", {})
+	var way_of: String = now.get("way", "")
+	if tumble(one, delta):
+		did(TURNS[way_of][0])
+	shave(node)
 	shaken = move_toward(shaken, 0.0, delta * 1.4)
 	eye.global_transform = view(one)
-	eye.rotation.z = node.rotation.z * 0.45 + sin(time * 61.0) * shaken * 0.05
+	eye.rotation.z = lean.y * 0.45 + sin(time * 61.0) * shaken * 0.05
 	eye.rotation.x += cos(time * 53.0) * shaken * 0.04
+	if one.get("flip", {}).size():
+		var turn: Vector3 = TURNS[one.flip.way][1]
+		eye.rotate_object_local(turn.normalized(), turn.length() * smoothstep(0.0, 1.0, 1.0 - one.flip.left / FLIP))
 	one.hum.pitch_scale = 0.92 + 0.05 * speed.length() + 0.10 * want.y
 	aimed = near(node.position)
 	since += delta
 	if since > PACE:
 		since = 0.0
 		tell(FLYING)
-	glass.tell({"up": node.position.y - under(node.position).y + REST - SIZE, "speed": speed.length(), "yaw": one.yaw, "pitch": pitch, "roll": node.rotation.z, "home": wrapf(atan2(-home.x, -home.z) - one.yaw, -PI, PI), "away": home.length(), "signal": clampf(1.15 - home.length() / RANGE, 0.0, 1.0), "time": time, "load": cargo[one.load].name if one.load else "", "text": aimed.get("text", ""), "shaken": shaken})
+	glass.tell({"up": node.position.y - under(node.position).y + REST - SIZE, "speed": speed.length(), "yaw": one.yaw, "pitch": pitch, "roll": lean.y, "home": wrapf(atan2(-home.x, -home.z) - one.yaw, -PI, PI), "away": home.length(), "signal": clampf(1.15 - home.length() / RANGE, 0.0, 1.0), "time": time, "load": cargo[one.load].name if one.load else "", "text": aimed.get("text", ""), "shaken": shaken})
 
 
 func sweep(from: Vector3, motion: Vector3) -> Dictionary:
@@ -490,6 +621,8 @@ func hear(raw: Dictionary, who: String) -> void:
 			one.quiet = 0.0
 			one.goal = at
 			one.yaw = float(raw.y)
+			if number.call(raw.get("f")) and int(raw.f) >= 0 and int(raw.f) < TURNS.size():
+				one.flip = {"way": TURNS.keys()[int(raw.f)], "left": FLIP}
 		RESTING:
 			one.state = RESTING
 			one.by = ""

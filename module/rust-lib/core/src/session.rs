@@ -104,6 +104,8 @@ struct Inner {
     album_pause: u64,
     solo: bool,
     rules: Option<bool>,
+    prizes: Vec<String>,
+    won: BTreeMap<String, usize>,
     begun: u64,
     told: String,
 }
@@ -134,6 +136,12 @@ pub fn open_hunt(text: &str) -> Option<(Hunt, String)> {
     let organiser = file["organiser"].as_str()?.to_owned();
     let hunt = Hunt::open(file["announcement"].as_str()?.as_bytes(), &organiser)?;
     Some((hunt, organiser))
+}
+
+pub fn open_prizes(text: &str) -> Vec<String> {
+    let file: Value = serde_json::from_str(text).unwrap_or_default();
+    let list = file["prizes"].as_array().into_iter().flatten();
+    list.filter_map(Value::as_str).map(str::to_owned).collect()
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -280,6 +288,14 @@ impl Session {
             .filter(|(item, _)| done.contains_key(*item))
             .filter_map(|(item, found)| Some((item.clone(), found.as_bool()?)))
             .collect();
+        let known = |one: &Value| one.as_str().map(str::to_owned);
+        let prizes = saved["prizes"].as_array().into_iter().flatten();
+        let prizes: Vec<String> = prizes.filter_map(known).collect();
+        let won = saved["won"].as_object().into_iter().flatten();
+        let won: BTreeMap<String, usize> = won
+            .filter(|(item, _)| done.contains_key(*item))
+            .filter_map(|(item, n)| Some((item.clone(), usize::try_from(n.as_u64()?).ok()?)))
+            .collect();
         let posted: BTreeMap<String, Posted> = posted;
         let judged: BTreeMap<String, bool> = judged;
         for item in done.keys() {
@@ -331,6 +347,8 @@ impl Session {
                 told: String::new(),
                 solo: false,
                 rules: None,
+                prizes,
+                won,
             }),
             work: Mutex::new(Work {
                 done,
@@ -540,6 +558,14 @@ impl Session {
                 }
             })?;
         Ok(())
+    }
+
+    pub fn prizes(&self, list: Vec<String>) {
+        let mut inner = lock(&self.inner);
+        if inner.prizes != list {
+            inner.judged.retain(|_, found| *found);
+            inner.prizes = list;
+        }
     }
 
     pub fn dial(&self, text: &str) {
@@ -999,6 +1025,7 @@ impl Session {
     pub fn judge_with(
         self: &Arc<Self>,
         answer: Answer,
+        others: Vec<Answer>,
         organiser: SigningKey,
         call: Call,
         from: u64,
@@ -1013,6 +1040,9 @@ impl Session {
             if !answer.fits(&inner.hunt) {
                 return Err("this answer does not belong to this hunt".to_owned());
             }
+            if others.iter().any(|one| !inner.prizes.contains(&one.commitment())) {
+                return Err("one of the other answers does not belong to this hunt".to_owned());
+            }
             if wire::public_hex(&organiser) != inner.organiser {
                 return Err("this key did not sign the hunt".to_owned());
             }
@@ -1021,6 +1051,7 @@ impl Session {
         };
         let world = hunt.world.clone();
         let mut judge = Judge::new(hunt, answer, organiser.clone(), call, from, depth);
+        judge.relay.also(others);
         judge.album =
             album.map(|(server, per_day)| Album::new(&world, organiser, &server, per_day));
         let session = Arc::downgrade(self);
@@ -1169,7 +1200,7 @@ impl Session {
             let inner = lock(&self.inner);
             let sent: BTreeSet<&String> = inner.posted.keys().chain(&inner.unsent).collect();
             json!({"treasure": inner.hunt.treasure, "name": inner.room.name, "done": done,
-                "sent": sent, "judged": inner.judged})
+                "sent": sent, "judged": inner.judged, "prizes": inner.prizes, "won": inner.won})
         };
         if let Err(error) = write_private(&self.store, state.to_string().as_bytes()) {
             eprintln!("cannot save progress: {error}");
@@ -1296,6 +1327,7 @@ impl Inner {
 
     fn state(&self, item: &str) -> &'static str {
         match self.judged.get(item) {
+            Some(true) if self.won.contains_key(item) => "prize",
             Some(true) => "treasure",
             Some(false) => "empty",
             None if self.posted.contains_key(item) => "sent",
@@ -1489,14 +1521,20 @@ impl Inner {
             return;
         };
         let mine = player == self.room.me();
+        let which = if hunt == self.hunt.treasure {
+            Some(0)
+        } else {
+            let n = self.prizes.iter().position(|one| *one == hunt);
+            n.map(|n| n + 1)
+        };
         let answer = Answer {
             salt,
             key: key.clone(),
         };
         if signer != self.organiser && server != Some(signer.as_str())
             || world != self.hunt.world
-            || hunt != self.hunt.treasure
-            || found && !answer.fits(&self.hunt)
+            || which.is_none()
+            || found && answer.commitment() != hunt
             || !(mine || found && self.room_for_finder(&format!("{player}{key}"), place))
         {
             return;
@@ -1515,8 +1553,11 @@ impl Inner {
             .map(|(item, _)| item.clone());
         if let Some(item) = &item {
             self.judged.insert(item.clone(), found);
+            if let Some(n) = which.filter(|n| found && *n > 0) {
+                self.won.insert(item.clone(), n);
+            }
         }
-        let verdict = json!({"t": "verdict", "who": who, "mine": mine, "found": found, "place": place, "item": item});
+        let verdict = json!({"t": "verdict", "who": who, "mine": mine, "found": found, "place": place, "item": item, "prize": which});
         if self
             .verdicts
             .insert(format!("{player}{key}"), verdict.clone())
@@ -1841,6 +1882,14 @@ mod tests {
         std::fs::write(state.join("answer.json"), json!(answer()).to_string()).unwrap();
         let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
         let hub = format!("127.0.0.1:{}", socket.local_addr().unwrap().port());
+        let work = hunt::item_hash("w", "s", &item(8));
+        let side = Answer {
+            salt: "6b".repeat(32),
+            key: wire::public_hex(&hunt::item_key(&hunt::work(work, &FAST, |_| true).unwrap())),
+        };
+        std::fs::write(state.join("prizes.json"), json!([side]).to_string()).unwrap();
+        a.session.prizes(vec![side.commitment()]);
+        b.session.prizes(vec![side.commitment()]);
         let desk = crate::desk::Desk::open(&state, hunt());
         std::thread::spawn(move || {
             let key = SigningKey::from_bytes(&[8; 32]);
@@ -1875,12 +1924,12 @@ mod tests {
         assert_eq!(wait(&a.game, "wallet")["error"], "claims are off");
         crate::desk::switch(&state, true).unwrap();
         assert_eq!(wait(&a.game, "rules")["claims"], true);
-        for n in [6, 7] {
+        for n in [6, 7, 8] {
             a.session
                 .from_game(&json!({"t": "inspect", "item": item(n)}));
             wait(&a.game, "done");
         }
-        for (n, found) in [(6, false), (7, true)] {
+        for (n, found) in [(6, false), (8, true), (7, true)] {
             a.session
                 .from_game(&json!({"t": "claim", "items": [item(n)]}));
             let verdict = wait(&a.game, "verdict");
@@ -1888,6 +1937,7 @@ mod tests {
                 (&verdict["found"], &verdict["item"]),
                 (&json!(found), &json!(item(n)))
             );
+            assert_eq!(verdict["prize"] == 1, n == 8);
         }
         let news = wait(&b.game, "verdict");
         assert_eq!(
@@ -2285,13 +2335,26 @@ mod tests {
         wait(&a.game, "done");
         let result = lock(&a.session.work).done[&item(7)];
         let claim = hunt().claim(&lock(&a.session.inner).room.key, &result);
+        a.session
+            .from_game(&json!({"t": "inspect", "item": item(8)}));
+        wait(&a.game, "done");
+        let second = lock(&a.session.work).done[&item(8)];
+        let side = Answer {
+            salt: "6c".repeat(32),
+            key: wire::public_hex(&hunt::item_key(&second)),
+        };
+        for one in [&a, &b] {
+            one.session.prizes(vec![side.commitment()]);
+        }
+        let more = hunt().claim(&lock(&a.session.inner).room.key, &second);
         let call = move |method: &str, _: Value| {
             Ok(match method {
                 "get_cryptarchia_info" => {
                     json!({"mode": "Online", "slot": 9, "tip": "b", "lib_slot": 9})
                 }
                 "get_blocks" => json!([{"transactions": [{"mantle_tx": {"ops": [
-                    {"opcode": 17, "payload": {"inscription": hex::encode(&claim)}}]}}]}]),
+                    {"opcode": 17, "payload": {"inscription": hex::encode(&claim)}},
+                    {"opcode": 17, "payload": {"inscription": hex::encode(&more)}}]}}]}]),
                 _ => json!({"header": {"parent_block": "a", "slot": 9}}),
             })
         };
@@ -2299,10 +2362,10 @@ mod tests {
         let never = Box::new(|_: &str, _: Value| Err(String::new()));
         assert!(b
             .session
-            .judge_with(answer(), wrong, never, 0, 6, None)
+            .judge_with(answer(), vec![], wrong, never, 0, 6, None)
             .is_err());
         b.session
-            .judge_with(answer(), organiser(), Box::new(call), 0, 6, None)
+            .judge_with(answer(), vec![side], organiser(), Box::new(call), 0, 6, None)
             .unwrap();
         let packet = b.network.recv_timeout(Duration::from_secs(20)).unwrap();
         a.session.from_network(&packet.topic, &packet.bytes, true);
@@ -2311,7 +2374,17 @@ mod tests {
             (&verdict["found"], &verdict["mine"]),
             (&json!(true), &json!(true))
         );
-        assert_eq!(b.session.summary()["referee"]["claims"], 1);
+        let packet = b.network.recv_timeout(Duration::from_secs(20)).unwrap();
+        a.session.from_network(&packet.topic, &packet.bytes, true);
+        let other = wait(&a.game, "verdict");
+        assert_eq!(
+            (&other["found"], &other["place"]),
+            (&json!(true), &json!(1))
+        );
+        let mut which = [verdict["prize"].as_u64(), other["prize"].as_u64()];
+        which.sort_unstable();
+        assert_eq!(which, [Some(0), Some(1)]);
+        assert_eq!(b.session.summary()["referee"]["claims"], 2);
     }
 
     #[test]
@@ -2424,6 +2497,7 @@ mod tests {
         b.session
             .judge_with(
                 answer(),
+                vec![],
                 organiser(),
                 Box::new(call),
                 0,

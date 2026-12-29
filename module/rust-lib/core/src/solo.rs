@@ -60,6 +60,7 @@ fn main() -> Result<(), Failure> {
     let here = std::env::current_exe()?.canonicalize()?;
     let here = here.parent().ok_or("no folder")?;
     let hunt = std::fs::read_to_string(here.join("hunt.json"))?;
+    let prizes = session::open_prizes(&hunt);
     let (hunt, organiser) =
         session::open_hunt(&hunt).ok_or("the hunt file is not signed by its organiser")?;
     let data = engine::data().ok_or("HOME is not set")?;
@@ -78,6 +79,7 @@ fn main() -> Result<(), Failure> {
     let session = Session::start(hunt, organiser, "Guest", &store, network)?;
     session.link("server only");
     session.alone();
+    session.prizes(prizes);
     let mut near = lan::Config::from_env().ok_or("GLASSWORKS_LAN is off")?;
     near.hello.clear();
     session.nearby(near)?;

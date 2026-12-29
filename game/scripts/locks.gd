@@ -218,7 +218,7 @@ func here_unread(place: String) -> int:
 
 
 func summary() -> String:
-	var out: PackedStringArray = ["THE FIVE LOCKS. Each keeps one true clue about the treasure:"]
+	var out: PackedStringArray = ["THE FIVE LOCKS. Each keeps one true clue about treasure 13:"]
 	for id: String in Riddles.ALL:
 		var one: Dictionary = Riddles.CASES[id]
 		if not heard_of(id):

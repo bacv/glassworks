@@ -8,6 +8,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 const ANSWER: &str = "answer.json";
+const PRIZES: &str = "prizes.json";
 const SWITCH: &str = "claims";
 const LEDGER: &str = "claims.jsonl";
 const PER_PLAYER: usize = 256;
@@ -17,7 +18,8 @@ const LOOK_MS: u64 = 2_000;
 #[derive(Default)]
 pub struct Desk {
     folder: PathBuf,
-    parts: Option<(Hunt, Answer)>,
+    parts: Option<(Hunt, Vec<Answer>)>,
+    won: Vec<Option<usize>>,
     board: Board,
     on: bool,
     looked: u64,
@@ -33,9 +35,13 @@ impl Desk {
             .ok()
             .and_then(|bytes| serde_json::from_slice::<Answer>(&bytes).ok())
             .filter(|answer| answer.fits(&hunt));
+        let prizes = std::fs::read(folder.join(PRIZES))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Vec<Answer>>(&bytes).ok())
+            .unwrap_or_default();
         let mut desk = Self {
             folder: folder.to_owned(),
-            parts: answer.map(|answer| (hunt, answer)),
+            parts: answer.map(|answer| (hunt, [vec![answer], prizes].concat())),
             ..Self::default()
         };
         let ledger = std::fs::read_to_string(folder.join(LEDGER)).unwrap_or_default();
@@ -64,11 +70,15 @@ impl Desk {
     }
 
     fn add(&mut self, claim: Claim) -> bool {
-        let Some((_, answer)) = &self.parts else {
+        let Some((_, answers)) = &self.parts else {
             return false;
         };
-        let found = answer.wins(&claim);
-        self.board.add(claim, found).is_some()
+        let which = answers.iter().position(|answer| answer.wins(&claim));
+        let fresh = self.board.add(claim, which.is_some()).is_some();
+        if fresh {
+            self.won.push(which);
+        }
+        fresh
     }
 
     pub fn claim(&mut self, key: &SigningKey, from: &str, bytes: &[u8]) -> Option<(Vec<u8>, bool)> {
@@ -101,20 +111,26 @@ impl Desk {
     }
 
     pub fn first(&self, key: &SigningKey) -> Option<Vec<u8>> {
-        let n = self.board.entries().iter().position(|one| one.found)?;
+        let n = self.won.iter().position(|which| *which == Some(0))?;
         self.verdict(key, n)
     }
 
     fn verdict(&self, key: &SigningKey, n: usize) -> Option<Vec<u8>> {
-        let (hunt, answer) = self.parts.as_ref()?;
+        let (hunt, answers) = self.parts.as_ref()?;
         let one = &self.board.entries()[n];
+        let which = self.won[n];
+        let answer = &answers[which.unwrap_or(0)];
+        let place = which.map_or(one.place, |_| {
+            let before = self.won[..=n].iter().filter(|other| **other == which);
+            u32::try_from(before.count()).unwrap_or(u32::MAX)
+        });
         let body = Body::Verdict {
             world: hunt.world.clone(),
-            hunt: hunt.treasure.clone(),
+            hunt: answer.commitment(),
             player: one.claim.player.clone(),
             key: one.claim.key.clone(),
             found: one.found,
-            place: one.place,
+            place,
             salt: if one.found {
                 answer.salt.clone()
             } else {
@@ -193,6 +209,20 @@ mod tests {
         let (bytes, news) = desk.claim(&key(9), &id(2), &right).unwrap();
         assert_eq!((read(&bytes), news), ((true, true, 1, false), true));
         assert!(!desk.claim(&key(9), &id(2), &right).unwrap().1);
+        let side = Answer {
+            salt: "6b".repeat(32),
+            key: wire::public_hex(&item_key(&solve("lamp"))),
+        };
+        std::fs::write(folder.join(PRIZES), json!([side]).to_string()).unwrap();
+        let mut both = Desk::open(&folder, hunt.clone());
+        let lamp = hunt.claim(&key(5), &solve("lamp"));
+        let (extra, news) = both.claim(&key(9), &id(5), &lamp).unwrap();
+        assert_eq!((read(&extra), news), ((true, true, 1, false), true));
+        let Body::Verdict { hunt: which, .. } = wire::open(&extra).unwrap().1 else {
+            panic!("not a verdict");
+        };
+        assert_eq!(which, side.commitment());
+        std::fs::remove_file(folder.join(PRIZES)).unwrap();
         let mut again = Desk::open(&folder, hunt.clone());
         assert_eq!(again.first(&key(9)), Some(bytes));
         let late = hunt.claim(&key(4), &solve("vase"));

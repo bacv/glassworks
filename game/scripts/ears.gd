@@ -138,6 +138,8 @@ func surface(place: Vector3) -> String:
 	var hit: Dictionary = main.player.cast(place + Vector3(0, 0.3, 0), place - Vector3(0, 0.4, 0))
 	if hit.is_empty():
 		return "stone"
+	if main.under.on_lid(place):
+		return "metal"
 	if Under.below(place):
 		return "splash" if main.under.burrow.water(place - Under.AT) > 0.03 else "stone"
 	var part: String = hit.collider.get_parent().name

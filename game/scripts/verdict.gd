@@ -2,7 +2,7 @@ extends "res://scripts/solve.gd"
 
 const AROUND := [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]
 const NAMES := {"claimer": "Ada", "watcher": "Bruno"}
-const WRONG := "It is not the treasure."
+const WRONG := "It is not a treasure."
 
 var lines: Array[String] = []
 var crown_text := ""
@@ -86,16 +86,16 @@ func pay_and_see() -> void:
 		check("%s is paid" % thing.id, await until(func() -> bool: return told("%s: claim posted, you paid" % thing.name), 900.0), main.purse)
 		check("%s is final" % thing.id, await until(func() -> bool: return told("%s: your claim is final" % thing.name), 1800.0), main.hunt.results.get(thing.id))
 		if thing == treasure:
-			check("the banner names me", await until(func() -> bool: return crown_text != "", 600.0) and crown_text == "You found the treasure first.", crown_text)
+			check("the banner names me", await until(func() -> bool: return crown_text != "", 600.0) and crown_text == "You found treasure 13 first.", crown_text)
 			check("the thing is the treasure", main.hunt.results.get(thing.id) == "treasure" and main.reveal != null, main.hunt.results)
-			await card(thing, "(the treasure)", "This is the treasure.", "claimer-treasure")
+			await card(thing, "(a treasure)", "This is a treasure, and you found it.", "claimer-treasure")
 	check("the wrong claim is answered", await until(func() -> bool: return told(WRONG), 600.0), lines.slice(-3))
 	await shot("claimer-wrong")
 	check("the wrong thing is empty", main.hunt.results.get(wrong.id) == "empty", main.hunt.results)
-	await card(wrong, "(not the treasure)", "Claimed. It is not the treasure.", "claimer-empty")
+	await card(wrong, "(not a treasure)", "Claimed. It is not a treasure.", "claimer-empty")
 
 
 func see_the_other() -> void:
 	check("the other player is here", await until(func() -> bool: return met(NAMES.claimer), 600.0), main.crew.people.size())
-	check("the banner names the other player", await until(func() -> bool: return crown_text != "", 3000.0) and crown_text == "%s found the treasure first." % NAMES.claimer, crown_text)
+	check("the banner names the other player", await until(func() -> bool: return crown_text != "", 3000.0) and crown_text == "%s found treasure 13 first." % NAMES.claimer, crown_text)
 	check("nothing is given away about the place", main.reveal == null and not "treasure" in main.hunt.results.values(), main.hunt.results)

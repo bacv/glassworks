@@ -73,12 +73,12 @@ Rectangle {
         const who = one.mine ? "You" : `Player ${(one.kind === "claim" ? one.by : one.detail.player).slice(0, 8)}`;
         if (one.kind === "claim")
             return `${who} claimed a thing`;
-        return one.detail.found ? `${who} found the treasure, place ${one.detail.place}` : `The organiser judged a claim: ${who}, not the treasure`;
+        return one.detail.found ? `${who} found treasure ${one.detail.treasure || 13}, place ${one.detail.place}` : `The organiser judged a claim: ${who}, not a treasure`;
     }
 
     function entryProof(one) {
         if (one.kind === "claim")
-            return "Checked by your node and this app: signed by the player, and with the key of the thing claimed. Only the organiser can tell whether that thing holds the treasure.";
+            return "Checked by your node and this app: signed by the player, and with the key of the thing claimed. Only the organiser can tell whether that thing holds a treasure.";
         if (one.kind === "album")
             return "Checked by your node and this app: each achievement is signed by the player and by the game server, and the page by the organiser.";
         return "Checked by your node and this app: signed by the organiser of this hunt.";

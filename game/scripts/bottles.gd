@@ -341,6 +341,14 @@ func stump(id: int) -> void:
 	stale[one.group] = true
 
 
+func make_room(at: Vector3, wide: float) -> void:
+	for id: int in around(at):
+		var middle: Vector3 = all[id].box.get_center()
+		if all[id].state == "whole" and Vector2(middle.x - at.x, middle.z - at.z).length() < wide and absf(middle.y - at.y) < 0.6:
+			remove(id)
+			all[id].cleared = true
+
+
 func remove(id: int) -> void:
 	var one: Dictionary = all[id]
 	if one.state == "whole":
@@ -472,7 +480,7 @@ func launch(id: int, from: Vector3, speed: Vector3, mine: bool) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	near = aimed() if not main.player.inspecting and held < 0 and not main.player.state in ["mantle", "ladder"] else -1
+	near = aimed() if not main.player.inspecting and held < 0 and not main.player.state in ["mantle", "ladder", "hang", "vault"] else -1
 	for one in flying.duplicate():
 		one.age += delta
 		one.speed.y -= 9.8 * delta
@@ -580,7 +588,7 @@ func history() -> Array:
 	var lists := {"broken": [], "gone": []}
 	for id: int in all:
 		var one: Dictionary = all[id]
-		if one.state in ["broken", "gone"] and id != held:
+		if one.state in ["broken", "gone"] and id != held and not one.has("cleared"):
 			lists["gone" if one.state == "gone" or one.has("moved") else "broken"].append(id)
 		elif one.state == "set" and id < LOOSE:
 			out.append({"k": "bottle", "do": "set", "id": id, "at": main.stones.cut(one.node.position), "old": true})

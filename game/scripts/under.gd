@@ -20,6 +20,7 @@ const LINES := [
 ]
 const TARGETS := [["the roof garden", Vector3(-18.6, 11.8, -28.4)], ["the beach", Vector3(706, 3.0, -60)], ["the belfry", Vector3(-30.4, 28.0, -45.4)], ["the camp fire", Vector3(-36.0, 1.0, -78.5)]]
 const FURS := 26
+const OPEN := 45.0
 
 var main: Node3D
 var map: Node3D
@@ -54,6 +55,10 @@ var cave: Cave
 
 static func below(p: Vector3) -> bool:
 	return p.x < SIDE
+
+
+var open_for: Array[float] = []
+var lids: Array[Vector3] = []
 
 
 func _ready() -> void:
@@ -825,25 +830,96 @@ func hatch() -> void:
 	for i in 3:
 		await get_tree().physics_frame
 	var toys: Toys = main.toys
-	var steel := toys.paint(Color(0.32, 0.27, 0.23))
-	var stone := toys.paint(Color(0.42, 0.42, 0.40))
+	var steel := Relics.metal(Color(0.20, 0.17, 0.13), 0.8)
+	var stone := toys.paint(Color(0.10, 0.11, 0.08))
 	var black := toys.paint(Color(0.01, 0.01, 0.01))
-	for one: Array in [[HATCH, "Climb down the hatch", "west", 0.4], [TRAP, "Climb down the mossy hatch", "east", 0.0]]:
+	for n in 2:
+		var one: Array = [[HATCH, "Climb down", "west", 0.4], [TRAP, "Climb down", "east", 0.0]][n]
 		var hit: Dictionary = main.player.cast(one[0] + Vector3(0, 2.4, 0), one[0] - Vector3(0, 4, 0))
 		var node := Node3D.new()
 		node.position = hit.position if not hit.is_empty() else one[0]
 		node.rotation.y = one[3]
 		hatches.add_child(node)
-		for side: Array in [[Vector3(0, 0.06, -0.55), Vector3(1.3, 0.2, 0.2)], [Vector3(0, 0.06, 0.55), Vector3(1.3, 0.2, 0.2)], [Vector3(-0.55, 0.06, 0), Vector3(0.2, 0.2, 0.9)], [Vector3(0.55, 0.06, 0), Vector3(0.2, 0.2, 0.9)]]:
-			Toys.box(node, side[0], side[1], stone)
-		Toys.box(node, Vector3(0, 0.05, 0), Vector3(0.95, 0.02, 0.95), black)
+		lids.append(node.position)
+		var pit := Node3D.new()
+		node.add_child(pit)
+		for side: Array in [[Vector3(0, 0.0, -0.52), Vector3(1.2, 0.14, 0.14)], [Vector3(0, 0.0, 0.52), Vector3(1.2, 0.14, 0.14)], [Vector3(-0.52, 0.0, 0), Vector3(0.14, 0.14, 0.9)], [Vector3(0.52, 0.0, 0), Vector3(0.14, 0.14, 0.9)]]:
+			Toys.box(pit, side[0], side[1], stone)
+		Toys.box(pit, Vector3(0, 0.03, 0), Vector3(0.95, 0.02, 0.95), black)
 		for i in 3:
-			Toys.box(node, Vector3(-0.42, 0.1, -0.18 + i * 0.18), Vector3(0.06, 0.03, 0.03), steel)
-		var lid := Toys.box(node, Vector3(0.93, 0.42, 0), Vector3(0.96, 0.05, 0.96), steel)
+			Toys.box(pit, Vector3(-0.42, 0.06, -0.18 + i * 0.18), Vector3(0.06, 0.03, 0.03), steel)
+		var lid := Toys.box(pit, Vector3(0.93, 0.36, 0), Vector3(0.96, 0.05, 0.96), steel)
 		lid.rotation.z = 1.15
-		var wheel := Toys.tube(lid, Vector3(0, 0.05, 0), 0.17, 0.03, stone)
+		var wheel := Toys.tube(lid, Vector3(0, 0.05, 0), 0.17, 0.03, steel)
 		wheel.rotation.y = 0.3
-		toys.spot(node.position + Vector3(0, 0.15, 0), one[1], travel.bind(one[2]), 2.0)
+		var cover := litter(node.position, n)
+		var key := "hatch_%d" % n
+		open_for.append(0.0)
+		toys.add(key, 0, 1, func(value: int, loud: bool) -> void:
+			pit.visible = value == 1
+			cover.visible = value == 0
+			open_for[n] = OPEN if value else 0.0
+			if loud:
+				main.ears.crash("hatch", node.position, -8.0))
+		toys.all[key].change.call(0, false)
+		toys.spot(node.position + Vector3(0, 0.15, 0), func() -> String: return one[1] if toys.value(key) else "", travel.bind(one[2]), 2.0)
+		toys.spot(node.position + Vector3(0, 0.15, 0), func() -> String: return "" if toys.value(key) else "Push the leaves aside", func() -> void: toys.put(key, 1), 1.45)
+
+
+func litter(at: Vector3, n: int) -> Node3D:
+	var woods: Woods = main.look.woods
+	var random := RandomNumberGenerator.new()
+	random.seed = 60 + n
+	var out := Node3D.new()
+	hatches.add_child(out)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var point := func(ring: int, k: int) -> Vector3:
+		var far := ring * 0.32 * (1.0 + 0.16 * sin(k * 1.9 + n))
+		var x := at.x + cos(TAU * k / 14.0) * far
+		var z := at.z + sin(TAU * k / 14.0) * far
+		return Vector3(x, woods.height(x, -z) + 0.13 * (1.0 - smoothstep(0.7, 1.9, far)) - (0.05 if ring == 6 else 0.0), z)
+	for ring in 6:
+		for k in 14:
+			var p: Array = [point.call(ring, k), point.call(ring + 1, k), point.call(ring + 1, k + 1), point.call(ring, k + 1)]
+			for c: int in [0, 1, 2, 0, 2, 3]:
+				tool.set_uv(Vector2(p[c].x, p[c].z) / 3.0)
+				tool.set_color(Color(0.30, 0.24, 0.17))
+				tool.add_vertex(p[c])
+	tool.generate_normals()
+	put(tool, out, woods.floor_material)
+	tool = SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 9:
+		var a := i * 2.4
+		var far := 0.25 + 0.14 * i
+		var foot := at + Vector3(cos(a) * far, 0.10, sin(a) * far)
+		for k in 3:
+			woods.card(tool, foot + Vector3(0, 0.26, 0), Basis(Vector3.UP, a + k * PI / 3.0) * Basis(Vector3.RIGHT, 0.25), 0.95, 0.62, Color(0.62, 0.66, 0.5) * random.randf_range(0.75, 1.0))
+	put(tool, out, woods.fern)
+	tool = SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var way := Vector3(cos(0.7 + n), 0, sin(0.7 + n))
+	var side := Vector3(-way.z, 0, way.x)
+	var spine: Array = [-2.3, 0.1, 2.6].map(func(t: float) -> Vector3:
+		var p: Vector3 = at + side * 1.35 + way * t
+		return Vector3(p.x, woods.height(p.x, -p.z) + 0.18, p.z))
+	woods.limb(tool, spine, 0.34, 0.22, 8, false)
+	tool.generate_normals()
+	put(tool, hatches, woods.bark)
+	return out
+
+
+func put(tool: SurfaceTool, to: Node3D, material: Material) -> void:
+	var node := MeshInstance3D.new()
+	node.mesh = tool.commit()
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	to.add_child(node)
+
+
+func on_lid(p: Vector3) -> bool:
+	return lids.any(func(one: Vector3) -> bool: return one.distance_to(p) < 0.85)
 
 
 func travel(to: String) -> void:
@@ -863,9 +939,11 @@ func travel(to: String) -> void:
 		"east":
 			arrive(EAST, 2.4)
 		"woods":
-			dunes.arrive(false, hatches.get_child(0).position + Vector3(-1.3, 0, 0.3), PI / 2.0)
+			main.toys.put("hatch_0", 1)
+			dunes.arrive(false, lids[0] + Vector3(-1.3, 0, 0.3), PI / 2.0)
 		"south":
-			dunes.arrive(false, hatches.get_child(1).position + Vector3(-1.2, 0, 0), PI / 2.0)
+			main.toys.put("hatch_1", 1)
+			dunes.arrive(false, lids[1] + Vector3(-1.2, 0, 0), PI / 2.0)
 	for i in 3:
 		await get_tree().physics_frame
 	fade = create_tween()
@@ -930,6 +1008,12 @@ func place_of(p: Vector3) -> String:
 
 func _process(delta: float) -> void:
 	time += delta
+	for n in open_for.size():
+		if open_for[n] > 0.0 and lids[n].distance_to(main.player.global_position) > 6.0:
+			open_for[n] -= delta
+			if open_for[n] <= 0.0:
+				main.toys.all["hatch_%d" % n].value = 0
+				main.toys.all["hatch_%d" % n].change.call(0, false)
 	if not map.visible:
 		return
 	air.glow_enabled = main.quality.now.shine > 0

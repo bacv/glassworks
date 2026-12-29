@@ -386,10 +386,10 @@ func find(text: String) -> String:
 	for id: String in Quests.ALL:
 		var one: Dictionary = Quests.ALL[id]
 		var known: bool = main.quests.known.has(id)
-		var at: Vector3 = one.at if known else one.note[0]
+		var at: Vector3 = one.at if known else Scraps.ALL[id][0][0]
 		var room: String = one.place if known else main.place_at(at)
 		var state := "solved" if main.quests.done(id) else ("not solved" if known else "note not read yet")
-		var about := "Lamp puzzle%s, %s, %s, go_to %.1f,%.1f,%.1f" % [" \"%s\": %s" % [one.name, one.text] if known else "", room, state, at.x, at.y, at.z]
+		var about := "Lamp puzzle%s, %s, %s, go_to %.1f,%.1f,%.1f" % [" \"%s\": %s" % [one.name, main.quests.told(id)] if known else "", room, state, at.x, at.y, at.z]
 		var also := about.to_lower() + " puzzles lamps note notes quest"
 		if wanted.size() and Array(wanted).all(func(w: String) -> bool: return w in also):
 			out.append(about)
@@ -440,7 +440,7 @@ func handle(what: String) -> Dictionary:
 func descend(down: bool) -> Dictionary:
 	if Under.below(mate.global_position) == down:
 		return words("You are already in the %s." % whereabouts(mate.global_position))
-	var lid: Vector3 = main.under.hatches.get_child(0).position
+	var lid: Vector3 = main.under.lids[0]
 	var gate := Under.WEST if not down else lid + Vector3(1.4, 0, 0.8)
 	var said := await go("%f,%f,%f" % [gate.x, gate.y, gate.z])
 	if said.isError or mate.along < mate.path.size():

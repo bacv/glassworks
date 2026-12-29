@@ -146,6 +146,17 @@ fn main() -> Result<(), Failure> {
             println!("{}", String::from_utf8(hunt.seal(&key(organiser)?))?);
             println!("{}", serde_json::to_string(&answer)?);
         }
+        ["prize", world, seed, item, mem, steps] => {
+            let result = solve(world, seed, item, &pow(mem, steps)?)?;
+            let mut salt = [0u8; 32];
+            std::fs::File::open("/dev/urandom")?.read_exact(&mut salt)?;
+            let answer = Answer {
+                salt: hex::encode(salt),
+                key: wire::public_hex(&hunt::item_key(&result)),
+            };
+            println!("{}", answer.commitment());
+            println!("{}", serde_json::to_string(&answer)?);
+        }
         ["claim", player, world, seed, treasure, item, mem, steps] => {
             let pow = pow(mem, steps)?;
             let result = solve(world, seed, item, &pow)?;

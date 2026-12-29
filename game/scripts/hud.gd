@@ -25,7 +25,13 @@ var agent_text: LineEdit
 var corner: VBoxContainer
 var mesh: Lcd
 var air: Label
-var free := false
+var mission: Label
+var tricks: Label
+var fade: Tween
+var free := false:
+	set(to):
+		free = to
+		tell_mission()
 var renderer := -1
 var rolls: Array[ScrollContainer] = []
 var kit: Lcd
@@ -94,7 +100,14 @@ func _ready() -> void:
 	dot.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	dot.visible = false
 	toast = label(24, PALE)
+	toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	toast.custom_minimum_size = Vector2(860, 0)
 	toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 112)
+	tricks = label(20, AMBER)
+	tricks.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	tricks.add_theme_constant_override("outline_size", 5)
+	tricks.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 120)
+	tricks.modulate.a = 0.0
 	air = label(18, AMBER)
 	air.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 52)
 	air.visible = false
@@ -218,7 +231,7 @@ func list_claims(worked: Array) -> void:
 		if one.state != "worked":
 			var line := label(16, INK, rows)
 			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			line.text = "%s: %s" % [one.name, {"sent": "claim sent", "empty": "not the treasure", "treasure": "THE TREASURE"}[one.state]]
+			line.text = "%s: %s" % [one.name, {"sent": "claim sent", "empty": "not a treasure", "treasure": "A TREASURE"}[one.state]]
 			continue
 		var box := CheckBox.new()
 		box.text = one.name
@@ -283,7 +296,7 @@ func build_menu() -> void:
 	pages = Control.new()
 	pages.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pages.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	for one: Array in [["Mission", page_mission], ["Clothes", page_clothes], ["Graphics", page_graphics], ["Sound and mouse", page_sound], ["Keys", page_keys], ["AI agent", page_agent]]:
+	for one: Array in [["Mission", page_mission], ["Clothes", page_clothes], ["Graphics", page_graphics], ["Sound", page_sound], ["Controls", page_controls], ["AI agent", page_agent], ["Credits", page_credits]]:
 		var inside := VBoxContainer.new()
 		inside.add_theme_constant_override("separation", 10)
 		inside.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -310,6 +323,15 @@ func build_menu() -> void:
 	halves.add_child(pages)
 	settings.changed.connect(show_setting)
 	show_page(0)
+
+
+func page_credits(body: Node) -> void:
+	for one: Array in JSON.parse_string(FileAccess.get_file_as_string("res://world/credits.json")):
+		for i in 2:
+			var node := label([15, 12][i], [PALE, Color(PALE, 0.65)][i], body)
+			node.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			node.text = one[i]
 
 
 func show_page(index: int) -> void:
@@ -427,9 +449,18 @@ func table(to: Node) -> GridContainer:
 	return grid
 
 
+func tell_mission() -> void:
+	if not mission:
+		return
+	var side := "Every three puzzles give you the clues to one treasure. A solved puzzle sets itself back, so everybody can solve all of them.\n\n"
+	var cost := "Claims are free here, and the game server checks them." if free else "Every claim costs gas, and only then you learn whether you were right."
+	mission.text = side + "Tab opens the notebook, with leads and hints. Inspect a thing, and your computer works on it. Then you may claim it. " + cost
+
+
 func page_mission(to: Node) -> void:
-	says("One thing in this factory hides the treasure. Five locks each keep a true clue about it, and the notes on the walls tell how to open them.", to)
-	says("Tab opens the notebook, with leads and hints. Inspect a thing, and your computer works on it. Then you may claim it. Every claim costs gas, and only then you learn whether you were right.", to)
+	says("Thirteen things in this factory hide a treasure. Thirty-six puzzles lead to twelve of them, five locks to the thirteenth. Notes all over the place tell how they work.", to)
+	mission = says("", to)
+	tell_mission()
 	says("YOUR NAME ON THE MESH", to, AMBER)
 	called = LineEdit.new()
 	called.placeholder_text = "Your name"
@@ -514,12 +545,33 @@ func page_sound(to: Node) -> void:
 	var grid := table(to)
 	setting(grid, "volume", "Volume", slider("volume", 0.0, 1.0))
 	setting(grid, "speech", "Read chat aloud", switch("speech"))
-	setting(grid, "mouse", "Mouse speed", slider("mouse", 0.3, 2.5))
 
 
-func page_keys(to: Node) -> void:
+func page_controls(to: Node) -> void:
+	var top := table(to)
+	setting(top, "mouse", "Mouse speed", slider("mouse", 0.3, 2.5))
+	setting(top, "zoom", "Zoom with the right button", list("zoom", ["While you hold it", "Click for on and off"]))
+	setting(top, "parkour", "Parkour mode", switch("parkour"))
+	var more := VBoxContainer.new()
+	to.add_child(more)
+	more.visible = settings.values.parkour
+	settings.changed.connect(func(key: String, value: Variant) -> void:
+		if key == "parkour":
+			more.visible = value)
+	says("PARKOUR", more, AMBER)
+	var moves := table(more)
+	for one: Array in Parkour.GUIDE:
+		says(one[0], moves, AMBER).custom_minimum_size = Vector2(170, 0)
+		says(one[1], moves).custom_minimum_size = Vector2(340, 0)
+	says("Good timing gives extra speed, which fades when you stop. Moves in a row add up.", more)
+	says("DRONE", to, AMBER)
+	var flight := table(to)
+	for one: Array in Drones.GUIDE:
+		says(one[0], flight, AMBER).custom_minimum_size = Vector2(170, 0)
+		says(one[1], flight).custom_minimum_size = Vector2(340, 0)
+	says("ALL KEYS", to, AMBER)
 	var grid := table(to)
-	for one: Array in [["W A S D", "Move"], ["SHIFT", "Run"], ["SPACE", "Jump and climb"], ["E", "Use, inspect, take, sit"], ["CLICK", "Use what is in your hand"], ["V OR WHEEL", "Next colour of the spray can"], ["Q", "Pick up or put away"], ["C", "Claim the thing you inspect"], ["G", "Wave"], ["F", "Lamp"], ["T", "Write"], ["V", "Hold to speak"], ["1 2 3 4", "Whistle, shout, laugh, clap"], ["M", "Games with others"], ["TAB", "Notebook"], ["ESC", "This menu"]]:
+	for one: Array in [["W A S D", "Move"], ["SHIFT", "Run"], ["SPACE", "Jump and climb"], ["E", "Use, inspect, take, sit"], ["CLICK", "Use what is in your hand"], ["RIGHT CLICK", "Zoom in over the shoulder"], ["V OR WHEEL", "Next colour of the spray can"], ["Q", "Pick up or put away"], ["C", "Claim the thing you inspect"], ["G", "Wave"], ["F", "Lamp"], ["T", "Write"], ["V", "Hold to speak"], ["1 2 3 4", "Whistle, shout, laugh, clap"], ["M", "Games with others"], ["TAB", "Notebook"], ["ESC", "This menu"]]:
 		says(one[0], grid, AMBER).custom_minimum_size = Vector2(110, 0)
 		says(one[1], grid).custom_minimum_size = Vector2(400, 0)
 
@@ -659,9 +711,20 @@ func crown(heading: String, text: String) -> void:
 	tween.tween_property(banner, "modulate:a", 0.0, 2.0)
 
 
+func trick(what: String, great: bool, flow: float, streak: int) -> void:
+	var bars := "|".repeat(roundi(flow * 4.0))
+	tricks.text = "%s%s%s\n%s" % [what, "!" if great else "", "   x%d" % streak if streak > 1 else "", bars]
+	tricks.modulate = Color(1.0, 0.95, 0.75) if great else Color(0.85, 0.80, 0.70)
+	if fade:
+		fade.kill()
+	fade = create_tween()
+	fade.tween_interval(0.9)
+	fade.tween_property(tricks, "modulate:a", 0.0, 0.5)
+
+
 func announce(text: String) -> void:
 	toast.text = text
-	toast_left = 5.0
+	toast_left = maxf(5.0, text.length() * 0.065)
 
 
 func show_thing(thing: Dictionary, share: float) -> void:

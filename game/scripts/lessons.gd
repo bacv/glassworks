@@ -6,13 +6,15 @@ const ALL := [
 	["run", "Hold Shift to run."],
 	["read", "Stand before a note, graffiti or scrawl on a wall and press E to read it. It goes into the notebook."],
 	["notebook", "Press Tab to open the notebook. Leads shows the five locks and the notes about each, with hints in three steps and a button that puts a lock on the compass. Suspects counts which things fit what the player makes of the clues."],
-	["lock", "Open one of the five locks. Each keeps one true clue about the treasure, and the notes on the walls tell how it opens. Unread notes glint from close by."],
+	["lock", "Open one of the five locks. Each keeps one true clue about treasure 13, and the notes on the walls tell how it opens. Unread notes glint from close by."],
 	["jump", "Press Space to jump."],
 	["climb", "Jump at a crate, a bench or a window sill to climb onto it. There is also a ladder in the Furnace Hall."],
 	["inspect", "Stand before a thing and press E. The computer then works on it with one core for about ten seconds. Without this work nobody can claim it. The work goes on while you walk away."],
 	["lamp", "Press F for the hand lamp. Some corners are dark."],
 	["pick", "Press Q beside a stone on the floor to pick it up. You can hold six."],
 	["throw", "Click the left mouse button to throw a stone. Every window pane breaks, and all players see and hear it."],
+	["zoom", "Hold the right mouse button to zoom in over the shoulder. In the menu, under Sound and mouse, a click can switch it on and off instead."],
+	["parkour", "In the menu, under Controls, you can switch on Parkour mode: C vaults over ledges and slides, Space jumps off walls and out of vaults, and good timing makes you faster."],
 	["bottle", "Look at a bottle and press E or Q to pick it up. Click to throw it, or press Q to put it down. A stone breaks bottles on a shelf too."],
 	["wave", "Press G to wave. Other players, Lena, Sefa, MG and the explorer see it, and some wave back."],
 	["sit", "Press E at a chair to sit down. Walk to stand up. You can also sit on a log or on an edge."],
@@ -28,17 +30,17 @@ const ALL := [
 	["talk", "Press T, type and press Enter to talk. You hear it, and so does everyone in the factory."],
 	["voice", "Hold V to speak with your own voice. Only players who stand near hear it."],
 	["call", "Press 1 to whistle, 2 to shout, 3 to laugh and 4 to clap. Players nearby hear it."],
-	["claim", "After a thing is worked, press C on its sheet, or open the notebook with Tab and tick what to claim: some, all or none. Every claim costs gas. Only a claim shows whether it was the treasure."],
+	["claim", "After a thing is worked, press C on its sheet, or open the notebook with Tab and tick what to claim: some, all or none. Every claim costs gas. Only a claim shows whether it was a treasure."],
 ]
 const STORY := """Glassworks is a treasure hunt for several people in an abandoned glass factory, with an old forest around it.
 
-THE GOAL. One of the 217 things in the factory hides the treasure, the heart of the glassworks. Find out which one, inspect it, and be the first to claim it.
+THE GOAL. Thirteen of the 217 things in the factory hide a treasure, and all thirteen count the same. Every three of the thirty-six puzzles give the clues to one treasure, and the five locks give the clues to the thirteenth. Find out which things they are, inspect them, and claim them. A solved puzzle sets itself back, so every player can solve all of them.
 
 THE CLUES. The night shift locked away what it knew in five places: writing in milk on the west wall of the Warehouse that only shows under the hand lamp, three batch levers with a wheel in the Batch House, five singing glasses in the Cutting Shop, a stopped clock in the Canteen and a safe in the Foreman's Office. Each keeps a true clue about the thing: the room it is in, what kind of thing it is, its colour, the chalk mark on it, or in which half of the room it stands. The clues are riddles. There are 30 notes, graffiti and scrawls on the walls. About twenty tell how to open the locks, the rest are scribbles left by workers. A lock that one player opens is open for everybody, but each player has to read the paper inside. Let your teammate work the locks out; you can turn dials and strike glasses with use when they ask. Several true clues together leave only one thing. The sun rises in the east; now, late in the afternoon, it stands in the south-west.
 
 THE WORK. Before a thing can be claimed, the player's computer must work on it: a calculation on one processor core for about ten seconds or more, started by inspecting the thing. The work does not show whether the thing is the treasure. It only makes a claim possible.
 
-THE CLAIMS. A claim says: I think this is the treasure. The player chooses which worked things to claim: some, all or none. Every claim costs gas, the fee for writing on the blockchain. To pay it, the player needs the blockchain module running in Logos Basecamp, caught up with the network, with some money in its wallet. Someone who claims everything can lose more than they win, so the clues are worth money. Only after a claim is on the channel does the organiser's answer come: the treasure, or not. The organiser has fixed the answer before the hunt, sealed, so it cannot be changed later. Claims are public and stand in order. A claim does not name the thing. Another player can only recognise it after working on the same thing, and can then claim it too, but the earlier claim stays first. Nobody can reuse another player's claim as their own.
+THE CLAIMS. A claim says: I think this is a treasure. The player chooses which worked things to claim: some, all or none. Every claim costs gas, the fee for writing on the blockchain. To pay it, the player needs the blockchain module running in Logos Basecamp, caught up with the network, with some money in its wallet. Someone who claims everything can lose more than they win, so the clues are worth money. Only after a claim is on the channel does the organiser's answer come: a treasure, or not. The organiser has fixed the answer before the hunt, sealed, so it cannot be changed later. Claims are public and stand in order. A claim does not name the thing. Another player can only recognise it after working on the same thing, and can then claim it too, but the earlier claim stays first. Nobody can reuse another player's claim as their own.
 
 LOGOS. The game starts from Logos Basecamp, an app that runs small programs called modules on your own computer. Chat travels between the players through Logos messaging. Movement and shared toys go straight between players or through a small game server, because that is faster. Claims are written to a channel on the Logos blockchain, where everyone can check them. The player pays the fee for each claim from their own Logos wallet.
 

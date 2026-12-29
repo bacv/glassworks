@@ -12,6 +12,8 @@ var paints := {}
 var sparks: StandardMaterial3D
 var aimed_at := {}
 
+signal moved(id: String)
+
 
 func _ready() -> void:
 	main.use.extra.push_front(offer)
@@ -30,7 +32,16 @@ func put(id: String, to: int) -> void:
 	one.fresh = true
 	one.value = clampi(to, 0, one.most)
 	main.stones.news.append({"k": "toy", "id": id, "v": one.value})
+	moved.emit(id)
 	one.change.call(one.value, true)
+
+
+func back(id: String) -> void:
+	var one: Dictionary = all[id]
+	one.fresh = false
+	if one.value != one.start:
+		one.value = one.start
+		one.change.call(one.start, false)
 
 
 func turn(id: String) -> void:
@@ -48,6 +59,7 @@ func hear(raw: Dictionary) -> void:
 		return
 	one.fresh = one.fresh or not old
 	one.value = clampi(int(to), 0, one.most)
+	moved.emit(id)
 	one.change.call(one.value, not old)
 
 
