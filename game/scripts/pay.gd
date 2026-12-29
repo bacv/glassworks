@@ -37,6 +37,8 @@ func run() -> void:
 	main.link.send({"t": "inspect", "item": main.hunt.by_id[thing.id].hash})
 	check("the item is worked", await until(func() -> bool: return main.hunt.results.get(thing.id, "") == "worked", 90.0), thing.id)
 	main.claim([thing.id])
+	await until(func() -> bool: return main.hud.confirm.open(), 20.0)
+	main.hud.confirm.answer(true)
 	check("the claim is paid", await until(func() -> bool: return told("you paid"), 60.0), main.purse)
 	if main.argument("judged"):
 		check("the claim is in the chain", await until(func() -> bool: return told("your claim is in the chain"), 1800.0), main.hunt.results.get(thing.id, ""))

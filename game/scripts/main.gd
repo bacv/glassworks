@@ -469,7 +469,22 @@ func settle(message: Dictionary) -> void:
 		hud.add_line("", "Nothing was sent or paid. " + why)
 		remember("Your teammate tried to claim, but could not. " + why)
 		return
-	pay()
+	if state == "server only" or message.has("error"):
+		pay()
+	elif not hud.confirm.open():
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		hud.confirm.ask(wanted.map(func(id: String) -> String: return "%s (%s)" % [hunt.by_id[id].name, room_name(id)]), message, Hunt.TREASURES, hunt.world.items.size(), confirmed)
+
+
+func confirmed(good: bool) -> void:
+	if not hud.notebook.visible and not hud.menu.visible:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if good:
+		pay()
+		return
+	wanted = []
+	hud.announce("Nothing was sent or paid.")
+	remember("Your teammate looked at the price of a claim and decided not to pay.")
 
 
 static func missing(message: Dictionary) -> String:
@@ -510,16 +525,20 @@ func wallet_line(message: Dictionary) -> String:
 	return "%s, never more than %d. Your wallet has %d." % [cost, int(message.limit), int(message.balance)]
 
 
+func show_worked() -> void:
+	var worked := []
+	for id: String in hunt.results:
+		worked.append({"id": id, "name": "%s, %s" % [hunt.by_id[id].name, room_name(id)], "state": hunt.results[id]})
+	hud.list_claims(worked)
+
+
 func open_notebook(on: bool) -> void:
 	player.zooming = false
 	hud.notebook.visible = on
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
 	if on:
 		hud.journal.show_page()
-		var worked := []
-		for id: String in hunt.results:
-			worked.append({"id": id, "name": "%s, %s" % [hunt.by_id[id].name, room_name(id)], "state": hunt.results[id]})
-		hud.list_claims(worked)
+		show_worked()
 		hud.purse.text = purse
 		if link:
 			link.send({"t": "wallet"})
@@ -575,6 +594,8 @@ func on_message(message: Dictionary) -> void:
 			feats.hear(message)
 		"work", "done", "sent":
 			hunt.hear(message)
+			if message.t == "sent" and hud.notebook.visible:
+				show_worked()
 		"wallet":
 			purse = wallet_line(message)
 			hud.purse.text = purse
@@ -644,6 +665,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F11:
 		settings.put("fullscreen", not settings.values.fullscreen)
+	elif hud.confirm.open():
+		if event.is_action_pressed("ui_cancel"):
+			hud.confirm.answer(false)
 	elif event.is_action_pressed("ui_cancel"):
 		if hud.entry.visible:
 			hud.close_chat()

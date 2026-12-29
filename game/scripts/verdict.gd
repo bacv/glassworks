@@ -50,6 +50,8 @@ func claim(thing: Dictionary) -> bool:
 	check("%s is worked" % thing.id, worked, main.hunt.results)
 	if worked:
 		main.claim([thing.id])
+		await until(func() -> bool: return main.hud.confirm.open(), 20.0)
+		main.hud.confirm.answer(true)
 	return worked
 
 

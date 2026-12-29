@@ -45,11 +45,41 @@ func claims() -> void:
 		main.on_message(asks[words].merged({"t": "wallet"}))
 		main.on_message({"t": "wallet", "balance": 50000, "limit": 10000, "last": null})
 		check("no claim, but the hint \"%s\"" % words, words in main.hud.toast.text and wire.sent.map(func(one: Dictionary) -> String: return one.t) == ["wallet"], main.hud.toast.text)
+	var ready := {"t": "wallet", "balance": 1250000, "limit": 50000, "last": 16476}
+	var paid := func() -> int: return wire.sent.filter(func(one: Dictionary) -> bool: return one.t == "claim").size()
 	wire.sent = []
 	main.claim([id])
+	main.on_message(ready)
+	check("the price is shown before anything is paid", main.hud.confirm.open() and paid.call() == 0 and "16 476" in main.hud.confirm.body.text and "50 000" in main.hud.confirm.body.text and "1 250 000" in main.hud.confirm.body.text, main.hud.confirm.body.text)
+	check("with a warning", "13 of the 217" in main.hud.confirm.warning.text, main.hud.confirm.warning.text)
+	check("the player stands still meanwhile", main.hud.busy(), "")
+	await get_tree().create_timer(0.3).timeout
+	check("the first time it fits its words", main.hud.confirm.panel.size.y < 520.0, main.hud.confirm.panel.size)
+	check("Enter does not pay", main.hud.confirm.no.has_focus(), "")
+	main.hud.confirm.no.pressed.emit()
+	main.on_message(ready)
+	check("no means nothing is paid", paid.call() == 0 and not main.hud.confirm.open() and main.wanted.is_empty(), wire.sent)
+	main.claim([id])
+	main.on_message(ready)
+	var key := InputEventAction.new()
+	key.action = "ui_cancel"
+	key.pressed = true
+	main._unhandled_input(key)
+	check("Escape means no as well", paid.call() == 0 and not main.hud.confirm.open() and not main.hud.menu.visible, wire.sent)
+	main.claim([id])
 	for turn in 2:
-		main.on_message({"t": "wallet", "balance": 50000, "limit": 10000, "last": null})
+		main.on_message(ready)
+	main.hud.confirm.yes.pressed.emit()
+	main.hud.confirm.yes.pressed.emit()
+	main.on_message(ready)
 	check("a claim is sent once when the node is ready", wire.sent.filter(func(one: Dictionary) -> bool: return one.t == "claim").size() == 1, wire.sent)
+	var before: String = main.state
+	main.state = "server only"
+	wire.sent = []
+	main.claim([id])
+	main.on_message({"t": "wallet", "error": "no blockchain module"})
+	check("a free claim asks nothing", paid.call() == 1 and not main.hud.confirm.open(), wire.sent)
+	main.state = before
 	main.hunt.results.erase(id)
 	main.link = null
 	wire.queue_free()
@@ -85,7 +115,7 @@ func keep() -> void:
 
 func run() -> void:
 	Mouth.patience = 150.0
-	claims()
+	await claims()
 	main.ears.set_process(true)
 	var player: Player = main.player
 	player.place(Vector3(3.0, 0.1, 3.0), 0.0)

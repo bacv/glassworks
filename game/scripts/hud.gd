@@ -48,6 +48,7 @@ var journal: Journal
 var lead: Label
 var menu: PanelContainer
 var claims: VBoxContainer
+var confirm: Confirm
 var purse: Label
 var settings: Settings
 var dot: Panel
@@ -113,6 +114,7 @@ func _ready() -> void:
 	air.visible = false
 	build_paper()
 	build_notebook()
+	confirm = Confirm.new(self)
 	build_menu()
 	build_chat()
 
@@ -246,14 +248,7 @@ func list_claims(worked: Array) -> void:
 		rows.add_child(box)
 	count.call()
 	send.pressed.connect(func() -> void:
-		claimed.emit(chosen.keys())
-		for each: Node in rows.get_children():
-			if each is CheckBox and each.button_pressed:
-				each.disabled = true
-				each.text += ": claim sent"
-				each.set_pressed_no_signal(false)
-		chosen.clear()
-		count.call())
+		claimed.emit(chosen.keys()))
 	claims.add_child(send)
 
 
@@ -748,7 +743,7 @@ func _process(delta: float) -> void:
 
 func busy() -> bool:
 	var party: Party = get_parent().get("party") if get_parent().get("party") else null
-	return menu.visible or notebook.visible or entry.visible or party != null and party.panel.visible
+	return menu.visible or notebook.visible or entry.visible or confirm.open() or party != null and party.panel.visible
 
 
 func turn_compass(yaw: float, place: String, unread: int) -> void:
