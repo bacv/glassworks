@@ -86,7 +86,7 @@ func pay_and_see() -> void:
 		check("%s is paid" % thing.id, await until(func() -> bool: return told("%s: claim posted, you paid" % thing.name), 900.0), main.purse)
 		check("%s is final" % thing.id, await until(func() -> bool: return told("%s: your claim is final" % thing.name), 1800.0), main.hunt.results.get(thing.id))
 		if thing == treasure:
-			check("the banner names me", await until(func() -> bool: return crown_text != "", 600.0) and crown_text == "You found treasure 13 first.", crown_text)
+			check("the banner names me", await until(func() -> bool: return crown_text != "", 600.0) and crown_text == "You found the treasure of the five locks first.\nYou have found 1 of 13 treasures.", crown_text)
 			check("the thing is the treasure", main.hunt.results.get(thing.id) == "treasure" and main.reveal != null, main.hunt.results)
 			await card(thing, "(a treasure)", "This is a treasure, and you found it.", "claimer-treasure")
 	check("the wrong claim is answered", await until(func() -> bool: return told(WRONG), 600.0), lines.slice(-3))
@@ -97,5 +97,5 @@ func pay_and_see() -> void:
 
 func see_the_other() -> void:
 	check("the other player is here", await until(func() -> bool: return met(NAMES.claimer), 600.0), main.crew.people.size())
-	check("the banner names the other player", await until(func() -> bool: return crown_text != "", 3000.0) and crown_text == "%s found treasure 13 first." % NAMES.claimer, crown_text)
+	check("the banner names the other player", await until(func() -> bool: return crown_text != "", 3000.0) and crown_text == "%s found the treasure of the five locks first." % NAMES.claimer, crown_text)
 	check("nothing is given away about the place", main.reveal == null and not "treasure" in main.hunt.results.values(), main.hunt.results)

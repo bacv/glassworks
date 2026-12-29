@@ -189,6 +189,13 @@ func glow(colour: Color, strength := 2.0) -> StandardMaterial3D:
 	return glows[key]
 
 
+static func lit(colour: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = colour
+	return material
+
+
 static func lamp(to: Node3D, at: Vector3, colour: Color, energy: float, far: float) -> OmniLight3D:
 	var node := OmniLight3D.new()
 	node.position = at

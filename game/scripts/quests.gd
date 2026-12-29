@@ -265,7 +265,7 @@ func clue(id: String) -> String:
 	if prizes.is_empty():
 		prizes = JSON.parse_string(FileAccess.get_file_as_string("res://world/prizes.json"))
 	var n := group_of(id)
-	return "Treasure %d: %s" % [n + 1, prizes[n][GROUPS[n].find(id)]]
+	return "Treasure no. %d: %s" % [n + 1, prizes[n][GROUPS[n].find(id)]]
 
 
 func solve(id: String) -> void:

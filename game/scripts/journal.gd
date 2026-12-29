@@ -101,7 +101,7 @@ func gap(tall := 8.0) -> void:
 func leads() -> void:
 	var locks: Locks = main.locks
 	var hidden := 0
-	line("Five locks each keep one true clue about treasure 13. The notes on the walls tell how to open them.", 14, Color(Hud.INK, 0.75))
+	line("Five locks each keep one true clue about one treasure. The notes on the walls tell how to open them.", 14, Color(Hud.INK, 0.75))
 	for id: String in Riddles.ALL:
 		if not locks.heard_of(id):
 			hidden += 1
@@ -226,16 +226,17 @@ func scribbles() -> void:
 func lamps() -> void:
 	var quests: Quests = main.quests
 	line("%d of 36 lamps burn on the board in the Furnace Hall. Each puzzle lights one." % quests.solved.size(), 14, Color(Hud.INK, 0.75))
+	line("You have found %s." % main.hunt.score(), 16)
 	line("Every three puzzles tell you about one treasure. Find that thing and claim it.", 14, Color(Hud.INK, 0.75))
 	for n in Quests.GROUPS.size():
 		var clues: Array = Quests.GROUPS[n].filter(func(id: String) -> bool: return quests.done(id)).map(func(id: String) -> String: return quests.clue(id).get_slice(": ", 1))
 		if clues:
 			gap(4)
-			line("Treasure %d, %d of 3 clues" % [n + 1, clues.size()], 18, RUST)
+			line("Treasure no. %d: %d of 3 clues" % [n + 1, clues.size()], 18, RUST)
 			line(" ".join(clues), 15)
 	gap(4)
 	line("Power to the stack", 20, RUST)
-	line("Storage, Delivery and Blockchain have no power. Bring it into the factory, then mend the wires in the three boxes.", 14, Color(Hud.INK, 0.75))
+	line("Storage, Delivery and Blockchain have no power. Bring it into the yard, follow the three cables and mend them, then wire up the three boxes.", 14, Color(Hud.INK, 0.75))
 	for text: String in main.power.told():
 		line("“%s”" % text, 15)
 	var hidden: PackedStringArray = []

@@ -73,7 +73,7 @@ Rectangle {
         const who = one.mine ? "You" : `Player ${(one.kind === "claim" ? one.by : one.detail.player).slice(0, 8)}`;
         if (one.kind === "claim")
             return `${who} claimed a thing`;
-        return one.detail.found ? `${who} found treasure ${one.detail.treasure || 13}, place ${one.detail.place}` : `The organiser judged a claim: ${who}, not a treasure`;
+        return one.detail.found ? `${who} found ${(one.detail.treasure || 13) === 13 ? "the treasure of the five locks" : `treasure no. ${one.detail.treasure}`}, place ${one.detail.place}` : `The organiser judged a claim: ${who}, not a treasure`;
     }
 
     function entryProof(one) {
@@ -262,7 +262,7 @@ Rectangle {
                     wrapMode: Text.WordWrap
                     color: "#d8d2bf"
                     font.pixelSize: 16
-                    text: "One thing in this abandoned glass factory hides a treasure. A few of the notes on its walls describe it. Search alone or with everyone else who is inside right now."
+                    text: "Thirteen things in this abandoned glass factory hide a treasure. Puzzles, locks and notes give you the clues. Search alone or with everyone else who is inside right now."
                 }
                 ColumnLayout {
                     Layout.fillWidth: true

@@ -180,6 +180,7 @@ func late() -> void:
 	await ticks(60 * 4)
 	check("meets the other there", main.player.global_position.distance_to(other().body.global_position) < 5.0, other().body.global_position)
 	check("sees the other fly a drone", await until(func() -> bool: return main.drones.all[1].state == Drones.FLYING and main.drones.all[1].node.position.y > 3.0, 30.0), main.drones.all[1].node.position)
+	check("sees the other hold the controls", await until(func() -> bool: return other().body.doing == "pilot" and other().body.gear.size() == 2 and other().body.gear[0].visible, 10.0), other().body.doing)
 	check("and cannot take it", not main.drones.ready_to_fly(1), main.drones.all[1].by)
 	check("sees it crash", await until(func() -> bool: return main.drones.all[1].state == Drones.GONE, 30.0), main.drones.all[1].state)
 	check("knows the window broken before", main.glass.broken.size() >= 4 and not main.frames.holes.is_empty(), [main.glass.broken.size(), main.frames.holes.size()])

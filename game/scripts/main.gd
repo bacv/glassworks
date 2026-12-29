@@ -53,6 +53,7 @@ var frames: Frames
 var drones: Drones
 var quests: Quests
 var power: Power
+var makers: Makers
 var talk: Talk
 var poles: Poles
 var party: Party
@@ -238,6 +239,9 @@ func _ready() -> void:
 	power = Power.new()
 	power.main = self
 	add_child(power)
+	makers = Makers.new()
+	makers.main = self
+	add_child(makers)
 	wardrobe = Wardrobe.new()
 	wardrobe.main = self
 	add_child(wardrobe)
@@ -285,7 +289,7 @@ func _ready() -> void:
 	clock("ready")
 	first_picture()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "leaps", "watts", "limbs", "clothes", "blend", "clues", "fetch", "holes", "pilot", "lamps", "gang", "scrolls"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "leaps", "watts", "locals", "limbs", "clothes", "blend", "clues", "fetch", "holes", "pilot", "lamps", "gang", "scrolls"]:
 		if DisplayServer.get_name() == "headless":
 			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
@@ -595,8 +599,8 @@ func on_message(message: Dictionary) -> void:
 			if message.found and (message.mine or int(message.place) < int(first_place.get(prize, 1 << 30))):
 				first_place[prize] = mini(int(first_place.get(prize, 1 << 30)), int(message.place))
 				var who: String = "You" if message.mine else String(message.who).left(24)
-				crowned = "%s found treasure %d%s" % [who, prize, " first" if message.place == 1 else ", as number %d" % message.place]
-				hud.crown("Treasure %d of %d" % [prize, Hunt.TREASURES], crowned + ".")
+				crowned = "%s found %s%s" % [who, Hunt.title(prize), " first" if message.place == 1 else ", after %d other%s" % [int(message.place) - 1, "" if message.place == 2 else "s"]]
+				hud.crown("You found a treasure" if message.mine else "A treasure was found", crowned + "." + ("\nYou have found %s." % hunt.score() if message.mine else ""))
 				remember(crowned + ".")
 			elif message.mine and not message.found:
 				hud.add_line("", "Your claim was checked. It is not a treasure.")

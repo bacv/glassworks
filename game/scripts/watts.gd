@@ -41,6 +41,15 @@ func gather() -> void:
 		power.strip(main.hunt.by_id[id])
 
 
+func mend_all() -> void:
+	for i in 3:
+		for j in Power.CUTS[i].size():
+			gather()
+			power.mend(i, j)
+	gather()
+	gather()
+
+
 func fits(order: Array, station: int, known: Array) -> bool:
 	if order[2] == 3:
 		return false
@@ -69,10 +78,10 @@ func run() -> void:
 		known[station] = Power.RIGHT[station]
 	for i in Power.NOTES.size():
 		var one: Array = Power.NOTES[i]
-		check("paper %d can be read" % (i + 1), reachable(one[0] + Vector3(sin(one[1] * PI / 2.0), 0, cos(one[1] * PI / 2.0)) * 0.1), one[0])
+		check("paper %d can be read" % (i + 1), reachable(Power.paper(i)[0] + Vector3(sin(Power.paper(i)[1] * PI / 2.0), 0, cos(Power.paper(i)[1] * PI / 2.0)) * 0.1), one)
 		power.read(i)
 	check("the notebook keeps the papers", power.told().size() == Power.NOTES.size(), power.told().size())
-	for at: Vector3 in [Power.INTAKE + Vector3(0, 1.4, 0.4), Power.TAP + Vector3(0, 2.0, 0.4), Power.DRUM + Vector3(0, 1.0, 0.7)] + range(3).map(func(i: int) -> Vector3: return Power.BOXES[i][0] + Vector3(0, 1.4, 0.4)):
+	for at: Vector3 in [Power.INTAKE + Vector3(0, 1.4, 0.4), Power.TAP + Vector3(0, 2.0, 0.4), Power.DRUM + Vector3(0, 1.0, 0.7)] + range(3).map(func(i: int) -> Vector3: return Power.BOXES[i][0] + Basis(Vector3.UP, Power.BOXES[i][1] * PI / 2.0) * Vector3(0, 1.4, 0.4)):
 		check("a station can be reached", reachable(at), at)
 	for id: String in Power.SOURCES:
 		check("%s stands in the factory" % id, main.hunt.by_id.has(id), main.hunt.by_id.get(id, {}).get("name"))
@@ -87,12 +96,28 @@ func run() -> void:
 	check("line 1 is dead", not power.live(), "")
 	any("Turn the main switch to line 2")
 	check("line 2 brings power", power.live(), "")
+	power.mend(0, 0)
+	check("no wire, no repair", power.value("b_0_0") == 0, "")
 	gather()
-	check("wires come out of the things", power.pocket == [0, 2, 2, 2, 2, 2], power.pocket)
+	check("wires come out of the things", power.pocket == [0, 3, 3, 3, 3, 2], power.pocket)
+	for i in 3:
+		check("the cable to %s has %d breaks" % [Power.STATIONS[i], Power.CUTS[i].size()], power.cuts[i].size() == Power.CUTS[i].size(), power.cuts[i])
+		for at: Vector3 in power.cuts[i]:
+			check("a break of %s can be reached" % Power.STATIONS[i], reachable(at + Vector3(0, 0.12, 0)), at)
+	wire(1, Power.RIGHT[1])
+	power.pull(1)
+	check("a broken cable brings nothing", power.value("on_1") == 0 and power.live(), "")
+	for k in 3:
+		for again in 6:
+			if power.value("w_1_%d" % k):
+				power.pocket = [0, 0, 0, 0, 0, 0]
+				power.change_wire("w_1_%d" % k)
+	mend_all()
+	check("mended cables are whole", range(3).all(func(i: int) -> bool: return power.whole(i)), "")
 	wire(0, [2, 4, 5])
 	power.pull(0)
 	check("a wrong order trips the main", not power.live() and power.value("on_0") == 0 and power.value("w_0_0") == 0, "")
-	check("and gives the wires back", power.pocket == [0, 2, 2, 2, 2, 2], power.pocket)
+	check("and gives the wires back", power.pocket == [0, 3, 3, 3, 3, 3], power.pocket)
 	any("Turn the main switch to line 1")
 	any("Turn the main switch to line 2")
 	for i: int in [1, 0, 2]:
@@ -105,7 +130,7 @@ func run() -> void:
 	await outside()
 	any("Turn the main switch to line 1")
 	any("Turn the main switch to line 2")
-	gather()
+	mend_all()
 	for i: int in [1, 0, 2]:
 		wire(i, Power.RIGHT[i])
 		power.pull(i)

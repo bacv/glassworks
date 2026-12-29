@@ -35,6 +35,16 @@ func run() -> void:
 	await ticks(20)
 	main.use.use()
 	check("takes off", drones.flown == 0 and player.piloting and drones.eye.current, drones.flown)
+	await ticks(50)
+	var body: Body = player.body
+	check("the pilot wears goggles and holds the controls", player.shown == "pilot" and body.gear.size() == 2 and body.gear.all(func(one: Node3D) -> bool: return one.is_visible_in_tree()) and not body.parts.HandR.visible, player.shown)
+	for called: String in ["LeftHand", "RightHand"]:
+		var hand: Vector3 = body.figure.bones.global_transform * body.figure.bones.get_bone_global_pose(body.figure.at[called]).origin
+		check("%s is at the controls" % called, hand.distance_to(body.gear[1].global_position) < 0.17, hand - body.gear[1].global_position)
+	player.reach = 0.1
+	player._process(0.0)
+	check("the pilot can be seen even with the back to a wall", body.visible, player.reach)
+	check("others get the pose", Parkour.shape(Parkour.code("pilot", 0), Parkour.hint("pilot", 0.0)) == "pilot", "")
 	check("flies across the hall", await fly_to(Vector3(8, 4.5, 0)), drones.all[0].node.position)
 	check("the player stays", player.global_position.distance_to(Drones.PADS[0]) < 2.0, player.global_position)
 	var sent: Array = main.stones.news.filter(func(one: Dictionary) -> bool: return one.k == "drone")
@@ -52,6 +62,7 @@ func run() -> void:
 	check("drops it", landed.size() == 1 and landed[0][1] and Vector2(box.global_position.x - 2, box.global_position.z - 0.5).length() < 0.8 and box.global_position.y < 1.2, box.global_position)
 	drones.stop()
 	await ticks(150)
+	check("the goggles come off", player.shown != "pilot" and not body.gear[0].visible and body.parts.HandR.visible, player.shown)
 	check("lands when let go", drones.flown < 0 and not player.piloting and player.camera.current and drones.all[0].state == Drones.RESTING, drones.all[0].node.position)
 	player.place(drones.all[0].node.position * Vector3(1, 0, 1) + Vector3(0, 0.1, 1.2), 0.0)
 	await ticks(20)

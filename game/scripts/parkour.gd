@@ -6,8 +6,8 @@ const LATE := 0.14
 const EARLY := 0.11
 const ARMS := 1.86
 const AWAY := 0.33
-const SHAPES := ["hang", "vault", "slide", "roll", "wall", "mantle"]
-const BASES := [1, 1, 0, 0, 1, 2]
+const SHAPES := ["hang", "vault", "slide", "roll", "wall", "mantle", "pilot"]
+const BASES := [1, 1, 0, 0, 1, 2, 3]
 
 const GUIDE := [
 	["C, RUNNING AT A LEDGE", "Vault low over it. Best close before the ledge."],

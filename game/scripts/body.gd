@@ -50,6 +50,8 @@ var paced := 0.0
 var cut := false
 var doing := ""
 var since := 0.0
+var gear: Array[Node3D] = []
+var lap: Node3D
 
 
 func _init(look := {}) -> void:
@@ -69,6 +71,7 @@ func wear(look: Dictionary) -> void:
 	parts = {}
 	rest = {}
 	drawn = false
+	gear = []
 	frame = Node3D.new()
 	frame.name = "Frame"
 	frame.visible = not cased
@@ -94,6 +97,65 @@ func wear(look: Dictionary) -> void:
 
 func swing(part: String, x: float, z := 0.0, y := 0.0) -> void:
 	pose[part] = Vector3(x, y, z)
+
+
+func equip(on: bool) -> void:
+	if gear.is_empty():
+		if not on:
+			return
+		gear = [goggles(), remote()]
+		gear[0].visible = false
+	if gear[0].visible != on:
+		for one in gear:
+			one.visible = on
+		parts["HandR"].visible = not on
+
+
+func goggles() -> Node3D:
+	var node := Node3D.new()
+	parts["Head"].add_child(node)
+	var black := Relics.plastic(Color("1c1d20"))
+	var grey := Relics.plastic(Color("4a4d52"))
+	var cloth := Relics.plastic(Color("b5521c"))
+	Toys.box(node, Vector3(0, 0.084, 0.150), Vector3(0.176, 0.098, 0.082), black)
+	Toys.box(node, Vector3(0, 0.084, 0.194), Vector3(0.150, 0.074, 0.010), grey)
+	Toys.box(node, Vector3(0, 0.070, 0.104), Vector3(0.150, 0.060, 0.030), black)
+	Toys.box(node, Vector3(0.052, 0.103, 0.201), Vector3(0.020, 0.020, 0.008), black)
+	Toys.ball(node, Vector3(-0.056, 0.104, 0.200), Vector3.ONE * 0.010, Toys.lit(Color(1.0, 0.15, 0.1)))
+	for x: float in [-0.066, 0.066]:
+		Toys.tube(node, Vector3(x, 0.165, 0.150), 0.0035, 0.075, black).rotation.z = -signf(x) * 0.35
+		Toys.ball(node, Vector3(x * 1.20, 0.203, 0.150), Vector3(0.022, 0.014, 0.022), grey)
+	var before := Vector3.ZERO
+	for i in 17:
+		var a := lerpf(-2.35, 2.35, i / 16.0)
+		var here := Vector3(sin(a) * 0.112, 0.092, -0.012 - cos(a) * 0.140)
+		if i:
+			var piece := Toys.box(node, (before + here) / 2.0, Vector3(0.007, 0.034, before.distance_to(here) + 0.006), cloth)
+			piece.basis = Basis.looking_at(here - before)
+		before = here
+	return node
+
+
+func remote() -> Node3D:
+	var node := Node3D.new()
+	node.position = Vector3(0, 0.115, 0.315)
+	node.rotation.x = 0.45
+	parts["Torso"].add_child(node)
+	var black := Relics.plastic(Color("24262a"))
+	var grey := Relics.plastic(Color("8a8c8e"))
+	var steel := Relics.metal(Color("b9bcc0"), 0.2)
+	Toys.box(node, Vector3.ZERO, Vector3(0.200, 0.040, 0.125), black)
+	Toys.box(node, Vector3(0, 0.021, 0.030), Vector3(0.060, 0.004, 0.036), Toys.lit(Color(0.25, 0.55, 0.45)))
+	Toys.box(node, Vector3(0, 0.021, -0.034), Vector3(0.070, 0.004, 0.020), Relics.plastic(Color("c9742a")))
+	for x: float in [-0.062, 0.062]:
+		Toys.tube(node, Vector3(x, 0.022, 0.006), 0.024, 0.006, grey)
+		Toys.tube(node, Vector3(x, 0.036, 0.006), 0.004, 0.026, steel)
+		Toys.tube(node, Vector3(x, 0.050, 0.006), 0.009, 0.006, black)
+		Toys.box(node, Vector3(x * 1.35, 0.010, 0.066), Vector3(0.026, 0.016, 0.014), grey)
+	var rod := Toys.tube(node, Vector3(0.045, 0.085, 0.085), 0.0035, 0.150, steel)
+	rod.rotation.x = 0.45
+	Toys.box(node, Vector3(0, 0.0, 0.066), Vector3(0.090, 0.030, 0.010), grey)
+	return node
 
 
 func give(thing: Node3D) -> void:
@@ -205,11 +267,18 @@ func animate(state: String, speed: float, delta: float) -> void:
 			swing("Torso", 0.10 + 0.012 * sin(phase * 0.6))
 			swing("Head", -0.04)
 			drop = -0.82
+		"pilot":
+			swing("UpperArmL", -0.25, 0.14)
+			swing("UpperArmR", -0.25, -0.14)
+			swing("ForeArmL", -1.20, 0.0, -0.38)
+			swing("ForeArmR", -1.20, 0.0, 0.38)
+			swing("Head", -0.04 + 0.03 * sin(phase * 0.31), 0.05 * sin(phase * 0.23), 0.07 * sin(phase * 0.17))
 		"paint":
 			swing("UpperArmR", -1.45 + 0.10 * sin(phase * 0.7), -0.1 + 0.16 * sin(phase * 1.1))
 			swing("ForeArmR", -0.15 - 0.10 * sin(phase * 0.7))
+	equip(state == "pilot")
 	var over := []
-	if armed and state not in ["climb", "mantle"]:
+	if armed and state not in ["climb", "mantle", "pilot"]:
 		over.append("sword")
 	elif talking > 0.0 and state == "ground":
 		over.append("talk")
@@ -220,7 +289,7 @@ func animate(state: String, speed: float, delta: float) -> void:
 	var high := global_position.y if is_inside_tree() else 0.0
 	rise = lerpf(rise, clampf((high - height) / maxf(delta, 0.001), -2.5, 2.5), 1.0 - exp(-delta * 14.0))
 	height = high
-	var known := "chat" if talking > 0.0 and state == "sit" else ("ground" if state == "paint" else ("air" if state in Parkour.SHAPES and state != "mantle" else state))
+	var known := "chat" if talking > 0.0 and state == "sit" else ("ground" if state in ["paint", "pilot"] else ("air" if state in Parkour.SHAPES and state != "mantle" else state))
 	var played := moves.play(known, speed, delta, rise)
 	var clip: Dictionary = played[0]
 	var off: Vector3 = played[1]

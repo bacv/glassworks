@@ -174,5 +174,12 @@ func run() -> void:
 	party.seen.clear()
 	await ticks(10)
 	check("with few games the panel is small again: %d" % party.panel.size.y, party.panel.size.y < 520.0, "")
+	var items: Array = main.hunt.world.items
+	main.on_message({"t": "verdict", "who": "Ada", "mine": true, "found": true, "place": 1, "item": items[0].hash, "prize": null})
+	check("the first treasure counts as 1 of 13", main.hud.banner.get_child(1).text == "You found the treasure of the five locks first.\nYou have found 1 of 13 treasures.", main.hud.banner.get_child(1).text)
+	main.on_message({"t": "verdict", "who": "Ada", "mine": true, "found": true, "place": 3, "item": items[1].hash, "prize": 4})
+	check("the second as 2 of 13", main.hud.banner.get_child(1).text == "You found treasure no. 4, after 2 others.\nYou have found 2 of 13 treasures.", main.hud.banner.get_child(1).text)
+	main.on_message({"t": "verdict", "who": "Ben", "mine": false, "found": true, "place": 1, "item": null, "prize": 7})
+	check("somebody else's find shows no score", main.hud.banner.get_child(0).text == "A treasure was found" and main.hud.banner.get_child(1).text == "Ben found treasure no. 7 first.", main.hud.banner.get_child(1).text)
 	print("SCROLLS ", "OK" if failures == 0 else "FAILED")
 	get_tree().quit(1 if failures else 0)

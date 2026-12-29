@@ -154,6 +154,14 @@ static func prize_of(message: Dictionary) -> int:
 	return int(n) if (n is float or n is int) and int(n) > 0 else TREASURES
 
 
+static func title(prize: int) -> String:
+	return "the treasure of the five locks" if prize == TREASURES else "treasure no. %d" % prize
+
+
+func score() -> String:
+	return "%d of %d treasures" % [results.values().count("treasure"), TREASURES]
+
+
 func hear(message: Dictionary) -> void:
 	match message.get("t"):
 		"welcome":

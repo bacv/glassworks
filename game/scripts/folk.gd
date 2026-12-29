@@ -4,6 +4,9 @@ extends Node3D
 const REACH := 2.6
 const NOTICE := 6.0
 const HEAR := 9.0
+const HAIL := 5.0
+const THEN := 1000
+const DOES := {"inspect": "kneels"}
 
 var main: Node3D
 var cast := {}
@@ -20,15 +23,18 @@ func add(one: Dictionary) -> void:
 	var to := Vector3(one.looks_at[0], one.looks_at[1], one.looks_at[2]) - at
 	var form := Body.new(one.look)
 	form.position = at
+	form.scale = Vector3.ONE * float(one.get("size", 1.0))
 	form.rotation.y = atan2(to.x, to.z)
 	add_child(form)
 	if one.id == "mg":
 		main.beach.settle.call_deferred(form)
 	var mouth := Node3D.new()
-	mouth.position.y = {"sit": -0.38, "lounge": -0.80}.get(one.state, 0.0)
+	mouth.position.y = {"sit": -0.38, "lounge": -0.80, "inspect": -0.45}.get(one.state, 0.0)
 	form.add_child(mouth)
 	Voice.pin(one.id, int(one.voice))
-	cast[one.id] = {"form": form, "mouth": mouth, "about": one, "told": 0}
+	if one.has("tone"):
+		Voice.tones[one.id] = float(one.tone)
+	cast[one.id] = {"form": form, "mouth": mouth, "about": one, "told": 0, "later": 0, "hailed": not one.has("hail")}
 
 
 func sits(at: Vector3) -> bool:
@@ -36,7 +42,7 @@ func sits(at: Vector3) -> bool:
 
 
 func head(id: String) -> Vector3:
-	return cast[id].form.global_position + Vector3(0, {"sit": 1.2, "lounge": 0.78}.get(cast[id].about.state, 1.55), 0)
+	return cast[id].form.global_position + Vector3(0, {"sit": 1.2, "lounge": 0.78, "inspect": 1.08}.get(cast[id].about.state, 1.55), 0)
 
 
 func offer() -> Dictionary:
@@ -44,17 +50,22 @@ func offer() -> Dictionary:
 	var ahead := -eye.global_basis.z
 	var bench: Dictionary = main.use.bench() if main.player.state == "ground" else {}
 	var seat := ahead.angle_to(bench.at + Vector3(0, 0.45, 0) - eye.global_position) if bench else INF
+	var best := ""
+	var least := INF
 	for id: String in cast:
 		var to := head(id) - eye.global_position
 		var away := head(id).distance_to(main.player.global_position + Vector3(0, 1.2, 0))
 		var angle := ahead.angle_to(to)
-		if away < REACH and angle < (0.42 if away > 1.2 else 0.9) and angle < seat - 0.08:
-			return {"text": "Talk to %s" % cast[id].about.name, "do": talk.bind(id)}
-	return {}
+		if away < REACH and angle < (0.42 if away > 1.2 else 0.9) and angle < seat - 0.08 and angle < least:
+			least = angle
+			best = id
+	return {"text": "Talk to %s" % cast[best].about.name, "do": talk.bind(best)} if best else {}
 
 
 func line(id: String, number: int) -> String:
 	var about: Dictionary = cast[id].about
+	if number >= THEN and about.has("then"):
+		return about.then[(number - THEN) % about.then.size()]
 	return about.lines[number] if number < about.lines.size() else about.after[(number - about.lines.size()) % about.after.size()]
 
 
@@ -64,7 +75,12 @@ func talk(id: String) -> void:
 	if speech.talking and speech.shine > 0.95 and speech.words.visible_characters >= 0:
 		return
 	var number: int = one.told
-	one.told += 1
+	if one.about.has("then") and main.power.value("on_2") == 1:
+		number = THEN + int(one.later)
+		one.later += 1
+	else:
+		one.told += 1
+	one.hailed = true
 	speak(id, number)
 	main.lessons.did("person")
 	main.feats.mark("people", id)
@@ -73,13 +89,17 @@ func talk(id: String) -> void:
 
 func speak(id: String, number: int) -> void:
 	var one: Dictionary = cast[id]
-	var text := line(id, number)
+	utter(id, line(id, number))
+
+
+func utter(id: String, text: String) -> void:
+	var one: Dictionary = cast[id]
 	Speech.of(one.mouth, id).say(text)
 	one.form.talking = 1.5 + text.length() * 0.06
 	if main.player.global_position.distance_to(one.form.global_position) < HEAR:
-		main.hud.add_line(one.about.name, text)
+		main.hud.add_line(one.about.name.left(1).to_upper() + one.about.name.substr(1), text)
 	if main.mate and main.mate.global_position.distance_to(one.form.global_position) < HEAR:
-		main.remember("%s, who sits %s, says: %s" % [one.about.name, one.about.place, text])
+		main.remember("%s, who %s %s, says: %s" % [one.about.name, DOES.get(one.about.state, "sits"), one.about.place, text])
 
 
 func hear(raw: Dictionary) -> void:
@@ -103,6 +123,9 @@ func _process(delta: float) -> void:
 			if to.length() < near and to.length() > 0.2:
 				near = to.length()
 				turn = wrapf(atan2(to.x, to.z) - form.rotation.y, -PI, PI)
+		if not one.hailed and main.player.global_position.distance_to(form.global_position) < HAIL and absf(main.player.global_position.y - form.global_position.y) < 1.2 and not main.hud.busy() and not main.player.piloting:
+			one.hailed = true
+			utter(id, one.about.hail)
 		form.gaze = lerpf(form.gaze, clampf(turn, -1.15, 1.15), 1.0 - exp(-delta * 4.0))
 		form.talking -= delta
 		form.animate(one.about.state, 0.0, delta)

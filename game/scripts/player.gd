@@ -176,7 +176,7 @@ func _physics_process(delta: float) -> void:
 	elif inspecting:
 		shown = "inspect"
 	elif piloting and shown == "ground":
-		shown = "inspect"
+		shown = "pilot"
 	elif shown == "ground" and kicked > 0.0:
 		shown = "kick"
 	elif shown == "ground" and painting:
@@ -334,7 +334,7 @@ func _process(delta: float) -> void:
 	free = minf(free, sweep(start, back * behind))
 	reach = free if free < reach else lerpf(reach, free, 1.0 - exp(-delta * 8.0))
 	camera.position.z = reach
-	body.visible = reach > (0.75 if body.visible else 0.95)
+	body.visible = piloting or reach > (0.75 if body.visible else 0.95)
 
 
 func sweep(from: Vector3, motion: Vector3) -> float:

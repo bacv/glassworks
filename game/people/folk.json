@@ -133,5 +133,160 @@
     "leather": "6a4a30"
    }
   }
+ },
+ {
+  "id": "mustache",
+  "name": "the guy with the mustache",
+  "voice": 1,
+  "tone": 1.0,
+  "at": [
+   -26.4,
+   3.9,
+   -33.0
+  ],
+  "looks_at": [
+   -25.7,
+   3.9,
+   -33.6
+  ],
+  "state": "inspect",
+  "place": "on the upper floor of the Sheet Hall, building a Logos node",
+  "hail": "Hey! You there. Are you good with cables? Come here a second.",
+  "lines": [
+   "Careful, don't step on that one. I'm building a Logos blockchain node. This board, that disk, and a fan out of a hair dryer.",
+   "A node keeps its own copy of the chain and checks every block by itself. Nobody has to tell me what's true. I can look it up here, on the floor.",
+   "But mine is still empty. A new node asks the nodes it knows for their newest block. Then it downloads everything it is missing. That's the initial block download.",
+   "The node I know is the base node. It's right below us, in the room without a window. And it has no power. So I'm trying to sync with a dark box.",
+   "Help me, will you? Bring line 2 into the yard. Mend the cable that goes round the west side. Then put the right three wires into the Blockchain box, and switch it on.",
+   "When it wakes up, my node copies the blocks and checks each one. Then it listens for a while longer, in case somebody shows it a better chain. Only then does it go online.",
+   "Once it's online it can make blocks too. Time is cut into slots, and every slot has a secret lottery. The more coins you hold, the better your odds. No mining, no noise. Well, the fan.",
+   "And nobody sees who won. The winner proves it with a zero-knowledge proof. Then the Blend network passes the block through other nodes, with delays, so you can't tell where it began.",
+   "A young block can still be replaced by a better chain. With enough blocks on top, it's final. Then it stays, even if we all regret it."
+  ],
+  "after": [
+   "Still no base node. Read the papers at the main switch in the yard, they tell you how to begin.",
+   "The dark room is right under my knees. Down the stairs, then west. Bring a lamp, and three wires.",
+   "I ask it for its newest block every few seconds. It's like calling somebody who has no phone."
+  ],
+  "then": [
+   "It hums! Can you feel it in the floor? The base node is up. Mine asked for its newest block, and now they're coming in.",
+   "Look at the screen. Every block gets checked before I keep it. Who was allowed to make it, what's inside, and which block came before. Trusting is faster. Checking is the point.",
+   "When it has caught up it listens a while, and then it's online. That's one more node in the world, and you did the hard part. Thank you.",
+   "Want your own? In Basecamp, the Blockchain module runs one for you. You can skip the part with the hair dryer.",
+   "Storage keeps the files, Delivery carries the messages, Blockchain remembers who did what. Three boxes, one stack. No landlord.",
+   "Go and see the two on the sofa in the Showroom. They know this software from the inside. It shows."
+  ],
+  "look": {
+   "wears": [
+    "Hair",
+    "Moustache"
+   ],
+   "dyes": {
+    "shirt": "47593f",
+    "trousers": "3b322a",
+    "hair": "2a1a11",
+    "skin": "b98a6c",
+    "leather": "4a3020"
+   }
+  }
+ },
+ {
+  "id": "bald",
+  "name": "the bald guy",
+  "voice": 4,
+  "tone": 0.88,
+  "at": [
+   90.02,
+   0.04,
+   -35.98
+  ],
+  "looks_at": [
+   90.02,
+   0.04,
+   -30.0
+  ],
+  "state": "sit",
+  "place": "on the sofa in the Showroom, writing Rust",
+  "hail": "Hey. Quick question. Do you write Rust?",
+  "lines": [
+   "Have you tried Rust streams, instead of a loop that polls the node and then sleeps for a second? A stream is an async iterator. You await the next block, and nobody has to nap.",
+   "And if every block needs some slow work, put buffer unordered behind the stream. Sixteen at once, never seventeen. Backpressure for free.",
+   "Don't hold a mutex guard across an await. Lock it, take what you need, drop it, then await. Otherwise the whole node waits for you, politely, forever.",
+   "Careful with select. The branches that lose get dropped in the middle of what they were doing. If yours isn't cancel safe, that's not a race, that's a robbery.",
+   "A block id is thirty-two bytes. A transaction id is thirty-two bytes. Give each its own type. It costs nothing at run time, and the compiler catches you before I do.",
+   "Unwrap is a promise. Expect is a promise with a signature. And the question mark is a promise that somebody upstairs will handle it.",
+   "You can collect an iterator of results into one result with a vector inside. It stops at the first error. I cried a little when I found out.",
+   "Clone it if you must. Ship it. Then come back, and find the borrow you really meant."
+  ],
+  "after": [
+   "So, did you try streams yet? No rush. I'll await.",
+   "A stream does nothing until somebody polls it. Like him, before coffee.",
+   "If you'd like to see what we write this for, there's a guy with a mustache building a node, upstairs in the Sheet Hall. Help him with the power.",
+   "I rewrote the coffee machine in Rust. It has never crashed. It has also never compiled."
+  ],
+  "look": {
+   "stout": 1.0,
+   "wears": [
+    "Moustache",
+    "Beard"
+   ],
+   "dyes": {
+    "shirt": "2f3f4f",
+    "trousers": "3b3a36",
+    "hair": "1a1210",
+    "skin": "c4967a",
+    "leather": "2a2522"
+   }
+  }
+ },
+ {
+  "id": "quiff",
+  "name": "the guy with the quiff",
+  "voice": 1,
+  "tone": 1.1,
+  "size": 0.91,
+  "at": [
+   90.78,
+   0.06,
+   -35.98
+  ],
+  "looks_at": [
+   90.78,
+   0.06,
+   -30.0
+  ],
+  "state": "sit",
+  "place": "on the sofa in the Showroom, fighting with C bindings",
+  "lines": [
+   "These C bindings are killing me. Rust gives me a beautiful result. C gives me a pointer and a shrug.",
+   "Who frees the string? Rust made it, so Rust has to free it. But C++ was feeling helpful. Now we both freed it, and nobody is free.",
+   "And a Rust panic must never cross into C. So we stop it at the border, take away its passport, and give it an error code.",
+   "But wait for the next blockchain module. It will reach the AGI PQAI level of reasoning. No more downloading blocks. It constructs the correct ones, straight from the weights.",
+   "We trained it on every block since genesis. Training loss, zero. Validation loss? Come on. It's a blockchain. Validation is what the other nodes are for.",
+   "Fork choice is just a softmax over all the forks. At temperature zero it picks the best chain. At temperature one it writes a better one.",
+   "Every slot gets its own attention head. There's a slot every second. By lunchtime the model has a headache.",
+   "A reorg is only backpropagation. You find the error at the tip, and push it back through the chain until genesis feels guilty.",
+   "Sometimes it hallucinates a transaction. We call that zero-shot finality. The guy who got paid is very supportive of the research.",
+   "Yesterday the gradients vanished. So did my balance. The model says it generalised."
+  ],
+  "after": [
+   "We quantised it to four bits, so it fits on a phone. Now nobody can own more than fifteen coins.",
+   "I asked it for a proof. It gave me a chain of thought. The verifier did not accept vibes.",
+   "It overfitted on genesis. Whatever you ask, it says block zero.",
+   "Undefined symbol. Same, honestly."
+  ],
+  "look": {
+   "wears": [
+    "Hair",
+    "BeardFull"
+   ],
+   "dyes": {
+    "shirt": "16181c",
+    "trousers": "2c3f63",
+    "hair": "17110f",
+    "skin": "b98a6c",
+    "leather": "1b1b1d"
+   }
+  }
  }
 ]

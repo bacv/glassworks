@@ -20,6 +20,7 @@ const TONES := [1.0, 0.93, 1.07]
 
 static var on := true
 static var pins := {}
+static var tones := {}
 static var locals: Array[String] = []
 static var working := 0
 static var robots := 0
@@ -62,7 +63,7 @@ func choose(who: String) -> void:
 	if not pins.has(who):
 		pins[who] = free_slot(number)
 	natural = NATURAL[pins[who] % NATURAL.size()]
-	tone = TONES[pins[who] / NATURAL.size()]
+	tone = tones.get(who, TONES[pins[who] / NATURAL.size()])
 
 
 static func pin(who: String, slot: int) -> void:

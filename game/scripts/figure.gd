@@ -44,6 +44,7 @@ var spot := {}
 var align := {}
 var firm := 1.0
 var tailed := false
+var stout := 0.0
 var crown := Quaternion.IDENTITY
 var limbs := {}
 var lift := 0.0
@@ -75,9 +76,12 @@ func _init(owner_body: Body, wanted: Dictionary) -> void:
 	var wears: Array = wanted.get("wears", ["PonyTail"] if woman else ["Hair"])
 	var dyes: Dictionary = wanted.get("dyes", {})
 	tailed = "PonyTail" in wears
+	stout = wanted.get("stout", 0.0)
+	material.set_shader_parameter("stout", stout)
 	material.set_shader_parameter("ring", float("Moustache" in wears and "Beard" in wears))
 	bones = load("res://people/woman.scn" if woman else "res://people/man.scn").instantiate()
 	add_child(bones)
+	bones.scale = Vector3(1.0 + 0.19 * stout, 1.0, 1.0 + 0.13 * stout)
 	material.shader = load("res://shaders/figure.gdshader")
 	for called: String in dyes:
 		material.set_shader_parameter(called, Color(dyes[called]))
@@ -135,6 +139,8 @@ func follow(state: String, delta: float) -> void:
 				turned[chain[i] + side] = above
 	trunk = turned.Torso
 	seat = turned.Pelvis
+	if stout > 0.0:
+		material.set_shader_parameter("trunk", Transform3D(Basis(turned.Pelvis.slerp(turned.Torso, 0.5)), Vector3.ZERO))
 	crown = turned.Head
 	var world := {}
 	world.Hips = turned.Pelvis
@@ -228,6 +234,8 @@ func brace(state: String, delta: float) -> void:
 			grip(delta)
 		"sit", "lounge":
 			perch(manner, delta)
+			if body.lap:
+				hold_on(body.lap, body.talking <= 0.0, Vector3(0.085, 0.050 + 0.006 * sin(body.phase * 5.0), -0.105), Vector3(-0.15, -0.22, 1.0), delta)
 		"hang":
 			dangle(delta)
 		"vault":
@@ -236,9 +244,32 @@ func brace(state: String, delta: float) -> void:
 			lean_on(0.35, 2.5, ["LeftHand", "RightHand"], delta)
 		"ground":
 			plant(delta)
+			clutch(state == "pilot", delta)
 	if share > 0.0:
 		for called: String in ghosts:
 			reach(GRIPS[called][0], ghosts[called], share)
+
+
+func clutch(on: bool, delta: float) -> void:
+	if body.gear.size() > 1:
+		hold_on(body.gear[1], on, Vector3(0.128, -0.022, -0.070), Vector3(-0.30, 0.10, 1.0), delta)
+
+
+func hold_on(thing: Node3D, on: bool, wrist: Vector3, fingers: Vector3, delta: float) -> void:
+	if not on and not limbs.has("LeftHand"):
+		return
+	var box: Transform3D = bones.global_transform.affine_inverse() * thing.global_transform
+	for called: String in ["LeftHand", "RightHand"]:
+		var one := limb(called)
+		var side := 1.0 if called.begins_with("Left") else -1.0
+		one.share = move_toward(one.share, 1.0 if on else 0.0, delta * 5.0)
+		if one.share <= 0.0:
+			limbs.erase(called)
+			continue
+		var share := smoothstep(0.0, 1.0, one.share)
+		reach(GRIPS[called][0], box * (wrist * Vector3(side, 1, 1)), share)
+		fold(called, bones.global_basis * (box.basis * (fingers * Vector3(side, 1, 1))), share)
+		one.tip = bones.get_bone_global_pose(at[called]).origin
 
 
 func shed() -> void:

@@ -16,6 +16,8 @@ uniform vec3 radius[4];
 uniform mat4 moved[4];
 uniform mat4 turned[4];
 uniform float ring = 0.0;
+uniform float stout = 0.0;
+uniform mat4 trunk = mat4(1.0);
 uniform float vest = 0.0;
 uniform float hat = 0.0;
 uniform float overalls = 0.0;
@@ -55,6 +57,13 @@ void vertex() {
 	if (tailed > 0.0 && still.y > 1.3 && (kind == 4 || kind == 1)) {
 		float loose = smoothstep(-0.120, -0.150, still.z);
 		VERTEX += mat3(head) * ((tail * vec4(still, 1.0)).xyz - still) * loose;
+	}
+	if (stout > 0.0 && abs(still.x) < 0.24 && still.y > 0.80 && still.y < 1.45 && kind != 4) {
+		vec2 out_way = normalize(vec2(still.x * 0.9, still.z + 0.012));
+		float high = (still.y - 1.07) / (still.y > 1.07 ? 0.25 : 0.17);
+		float round_one = exp(-high * high) * (1.0 - smoothstep(0.17, 0.24, abs(still.x)));
+		float much = mix(0.060, 0.215, smoothstep(-0.6, 0.9, out_way.y));
+		VERTEX += mat3(trunk) * vec3(out_way.x, -0.10, out_way.y) * round_one * much * stout;
 	}
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
