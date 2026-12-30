@@ -210,3 +210,22 @@ vec4 snap(vec4 clip, vec2 viewport) {
 	vec2 s = floor(clip.xy / clip.w * grid + 0.5) / grid * clip.w;
 	return vec4(mix(clip.xy, s, ps1), clip.zw);
 }
+
+global uniform vec4 torch_at;
+global uniform vec3 torch_way;
+
+vec3 torch(vec3 p, vec3 n) {
+	vec3 way = p - torch_at.xyz;
+	float far = length(way);
+	if (torch_at.w <= 0.0 || far > 17.0) {
+		return vec3(0.0);
+	}
+	way /= max(far, 0.05);
+	float rim = max(1e-4, (1.0 - dot(way, torch_way)) / 0.171);
+	if (rim >= 1.0) {
+		return vec3(0.0);
+	}
+	float left = 1.0 - pow(far / 17.0, 4.0);
+	float facing = n == vec3(0.0) ? 0.6 : abs(dot(n, way));
+	return vec3(1.0, 0.709, 0.342) * torch_at.w * (1.0 - rim * rim * rim) * left * left * pow(max(far, 0.05), -1.1) * facing;
+}

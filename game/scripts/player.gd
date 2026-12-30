@@ -336,6 +336,9 @@ func _process(delta: float) -> void:
 	var goal := global_position + Vector3(0, 1.15 if inspecting or state == "sit" else 1.55, 0)
 	pivot.global_position = pivot.global_position.lerp(goal, 1.0 - exp(-delta * 16.0))
 	pivot.rotation = Vector3(pitch, yaw, 0)
+	var from := lamp.global_position
+	RenderingServer.global_shader_parameter_set("torch_at", Vector4(from.x, from.y, from.z, lamp.light_energy if lamp.visible else 0.0))
+	RenderingServer.global_shader_parameter_set("torch_way", -lamp.global_basis.z)
 	var middle := pivot.global_position
 	var right := pivot.global_basis.x
 	var wall := cast(middle, middle + right * (shoulder + 0.25))

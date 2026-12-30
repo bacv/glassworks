@@ -106,6 +106,8 @@ static func bind_globals() -> void:
 	set_global("crown_area", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(area.position.x, area.position.y, area.size.x, area.size.y))
 	set_global("crown_map", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, crown_map(map.crowns, area))
 	set_global("dapple_map", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, load("res://textures/dapple.png"))
+	set_global("torch_at", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO)
+	set_global("torch_way", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.FORWARD)
 	set_global("focus_low", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 9999.0)
 	set_global("focus_high", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 9999.0)
 	set_global("ps1", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0 if mode == "ps1" else 0.0)

@@ -11,7 +11,7 @@ varying float away;
 
 void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	lit = COLOR.rgb * 2.0 * (ambient_at(world) * 1.9 + sun_color * mix(0.10, 0.34, sun_at(world)));
+	lit = COLOR.rgb * 2.0 * (ambient_at(world) * 1.9 + sun_color * mix(0.10, 0.34, sun_at(world)) + torch(world, vec3(0.0)));
 	away = smoothstep(14.0, 95.0, distance(world, CAMERA_POSITION_WORLD)) * 0.55;
 }
 

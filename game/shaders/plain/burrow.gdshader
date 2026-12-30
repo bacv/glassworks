@@ -11,10 +11,14 @@ uniform int kind = 0;
 
 varying vec2 at;
 varying vec3 light;
+varying vec3 place;
+varying vec3 side;
 
 void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec3 n = abs(normalize(MODEL_NORMAL_MATRIX * NORMAL));
+	place = world;
+	side = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	vec3 n = abs(side);
 	at = UV;
 	if (kind == 2 || kind == 0) {
 		at = n.y > max(n.x, n.z) ? world.xz : (n.x > n.z ? world.zy : world.xy);
@@ -24,5 +28,5 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = shown(seen(texture(albedo_map, at).rgb) * light);
+	ALBEDO = shown(seen(texture(albedo_map, at).rgb) * (light + torch(place, side) * tint));
 }
