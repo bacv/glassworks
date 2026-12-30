@@ -1,0 +1,82 @@
+name: publish
+
+on:
+  push:
+    tags: ['v[0-9]*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, for example 0.4.31"
+        required: true
+      test:
+        description: "Only make a draft release named test-v<version>"
+        type: boolean
+        default: true
+
+concurrency:
+  group: publish-${{ github.ref }}-${{ inputs.version }}
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    name: release page
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+      TEST: ${{ inputs.test }}
+    steps:
+      - name: Fetch the tested packages of this commit
+        run: |
+          set -euo pipefail
+          version=${VERSION:-${GITHUB_REF_NAME#v}}
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'$version' is not a version"; exit 1; }
+          commit=$(gh api "repos/$GH_REPO/commits/v$version" --jq .sha)
+          run=$(gh run list -w lgx.yml -b master -c "$commit" -s success -L 1 --json databaseId --jq '.[0].databaseId // empty')
+          [ -n "$run" ] || { echo "::error::no successful lgx run on master for $commit"; exit 1; }
+          echo "version $version, commit $commit, run $run"
+          gh run download "$run" -n glassworks-lgx -D dist
+          cd dist
+          test -s "glassworks_core-$version.lgx"
+          test -s "glassworks_ui-$version.lgx"
+          [ "$(ls | wc -l)" = 3 ]
+          sha256sum -c SHA256SUMS
+          echo "version=$version" >> "$GITHUB_ENV"
+
+      - name: Publish the release
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'E'
+          Glassworks, a game for several players in an abandoned glass factory, for Logos Basecamp.
+
+          Each package holds the builds for macOS on Apple Silicon, Linux x86_64 and Linux arm64.
+
+          The easy way is to add this package repository in Basecamp, which also brings updates:
+
+          ```
+          https://raw.githubusercontent.com/bacv/logos-modules/main/logos-repo.json
+          ```
+
+          By hand: install `delivery_module` from the Logos catalog, then `glassworks_core`, then `glassworks_ui`, and restart Basecamp.
+          E
+          tag=v$version
+          [ "$TEST" = true ] && tag=test-v$version
+          old=$(gh release view "$tag" --json isDraft --jq .isDraft 2> /dev/null || true)
+          if [ "$old" = false ]; then
+            gh release download "$tag" -p SHA256SUMS -O published
+            cmp published dist/SHA256SUMS || { echo "::error::$tag is already published with other files"; exit 1; }
+            echo "::notice::$tag already has these files"
+            exit 0
+          fi
+          [ "$old" = true ] && gh release delete "$tag" -y
+          check=--verify-tag
+          [ "$TEST" = true ] && check=--target=$GITHUB_SHA
+          gh release create "$tag" dist/* --draft "$check" --title "Glassworks $version" --notes-file notes.md
+          gh release view "$tag" --json assets --jq '.assets[]|"\(.digest|ltrimstr("sha256:"))  \(.name)"' | grep lgx | sort > online
+          sort dist/SHA256SUMS | diff - online
+          [ "$TEST" = true ] || gh release edit "$tag" --draft=false
