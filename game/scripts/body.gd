@@ -1,6 +1,9 @@
 class_name Body
 extends Node3D
 
+const BESIDE := 6.0
+const AFAR := 20.0
+const UNSEEN := 0.2
 const FAR := 30.0
 const FADE := 0.26
 const RIG := {
@@ -21,6 +24,7 @@ const RIG := {
 	"FootR": ["ShinR", Vector3(0, -0.40, 0)],
 }
 
+var owed := UNSEEN
 var parts := {}
 var rest := {}
 var phase := 0.0
@@ -187,6 +191,29 @@ func gesture(called: String, pace := 1.0) -> void:
 
 func hold(state := "sit") -> void:
 	figure.follow(state, 1.0)
+
+
+func pace(state: String, speed: float, delta: float, camera: Camera3D) -> void:
+	owed += delta
+	var every := 0.0
+	if camera:
+		var far := camera.global_position.distance_to(global_position)
+		if far > BESIDE and not in_view(camera):
+			every = UNSEEN
+		elif far > AFAR:
+			every = 0.06 if far > AFAR * 2.0 else 0.03
+	if owed >= every:
+		animate(state, speed, minf(owed, UNSEEN))
+		owed = 0.0
+
+
+func in_view(camera: Camera3D) -> bool:
+	var middle := global_position + Vector3(0, 0.9, 0)
+	var side := camera.global_basis.x
+	for at: Vector3 in [middle, middle + Vector3(0, 1.0, 0), middle - Vector3(0, 0.9, 0), middle + side, middle - side]:
+		if camera.is_position_in_frustum(at):
+			return true
+	return false
 
 
 func animate(state: String, speed: float, delta: float) -> void:

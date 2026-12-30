@@ -61,6 +61,8 @@ var ankle := 0.1
 var trunk := Quaternion.IDENTITY
 var seat := Quaternion.IDENTITY
 
+var curled := false
+
 
 static func look(id: String, woman := false) -> Dictionary:
 	var pick := func(from: Array, what: String) -> Variant:
@@ -165,13 +167,14 @@ func follow(state: String, delta: float) -> void:
 		given[called] = (world[called] * rest[called]).normalized()
 		var over: Quaternion = given[up[called]] if up[called] else Quaternion.IDENTITY
 		bones.set_bone_pose_rotation(at[called], (over.inverse() * given[called]).normalized())
-	for side: String in ["Left", "Right"]:
+	for side: String in ([] if curled else ["Left", "Right"]):
 		for finger: String in FINGERS:
 			for k in [1, 2, 3]:
 				var called := "%sHand%s%d" % [side, finger, k]
 				if at.has(called):
 					var axis: Vector3 = rest[called].inverse() * Vector3(0, 0, -1.0 if side == "Left" else 1.0)
 					bones.set_bone_pose_rotation(at[called], bones.get_bone_rest(at[called]).basis.get_rotation_quaternion() * Quaternion(axis.normalized(), 0.28 if finger != "Thumb" else 0.1))
+	curled = true
 	firm = move_toward(firm, 0.0 if state in LOOSE else 1.0, delta * 5.0)
 	var pelvis: Vector3 = body.parts.Pelvis.position
 	var hips: Vector3 = pelvis + turned.Pelvis * (spot.Hips - (spot.LeftUpLeg + spot.RightUpLeg) * 0.5 + Vector3(0, -0.05, 0))

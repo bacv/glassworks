@@ -7,6 +7,10 @@ const SPEED := 15.0
 
 var main: Node3D
 var lying: Array[Dictionary] = []
+var around: Array[Dictionary] = []
+var sorted_of := -1
+var sorted_from := Vector3.INF
+var newest := {}
 var flying: Array[Dictionary] = []
 var pocket := 3
 var near := {}
@@ -65,6 +69,7 @@ func lay(at: Vector3, angle: float) -> void:
 	node.material_override = material
 	node.position = at + Vector3(0, 0.04, 0)
 	node.rotation.y = angle
+	node.visibility_range_end = 30.0
 	add_child(node)
 	lying.append({"node": node})
 
@@ -90,10 +95,19 @@ func pick(to: Vector3) -> bool:
 	return true
 
 
+func close_by(here: Vector3) -> Array[Dictionary]:
+	if sorted_of != lying.size() or here.distance_to(sorted_from) > 1.0 or not lying.is_empty() and not is_same(lying[-1], newest):
+		sorted_of = lying.size()
+		sorted_from = here
+		newest = lying[-1] if lying else {}
+		around = lying.filter(func(one: Dictionary) -> bool: return one.node.global_position.distance_to(here) < REACH + 2.0)
+	return around
+
+
 func aimed(sight: Sight) -> Dictionary:
 	var out := {}
 	var least := INF
-	for one in lying:
+	for one in close_by(main.player.global_position):
 		if one.node.global_position.distance_to(main.player.global_position + Vector3(0, 0.3, 0)) > REACH + 0.6:
 			continue
 		var score := sight.ball(one.node.global_position, 0.10, Sight.LOOSE)

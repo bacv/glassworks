@@ -10,6 +10,10 @@ var chair := ""
 var extra: Array[Callable] = []
 var modes: Array[Callable] = []
 var aims: Array[Callable] = []
+var known := []
+var stood := []
+var rim := INF
+var answer := {}
 
 
 func _ready() -> void:
@@ -23,7 +27,15 @@ func set_rival() -> void:
 	main.player.rival = func(sight: Sight) -> float: return best(sight).get("score", INF)
 
 
-func best(sight: Sight) -> Dictionary:
+func best(sight: Sight, again := false) -> Dictionary:
+	var key := [Engine.get_physics_frames(), sight.from, sight.aim, main.player.global_position, main.player.state]
+	if not again or key != known:
+		answer = search(sight)
+		known = key
+	return answer
+
+
+func search(sight: Sight) -> Dictionary:
 	var out := {}
 	for one in aims:
 		var found: Dictionary = one.call(sight)
@@ -59,10 +71,10 @@ func bottle(sight: Sight) -> Dictionary:
 
 
 func _physics_process(_delta: float) -> void:
-	look()
+	look(true)
 
 
-func look() -> void:
+func look(again := false) -> void:
 	var player: Player = main.player
 	now = {}
 	chair = ""
@@ -76,7 +88,7 @@ func look() -> void:
 			now = found
 			return
 	var thing: Dictionary = player.target
-	var other := best(Sight.of(player))
+	var other := best(Sight.of(player), again)
 	if other and (thing.is_empty() or other.score < player.target_score):
 		now = other
 		return
@@ -98,7 +110,11 @@ func look() -> void:
 	if seat:
 		now = {"text": "Sit down", "do": player.sit.bind(seat.at, seat.yaw)}
 	elif player.grounded and player.wish.length() < 0.1 and player.velocity.length() < 0.3:
-		var out := player.brink()
+		var place := [player.global_position, player.body.rotation.y, Engine.get_physics_frames() / 15]
+		if place != stood:
+			stood = place
+			rim = player.brink()
+		var out := rim
 		if out != INF:
 			now = {"text": "Sit on the edge", "do": player.sit_on_brink}
 

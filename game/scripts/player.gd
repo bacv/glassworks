@@ -38,6 +38,10 @@ var to := Vector3.ZERO
 var progress := 0.0
 var coyote := 0.0
 var items: Array[Dictionary] = []
+var around: Array[Dictionary] = []
+var sorted_at := -1000
+var sorted_of := -1
+var sorted_from := Vector3.INF
 var target := {}
 var inspecting := false
 var held := false
@@ -550,6 +554,16 @@ func ladder() -> void:
 	Ladders.climb(self, climbing)
 
 
+func items_by(eye: Vector3) -> Array[Dictionary]:
+	var tick := Engine.get_physics_frames()
+	if tick >= sorted_at + 20 or tick < sorted_at or sorted_of != items.size() or eye.distance_to(sorted_from) > 1.0:
+		sorted_at = tick
+		sorted_of = items.size()
+		sorted_from = eye
+		around = items.filter(func(item: Dictionary) -> bool: return eye.distance_to(eye.clamp(item.low, item.high)) < REACH + 2.0)
+	return around
+
+
 func look_for_items() -> void:
 	if inspecting:
 		return
@@ -557,7 +571,7 @@ func look_for_items() -> void:
 	var score := INF
 	var eye := global_position + Vector3(0, 1.2, 0)
 	var sight := Sight.of(self)
-	for item in items:
+	for item in items_by(eye):
 		var reach := REACH + (0.4 if item.type == "hint" else 0.0)
 		if eye.distance_to(eye.clamp(item.low, item.high)) > reach:
 			continue

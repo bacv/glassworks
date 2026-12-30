@@ -45,6 +45,10 @@ func _ready() -> void:
 	run.call_deferred()
 
 
+func shots() -> Array:
+	return SHOTS
+
+
 func run() -> void:
 	stills = int(main.argument("stills", "0"))
 	RenderingServer.render_loop_enabled = false
@@ -53,16 +57,33 @@ func run() -> void:
 		await get_tree().process_frame
 	main.open_menu(false)
 	main.hud.visible = false
+	for id: String in main.folk.cast:
+		main.folk.cast[id].hailed = true
 	Voice.on = false
-	Bubbles.over(self).visible = false
+	Bubbles.over(self).visible = true
+	get_window().content_scale_factor = maxf(1.0, get_window().size.y / 720.0)
+	if main.argument("best"):
+		finest()
 	main.player.place(Vector3(60, 0.3, 44), 0.0)
 	eye.make_current()
 	RenderingServer.render_loop_enabled = stills == 0
-	for one: Array in SHOTS:
+	for one: Array in shots():
 		if only and not one[0] in only.split(","):
 			continue
 		await film(one[0], one[1])
 	get_tree().quit()
+
+
+func finest() -> void:
+	var view := get_viewport()
+	view.msaa_3d = Viewport.MSAA_4X
+	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	view.scaling_3d_scale = 1.5
+	view.positional_shadow_atlas_size = 4096
+	main.look.air.set_shader_parameter("steps", 40)
+	RenderingServer.directional_shadow_atlas_set_size(8192, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
+	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
 
 
 func film(called: String, seconds: float) -> void:
@@ -216,6 +237,7 @@ func set_paint() -> void:
 	main.paint.set_physics_process(false)
 	main.paint.held = 3
 	main.paint.points = PackedVector3Array()
+	main.paint.faces = PackedVector3Array()
 	var painter := actor("amber", false, WALL + Vector3(-0.1, -1.6, 0.85), PI)
 	painter.body.give(main.paint.tin(3))
 	var pilot := actor("cobalt", true, WALL + Vector3(-1.7, -1.6, 2.3), 0.9)

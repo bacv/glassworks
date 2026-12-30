@@ -16,7 +16,7 @@ func _init(persistent: bool) -> void:
 	var file := ConfigFile.new()
 	if file.load(FILE) != OK:
 		return
-	var before: Variant = file.get_value("game", "quality", null)
+	var before: Variant = file.get_value("game", "quality") if file.has_section_key("game", "quality") else null
 	if before is int and before != 1:
 		values.graphics = 0 if before == 0 else clampi(before + 1, 1, 4)
 	for key: String in values:

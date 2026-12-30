@@ -5,6 +5,8 @@ const FILE := "user://notebook.json"
 const CLOSE := 4.0
 const GLINT := 10.0
 
+var asked_of := []
+var waiting_here := 0
 var main: Node3D
 var plan: Dictionary
 var nodes := {}
@@ -214,6 +216,14 @@ func lead() -> String:
 
 
 func here_unread(place: String) -> int:
+	var key := [place, main.hunt.read.size(), main.hunt.things.size()]
+	if key != asked_of:
+		asked_of = key
+		waiting_here = count_unread(place)
+	return waiting_here
+
+
+func count_unread(place: String) -> int:
 	return main.hunt.things.filter(func(thing: Dictionary) -> bool: return thing.type == "hint" and thing.room == place and not main.hunt.read.has(thing.id)).size()
 
 

@@ -49,6 +49,7 @@ var shown_treasures := {}
 var settings: Settings
 var quality: Quality
 var thrift: Thrift
+var units_in := 0.0
 var frames: Frames
 var drones: Drones
 var tale: Tale
@@ -285,6 +286,8 @@ func _ready() -> void:
 	add_child(tale)
 	add_child(lessons)
 	clock("lessons")
+	thrift.find_small()
+	clock("small")
 	later.call()
 	settings.changed.connect(on_setting)
 	hud.tuned.connect(quality.change)
@@ -302,7 +305,7 @@ func _ready() -> void:
 	clock("ready")
 	first_picture()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "leaps", "watts", "locals", "limbs", "clothes", "blend", "clues", "fetch", "holes", "pilot", "lamps", "gang", "scrolls", "aims", "told", "trailer"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "leaps", "watts", "locals", "limbs", "clothes", "blend", "clues", "fetch", "holes", "pilot", "lamps", "gang", "scrolls", "aims", "told", "graffiti", "trailer", "footage", "whispers"]:
 		if DisplayServer.get_name() == "headless":
 			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
@@ -798,8 +801,10 @@ func _process(delta: float) -> void:
 	player.held = hud.busy() or dunes.moving or under.beaming or under.arcade.playing or under.cycles.playing or player.piloting or party.still() or tale.playing
 	if player.held:
 		paint.spraying = false
-	var clues: int = Riddles.ALL.filter(locks.has_clue).size()
-	show_units(clues)
+	units_in -= delta
+	if units_in <= 0.0:
+		units_in = 0.1
+		show_units(Riddles.ALL.filter(locks.has_clue).size())
 	hud.prompt.text = "" if player.inspecting else use.words()
 	if player.inspecting and opened.type == "item":
 		var share := hunt.progress(opened.id)

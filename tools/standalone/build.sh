@@ -40,5 +40,5 @@ for one in linux-x86_64:x86_64-unknown-linux-musl:linux_release.x86_64 linux-arm
   tar --owner=0 --group=0 --hard-dereference -C "$out/$name" -czf "$out/glassworks-$name.tar.gz" glassworks
   rm -rf "${out:?}/$name"
 done
-cp tools/standalone/glassworks.sh "$out/"
-(cd "$out" && sha256sum glassworks-*.tar.gz glassworks.sh > SHA256SUMS && cat SHA256SUMS)
+cp tools/standalone/glassworks.sh tools/standalone/film-trailer.sh "$out/"
+(cd "$out" && sha256sum glassworks-*.tar.gz glassworks.sh film-trailer.sh > SHA256SUMS && cat SHA256SUMS)

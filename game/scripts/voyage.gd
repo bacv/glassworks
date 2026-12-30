@@ -100,7 +100,7 @@ func run() -> void:
 	check("MG sits on the sand", absf(sand.position.y - spot.y) < 0.05 and spot.y > 0.0, spot)
 	await stand(spot + Vector3(0.9, 0.1, 0.5), 0.0)
 	player.camera.look_at(main.folk.head("mg"))
-	check("one can talk to MG", main.folk.offer().get("text", "") == "Talk to MG", main.folk.offer())
+	check("one can talk to MG", main.folk.offer(Sight.of(player)).get("text", "") == "Talk to MG", main.folk.offer(Sight.of(player)))
 	var told := ""
 	for i in mg.about.lines.size():
 		told += main.folk.line("mg", i)

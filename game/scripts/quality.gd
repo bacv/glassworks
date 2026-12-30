@@ -91,6 +91,7 @@ func put(one: Dictionary) -> void:
 	look.motes.visible = one.air > 0
 	if main.thrift:
 		main.thrift.use(one.detail == 0 or one.shine == 0, one.detail == 0)
+		main.thrift.thin(one.size * (0.7 if one.detail == 0 else 1.0))
 	main.show_grade()
 	look.woods.thin(one.plants, FAR[one.far])
 	reach()

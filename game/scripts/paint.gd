@@ -11,6 +11,9 @@ const SETS := [Vector3(4.8, 0.6, 2.4), Vector3(-21.0, 0.6, -47.0), Vector3(-28.0
 const REACH := 5.5
 const STEP := 0.035
 const JOIN := 0.4
+const LEAP := 0.12
+const SEEK := 0.3
+const BENT := 0.95
 const WIDTH := 0.035
 const WIDEST := 0.22
 const MOST := 16
@@ -30,6 +33,7 @@ var widths := PackedFloat32Array()
 var covers := PackedFloat32Array()
 var turned := 0.0
 var normal := Vector3.ZERO
+var faces := PackedVector3Array()
 var order := 0
 var mist: ShaderMaterial
 var idle := 0.0
@@ -176,9 +180,13 @@ func target() -> Dictionary:
 	if far.is_empty() or far.position.distance_to(chest) > REACH:
 		return {}
 	var hit := ray(chest, far.position + (far.position - chest).normalized() * 0.05)
-	if hit.is_empty() or hit.collider.collision_layer & Glass.LAYER or hit.collider is CharacterBody3D or main.wreck.of_body(hit.collider):
+	if hit.is_empty() or hit.collider.collision_layer & Glass.LAYER or hit.collider is CharacterBody3D or moves(hit.collider) or main.wreck.of_body(hit.collider):
 		return {}
 	return hit
+
+
+func moves(body: Node) -> bool:
+	return [main.play.booth, main.play.seat, main.play.ball, main.explorer.form, main.under.cave.cart].any(func(one: Node) -> bool: return one and (one == body or one.is_ancestor_of(body)))
 
 
 func ray(from: Vector3, to: Vector3) -> Dictionary:
@@ -226,16 +234,18 @@ static func cover(speed: float) -> float:
 
 func dab(at: Vector3, facing: Vector3, far := 0.95) -> void:
 	var wide := breadth(far)
-	if points and (points[-1].distance_to(at) > JOIN or normal.dot(facing) < 0.95 or points.size() >= MOST or idle > PAUSE):
+	if points and (points[-1].distance_to(at) > JOIN or faces[-1].dot(facing) < BENT or faces[0].dot(facing) < BENT or absf((at - points[-1]).dot(facing)) > LEAP or points.size() >= MOST or idle > PAUSE):
 		var last := points[-1]
 		var last_wide := widths[-1]
 		var last_cover := covers[-1]
-		var joins := last.distance_to(at) < JOIN and normal.dot(facing) > 0.95 and idle < PAUSE
+		var last_face := faces[-1]
+		var joins := last.distance_to(at) < JOIN and faces[-1].dot(facing) > BENT and absf((at - last).dot(facing)) < LEAP and idle < PAUSE
 		finish()
 		if joins:
 			points.append(last)
 			widths.append(last_wide)
 			covers.append(last_cover)
+			faces.append(last_face)
 	if points and points[-1].distance_to(at) < maxf(STEP, wide * 0.6):
 		return
 	var full := cover(points[-1].distance_to(at) / idle) if points and idle > 0.001 else 1.0
@@ -244,14 +254,21 @@ func dab(at: Vector3, facing: Vector3, far := 0.95) -> void:
 		if covers.size() == 1:
 			covers[0] = full
 	idle = 0.0
-	if points.is_empty() or points.size() == 1:
-		normal = facing
 	points.append(at)
+	faces.append(facing)
+	normal = middle_of(faces)
 	widths.append(wide)
 	covers.append(full)
 	if not line:
 		line = stroke()
 	line.mesh = shape(points, normal, held, widths, covers)
+
+
+static func middle_of(all: PackedVector3Array) -> Vector3:
+	var sum := Vector3.ZERO
+	for one in all:
+		sum += one
+	return sum.normalized()
 
 
 func stroke() -> MeshInstance3D:
@@ -275,6 +292,7 @@ func finish() -> void:
 	points = PackedVector3Array()
 	widths = PackedFloat32Array()
 	covers = PackedFloat32Array()
+	faces = PackedVector3Array()
 	if line:
 		line.queue_free()
 		line = null
@@ -291,10 +309,12 @@ func pack(all: PackedVector3Array, facing: Vector3, colour: int, wide: PackedFlo
 	var side := side_of(facing)
 	var up := side.cross(facing)
 	var flat: Array = []
+	var deep: Array = []
 	for p in all:
+		deep.append(roundi((p - all[0]).dot(facing) * 1000.0))
 		flat.append(roundi((p - all[0]).dot(side) * 100.0))
 		flat.append(roundi((p - all[0]).dot(up) * 100.0))
-	return {"k": "paint", "c": colour, "o": main.stones.cut(all[0]), "n": [snappedf(facing.x, 0.001), snappedf(facing.y, 0.001), snappedf(facing.z, 0.001)], "p": flat, "w": Array(wide).map(func(v: float) -> int: return roundi(v * 1000.0))}
+	return {"k": "paint", "c": colour, "o": main.stones.cut(all[0]), "n": [snappedf(facing.x, 0.001), snappedf(facing.y, 0.001), snappedf(facing.z, 0.001)], "p": flat, "d": deep, "w": Array(wide).map(func(v: float) -> int: return roundi(v * 1000.0))}
 
 
 func key(raw: Dictionary) -> int:
@@ -316,6 +336,9 @@ func sound(raw: Dictionary) -> bool:
 	var full: Variant = raw.get("a")
 	if full != null and not (full is Array and flat is Array and full.size() * 2 == flat.size() and full.all(func(v: Variant) -> bool: return number.call(v) and v >= 1 and v <= 100)):
 		return false
+	var deep: Variant = raw.get("d")
+	if deep != null and not (deep is Array and flat is Array and deep.size() * 2 == flat.size() and deep.all(func(v: Variant) -> bool: return number.call(v) and absf(v) <= MOST * JOIN * 1000.0)):
+		return false
 	return flat is Array and flat.size() >= 2 and flat.size() <= (MOST + 1) * 2 and flat.size() % 2 == 0 and flat.all(func(v: Variant) -> bool: return number.call(v) and absf(v) <= MOST * JOIN * 100.0)
 
 
@@ -335,19 +358,33 @@ func keep(raw: Dictionary) -> bool:
 	var from: Vector3 = main.stones.vector(raw.o)
 	var all := PackedVector3Array()
 	for i in range(0, raw.p.size(), 2):
-		all.append(from + side * raw.p[i] / 100.0 + up * raw.p[i + 1] / 100.0)
+		all.append(from + side * raw.p[i] / 100.0 + up * raw.p[i + 1] / 100.0 + facing * (raw.d[i / 2] / 1000.0 if raw.get("d") else 0.0))
+	var gone := {} if raw.get("d") else settle(all, facing)
 	var node := stroke()
 	var wide := PackedFloat32Array()
 	var full := PackedFloat32Array()
 	for i in all.size():
 		full.append(raw.a[i] / 100.0 if raw.get("a") else 1.0)
 		wide.append(raw.w[i] / 1000.0 if raw.get("w") else WIDTH)
-	node.mesh = shape(all, facing, int(raw.c), wide, full)
+	node.mesh = shape(all, facing, int(raw.c), wide, full, gone)
 	pieces[id] = {"node": node, "raw": raw}
 	return true
 
 
-func shape(all: PackedVector3Array, facing: Vector3, colour: int, wide: PackedFloat32Array, full: PackedFloat32Array) -> ArrayMesh:
+func settle(all: PackedVector3Array, facing: Vector3) -> Dictionary:
+	var gone := {}
+	if Dunes.over_there(all[0]) or Under.below(all[0]):
+		return gone
+	for i in all.size():
+		var hit := ray(all[i] + facing * SEEK, all[i] - facing * SEEK)
+		if hit:
+			all[i] = hit.position
+		else:
+			gone[i] = true
+	return gone
+
+
+func shape(all: PackedVector3Array, facing: Vector3, colour: int, wide: PackedFloat32Array, full: PackedFloat32Array, gone := {}) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	tool.set_normal(facing)
@@ -357,6 +394,8 @@ func shape(all: PackedVector3Array, facing: Vector3, colour: int, wide: PackedFl
 	var tone: Color = COLOURS[colour].srgb_to_linear()
 	var own := fposmod(floorf(all[0].x * 10.0) * 0.37 + floorf(all[0].y * 10.0) * 0.61 + floorf(all[0].z * 10.0) * 0.83, 1.0)
 	for i in all.size():
+		if gone.has(i) or gone.has(i - 1):
+			continue
 		var stamps := 1 if i == 0 else maxi(1, ceili(all[i].distance_to(all[i - 1]) / (wide[i] * 0.55)))
 		for k in stamps:
 			var share := (k + 1) / float(stamps)

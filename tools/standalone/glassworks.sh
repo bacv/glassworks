@@ -142,5 +142,6 @@ else
 fi
 [ -x "$root/game/glassworks" ] || stop "there is no version for this computer yet."
 icon
+[ "${GLASSWORKS_UPDATE:-}" != only ] || exit 0
 cd "$root/game"
 exec ./glassworks "$@"

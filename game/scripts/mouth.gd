@@ -152,7 +152,7 @@ func allowed() -> bool:
 	var main := get_tree().root.get_node_or_null("Main")
 	if not main:
 		return false
-	return main.argument("run") in ["", "fetch"] and (main.settings == null or main.settings.values.speech)
+	return main.argument("run") in ["", "fetch", "whispers"] and (main.settings == null or main.settings.values.speech)
 
 
 func start() -> void:

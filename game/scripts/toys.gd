@@ -1,6 +1,8 @@
 class_name Toys
 extends Node3D
 
+const AGAIN := 20
+const ROOM := 4.0
 const REACH := 2.3
 const SIZE := 0.32
 const LEAST := 0.06
@@ -14,6 +16,10 @@ var sparks: StandardMaterial3D
 var aimed_at := {}
 
 signal moved(id: String)
+var around: Array[Dictionary] = []
+var sorted_at := -1000
+var sorted_of := -1
+var sorted_from := Vector3.INF
 
 
 func _ready() -> void:
@@ -109,6 +115,16 @@ func place(one: Dictionary) -> Vector3:
 	return one.at.global_position if is_instance_valid(one.at) else Vector3.INF
 
 
+func close_by(chest: Vector3) -> Array[Dictionary]:
+	var tick := Engine.get_physics_frames()
+	if tick >= sorted_at + AGAIN or tick < sorted_at or sorted_of != spots.size() or chest.distance_to(sorted_from) > ROOM * 0.5:
+		sorted_at = tick
+		sorted_of = spots.size()
+		sorted_from = chest
+		around = spots.filter(func(one: Dictionary) -> bool: return not one.at is Vector3 or chest.distance_to(one.at) < one.reach + ROOM)
+	return around
+
+
 func offer(sight: Sight) -> Dictionary:
 	aimed_at = {}
 	var player: Player = main.player
@@ -116,7 +132,7 @@ func offer(sight: Sight) -> Dictionary:
 		return {}
 	var chest := player.global_position + Vector3(0, 1.1, 0)
 	var least := INF
-	for one in spots:
+	for one in close_by(chest):
 		var at := place(one)
 		if not at.is_finite() or chest.distance_to(at) > one.reach:
 			continue

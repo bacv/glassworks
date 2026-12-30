@@ -138,7 +138,7 @@ func _process(delta: float) -> void:
 			utter(id, one.about.hail)
 		form.gaze = lerpf(form.gaze, clampf(turn, -1.15, 1.15), 1.0 - exp(-delta * 4.0))
 		form.talking -= delta
-		form.animate(one.about.state, 0.0, delta)
+		form.pace(one.about.state, 0.0, delta, camera)
 
 
 func bodies() -> Array:

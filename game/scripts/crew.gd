@@ -243,4 +243,4 @@ func walk(one: Dictionary, delta: float) -> void:
 		var moved: Vector3 = one.body.position - was
 		one.pace = lerpf(one.get("pace", 0.0), Vector2(moved.x, moved.z).length() / delta, 1.0 - exp(-delta * 12.0))
 		speed = maxf(speed, one.pace) if one.pace > 0.4 else 0.0
-	one.body.animate(state, speed, delta)
+	one.body.pace(state, speed, delta, get_viewport().get_camera_3d())

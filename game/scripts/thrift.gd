@@ -2,8 +2,13 @@ class_name Thrift
 extends Node
 
 const SIDE := 16.0
+const FEW := 400
+const ASIDE := 2.0
 const WHOLE := 400
 const LEAST := 0.35
+const SMALL := 1.6
+const PIXELS := 250.0
+const LEAST_FAR := 9.0
 const CLEAR := ["panes", "glass"]
 const PLAIN := "res://shaders/plain/"
 const COPIED := [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]
@@ -14,6 +19,8 @@ var pieces: Array[MeshInstance3D] = []
 var parts: Array[MeshInstance3D] = []
 var swapped := {}
 var blocker: OccluderInstance3D
+var small := {}
+var near := 1.0
 
 
 func _ready() -> void:
@@ -38,6 +45,30 @@ func use(sparing: bool, plain: bool) -> void:
 			gather(node)
 	for material: ShaderMaterial in swapped:
 		material.shader = swapped[material][1 if plain else 0]
+
+
+func thin(share: float) -> void:
+	near = share
+	if small.is_empty():
+		return
+	for id: int in small:
+		var node: GeometryInstance3D = instance_from_id(id)
+		if node:
+			node.visibility_range_end = maxf(LEAST_FAR, small[id] * PIXELS * near)
+			node.visibility_range_end_margin = node.visibility_range_end * 0.05
+
+
+func find_small() -> void:
+	var glows: Array = main.toys.glows.values()
+	for node: MeshInstance3D in main.find_children("*", "MeshInstance3D", true, false):
+		if node.visibility_range_end > 0.0 or not node.mesh or node.skin or pieces.has(node):
+			continue
+		var size := (node.global_basis * node.get_aabb().size).abs()
+		var most := node.get_aabb().size * node.global_basis.get_scale()
+		var long := maxf(size[size.max_axis_index()], maxf(most.x, maxf(most.y, most.z)))
+		if long < SMALL:
+			small[node.get_instance_id()] = long * (4.0 if node.material_override in glows else 1.0)
+	thin(near)
 
 
 func gather(node: GeometryInstance3D) -> void:
@@ -120,6 +151,7 @@ func cut(node: MeshInstance3D, only: Array[int] = []) -> void:
 				if not cells.has(cell):
 					cells[cell] = PackedInt32Array()
 				cells[cell].append_array(idx.slice(t, t + 3))
+			gather_crumbs(cells)
 		for cell: Vector3i in cells:
 			var piece := MeshInstance3D.new()
 			piece.mesh = piece_of(a, cells[cell])
@@ -129,6 +161,24 @@ func cut(node: MeshInstance3D, only: Array[int] = []) -> void:
 			piece.visible = get_viewport().use_occlusion_culling
 			node.add_child(piece)
 			pieces.append(piece)
+
+
+func gather_crumbs(cells: Dictionary) -> void:
+	var order := cells.keys()
+	order.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return cells[a].size() < cells[b].size())
+	for cell: Vector3i in order:
+		if cells[cell].size() / 3 >= FEW:
+			continue
+		var best := Vector3i.MAX
+		var least := 1000.0
+		for other: Vector3i in cells:
+			var far: float = Vector3(other - cell).length() + cells[other].size() * 0.00001
+			if other != cell and far < least:
+				least = far
+				best = other
+		if least < ASIDE:
+			cells[best].append_array(cells[cell])
+			cells.erase(cell)
 
 
 func piece_of(a: Array, few: PackedInt32Array) -> ArrayMesh:

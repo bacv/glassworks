@@ -424,7 +424,9 @@ func build_whistle() -> void:
 	bar.rotation.z = PI / 2.0
 	Toys.ball(arm, Vector3(0.29, 0.05, 0), Vector3.ONE * 0.06, main.toys.paint(Color(0.7, 0.1, 0.08)))
 	Toys.solid(self, post, Vector3(0.12, 1.4, 0.12))
-	var steam := Hearth.new(Vector3.ZERO, 1.0).cloud(40, 1.6, Color(0.8, 0.82, 0.84, 0.35), 0.5, 3.4, 0.06)
+	var fire := Hearth.new(Vector3.ZERO, 1.0)
+	var steam := fire.cloud(40, 1.6, Color(0.8, 0.82, 0.84, 0.35), 0.5, 3.4, 0.06)
+	fire.free()
 	steam.position = arm.position + Vector3(0, 0.3, 0)
 	steam.emitting = false
 	add_child(steam)
