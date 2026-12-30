@@ -110,6 +110,40 @@ func manners(who: Speech) -> void:
 	who.position = Vector3.ZERO
 
 
+func circle(who: Speech) -> void:
+	var player: Player = main.player
+	var camera := get_viewport().get_camera_3d()
+	var front := (-camera.global_basis.z).slide(Vector3.UP).normalized()
+	check("the test looks along the view", front.dot(camera.global_position - player.global_position) < 0.0, front)
+	who.say("I stay where I am while you walk past me")
+	await get_tree().create_timer(1.5).timeout
+	for wide: float in [0.8, 1.6, 4.0]:
+		var wrong := []
+		var jump := 0.0
+		var last := INF
+		var shows := 0
+		keep()
+		for i in 121:
+			var way := front.rotated(Vector3.UP, i * TAU / 120.0)
+			who.global_position = player.global_position + way * wide
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var ahead := way.dot(front) * wide
+			var visible := who.paper.visible
+			if visible and ahead < -0.3 or not visible and way.dot(front) > 0.75:
+				wrong.append([i, snappedf(ahead, 0.01), visible])
+			if visible:
+				shows += 1
+				var x := who.paper.position.x + who.paper.size.x / 2.0
+				if last != INF:
+					jump = maxf(jump, absf(x - last))
+				last = x
+			else:
+				last = INF
+		check("bubbles behind my back stay hidden, %.1f m" % wide, wrong.is_empty() and shows > 30 and shows < 90, [wrong.slice(0, 6), shows])
+		check("and they never jump across, %.1f m" % wide, jump < 260.0, jump)
+
+
 func stacks(ada: Speech, bruno: Speech, clara: Speech) -> void:
 	check("people have dark tints of their own", ada.tint != bruno.tint and bruno.tint != clara.tint and [ada, bruno, clara].all(func(one: Speech) -> bool: return one.tint.get_luminance() < 0.3), [ada.tint, bruno.tint, clara.tint])
 	var many := {}
@@ -149,6 +183,10 @@ func stacks(ada: Speech, bruno: Speech, clara: Speech) -> void:
 	check("alone, a bubble stays above its own head", absf(box.end.y - foot.y) < 14.0 and box.grow(16.0).has_point(foot), [box, foot])
 	await manners(clara)
 	check("a bubble stays thirty seconds", Bubbles.stay == 30.0 and clara.notes[-1].left > 20.0, clara.notes[-1].left)
+	clara.top_level = true
+	await circle(clara)
+	clara.top_level = false
+	clara.position = Vector3.ZERO
 	main.settings.put("bubbles", 0)
 	check("the menu changes it", Bubbles.stay == 5.0, Bubbles.stay)
 	main.settings.put("bubbles", 3)

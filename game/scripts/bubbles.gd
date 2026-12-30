@@ -8,6 +8,8 @@ const LETTER := 14
 const DOT := 2.0
 const TURN := 26.0
 const CURVE := 2.0
+const BEHIND := 0.25
+const WIDEST := 0.35
 
 const FADE := 1.2
 const STAYS := [5, 10, 20, 30, 60, 120]
@@ -80,6 +82,19 @@ static func clear(far: float) -> float:
 	return 1.0 - pow(clampf(far / Speech.SIGHT, 0.0, 1.0), CURVE)
 
 
+static func in_front(camera: Camera3D, one: Speech, top: Vector3) -> bool:
+	var slack := 0.0 if one.ahead else 0.15
+	var from := top - camera.global_position
+	if from.dot(-camera.global_basis.z) < from.length() * (WIDEST + slack * 0.3):
+		return false
+	if not here.is_finite():
+		return true
+	var gap := (one.global_position - here).slide(Vector3.UP)
+	if gap.length() < 0.3:
+		return true
+	return gap.dot(camera.global_basis.x.cross(Vector3.DOWN).normalized()) > slack - BEHIND
+
+
 static func start_of(foot: float, block: float, wide: float, swing: float) -> float:
 	return foot - block / 2.0 + (block - wide) * (1.0 - swing) / 2.0
 
@@ -141,7 +156,12 @@ func _process(delta: float) -> void:
 			continue
 		var top: Vector3 = one.crown(camera)
 		var far := one.global_position.distance_to(here) if here.is_finite() else top.distance_to(camera.global_position)
-		var seen := far < Speech.SIGHT and one.is_visible_in_tree() and not camera.is_position_behind(top)
+		var seen := far < Speech.SIGHT and one.is_visible_in_tree() and in_front(camera, one, top)
+		one.ahead = seen
+		if not seen:
+			one.slide = INF
+			one.span = INF
+			one.side = 0.0
 		var foot := camera.unproject_position(top) if seen else Vector2.ZERO
 		if seen:
 			feet[one] = foot

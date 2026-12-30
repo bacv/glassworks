@@ -23,6 +23,7 @@ var side := 0.0
 var swing := 0.0
 var slide := INF
 var span := INF
+var ahead := false
 var talking: bool:
 	get:
 		return not notes.is_empty()

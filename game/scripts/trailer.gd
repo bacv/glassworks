@@ -1,7 +1,8 @@
 extends Node
 
-const SHOTS := [["roofs", 6.6], ["paint", 6.0], ["node", 6.5], ["puzzles", 8.0], ["sofa", 5.5], ["edge", 5.5], ["sea", 8.5], ["book", 5.5], ["windows", 5.6], ["leap", 2.1], ["sheets", 3.4], ["bottles", 3.0], ["rise", 10.0]]
-const RIDDLES := ["fuses", "mirrors", "television", "balance"]
+const SHOTS := [["roofs", 5.4], ["paint", 6.0], ["node", 6.5], ["puzzles", 8.0], ["sofa", 5.5], ["edge", 5.5], ["sea", 7.5], ["book", 5.5], ["windows", 7.0], ["leap", 2.1], ["sheets", 3.4], ["bottles", 3.0], ["rise", 10.0]]
+const RIDDLES := ["steam", "gongs", "tiles", "rainbow", "fuses"]
+const PANES := [9.6, 19.5, 31.8, 43.5, 62.9]
 const WALL := Vector3(36.0, 1.6, 3.456)
 const DARK := 0.22
 
@@ -19,6 +20,7 @@ var hits := []
 var stills := 0
 var glow: OmniLight3D
 var stand: Node3D
+var pace := PackedFloat32Array()
 
 
 func _ready() -> void:
@@ -313,9 +315,9 @@ func sea(t: float, _delta: float) -> void:
 	var out: Vector3 = mg + Vector3(0, 0, -40)
 	if main.beach.swimmers.size() == 2:
 		out = (main.beach.swimmers[0].body.global_position + main.beach.swimmers[1].body.global_position) / 2.0
-	var e := soft(t)
+	var e := 0.5 * t + 0.5 * smoothstep(0.3, 0.6, t)
 	var way := out - mg
-	var at := along([mg + Vector3(1.7, 1.35, -2.6), mg + Vector3(1.1, 1.1, -1.5), mg + way * 0.55 + Vector3(0.5, 1.6, 0), out - way.normalized() * 4.5 + Vector3(-1.0, 1.3, 0), out - way.normalized() * 1.9 + Vector3(-0.9, 0.85, 0)], pow(e, 0.85))
+	var at := along([mg + Vector3(1.7, 1.35, -2.6), mg + Vector3(1.1, 1.1, -1.5), mg + way * 0.55 + Vector3(0.5, 1.6, 0), out - way.normalized() * 7.0 + Vector3(-1.0, 1.5, 0), out - way.normalized() * 4.3 + Vector3(-0.4, 0.95, 0)], e)
 	var look := (mg + Vector3(0, 0.6, 0)).lerp(out + Vector3(0, 0.2, 0), smoothstep(0.26, 0.42, e))
 	frame(at, look)
 
@@ -341,18 +343,30 @@ func book(t: float, _delta: float) -> void:
 
 func set_windows() -> void:
 	eye.fov = 88
+	pace = PackedFloat32Array([0.0])
+	for i in 720:
+		var slow := false
+		for wall: float in PANES:
+			slow = slow or (i * 0.1 > wall - 2.8 and i * 0.1 < wall + 1.2)
+		pace.append(pace[-1] + (4.0 if slow else 1.0))
+
+
+func flown(t: float) -> float:
+	var goal := t * pace[-1]
+	var i := clampi(pace.bsearch(goal), 1, pace.size() - 1)
+	return (i - 1 + (goal - pace[i - 1]) / (pace[i] - pace[i - 1])) / float(pace.size() - 1)
 
 
 func windows(t: float, delta: float) -> void:
 	var a := Vector3(42.96, 3.86, -59.5)
 	var b := Vector3(46.3, 7.2, 12.0)
-	var at := a.lerp(b, t)
+	var at := a.lerp(b, flown(t))
 	var way := (b - a).normalized()
 	var roll := 0.16 * sin(time * 2.3) + (TAU * smoothstep(0.90, 1.0, t))
 	frame(at, at + way + Vector3(0, -0.02, 0))
 	eye.rotate_object_local(Vector3.BACK, roll)
 	if delta > 0.0:
-		smash_near(at + way * 2.6, 1.7, -way * 1.5 + Vector3(0, 0.8, 0), 6)
+		smash_near(at + way * 2.2, 1.6, -way * 2.0 + Vector3(0, 0.8, 0), 8)
 
 
 func set_leap() -> void:
@@ -428,8 +442,8 @@ func set_rise() -> void:
 func rise(t: float, delta: float) -> void:
 	var e := soft(t)
 	eye.fov = lerpf(62.0, 40.0, smoothstep(0.45, 1.0, t))
-	var at := along([Vector3(92.6, 1.8, -33.5), Vector3(95.4, 2.1, -33.5), Vector3(98.8, 2.8, -33.4), Vector3(104.0, 15.0, -31.0), Vector3(100.0, 38.0, -24.0), Vector3(90.0, 57.0, -14.0)], e)
-	var look := along([Vector3(82.0, 1.5, -33.8), Vector3(82.0, 1.7, -33.8), Vector3(80.0, 2.2, -33.8), Vector3(56.0, 2.0, -35.0), Vector3(30.0, 2.0, -38.0), Vector3(2.0, 13.0, -42.0)], e)
+	var at := along([Vector3(91.6, 1.75, -26.57), Vector3(95.0, 1.95, -26.57), Vector3(99.0, 2.6, -26.57), Vector3(104.0, 14.0, -26.0), Vector3(92.0, 33.0, -22.0), Vector3(66.0, 44.0, -14.0)], e)
+	var look := along([Vector3(82.0, 1.5, -28.0), Vector3(82.0, 1.7, -28.0), Vector3(80.0, 2.2, -28.5), Vector3(56.0, 2.0, -34.0), Vector3(20.0, 4.0, -40.0), Vector3(-14.0, 12.0, -44.0)], e)
 	frame(at, look)
 	if delta > 0.0 and at.x > 95.0 and at.x < 98.5:
 		smash_near(Vector3(96.54, at.y, at.z), 1.5, Vector3(4, 0.8, 0), 8)

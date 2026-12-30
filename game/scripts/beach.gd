@@ -1,7 +1,7 @@
 class_name Beach
 extends Node3D
 
-const OUT := Vector3(716.0, -0.08, -140.0)
+const OUT := Vector3(716.0, -0.19, -140.0)
 const DRIFT := 5.0
 const ROUND := 70.0
 
