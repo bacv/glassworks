@@ -421,6 +421,7 @@ func hang_glasses(node: Node3D) -> void:
 	var wood := toys.paint(Color(0.34, 0.23, 0.14))
 	night_lamp(node, Vector3(0, 0.58, 0.10))
 	Toys.box(node, Vector3(0, -0.16, 0.10), Vector3(1.36, 0.03, 0.22), wood)
+	Toys.box(node, Vector3(0, -0.172, 0.216), Vector3(1.36, 0.07, 0.014), wood)
 	Toys.box(node, Vector3(0, 0.08, 0.012), Vector3(1.36, 0.80, 0.024), wood)
 	for i in 5:
 		var tall := 0.13 + i * 0.032
@@ -430,7 +431,7 @@ func hang_glasses(node: Node3D) -> void:
 		var clear: StandardMaterial3D = main.animals.glass([Color(0.55, 0.85, 0.95), Color(0.60, 0.90, 0.55), Color(0.95, 0.80, 0.40), Color(0.95, 0.50, 0.35), Color(0.75, 0.60, 0.95)][i])
 		Toys.tube(cup, Vector3(0, tall / 2.0, 0), 0.034, tall, clear, 0.050)
 		cups.append(cup)
-		Toys.words(node, Riddles.SINGERS[i], Vector3(cup.position.x, -0.225, 0.11), 0.0017, Color(0.95, 0.90, 0.75))
+		Toys.words(node, Riddles.SINGERS[i], Vector3(cup.position.x, -0.172, 0.2245), 0.0016, Color(0.95, 0.90, 0.75))
 		var bell: AudioStreamPlayer3D = toys.sound(cup, "crystal", Vector3.ZERO, 5.0, 34.0)
 		bell.pitch_scale = pow(2.0, [12, 9, 7, 4, 0][i] / 12.0)
 		ringing.append(bell)

@@ -17,6 +17,7 @@ const MOST := 16
 const KEPT := 400
 const PAUSE := 0.35
 
+var score := INF
 var tapped := -TAP
 var slid := 0.0
 var main: Node3D
@@ -113,17 +114,16 @@ func tin(colour: int) -> MeshInstance3D:
 	return node
 
 
-func aimed() -> int:
-	var eye: Camera3D = main.player.camera
+func aimed(sight: Sight) -> int:
 	var best := -1
-	var least := 0.22
+	score = INF
 	for i in cans.size():
 		var at: Vector3 = cans[i].node.global_position + Vector3(0, 0.1, 0)
 		if at.distance_to(main.player.global_position + Vector3(0, 0.5, 0)) > 1.7:
 			continue
-		var angle := (-eye.global_basis.z).angle_to(at - eye.global_position)
-		if angle < least:
-			least = angle
+		var s := sight.ball(at, 0.10)
+		if s < score:
+			score = s
 			best = i
 	return best
 

@@ -19,8 +19,8 @@ func settle(form: Body) -> void:
 
 
 func towel(torso: Node3D) -> void:
-	var middle := [Vector3(0.115, 0.06, 0.175), Vector3(0.125, 0.22, 0.178), Vector3(0.135, 0.36, 0.155), Vector3(0.145, 0.46, 0.085), Vector3(0.145, 0.495, -0.01), Vector3(0.10, 0.475, -0.10), Vector3(0.0, 0.455, -0.145)]
-	var across := [Vector3(0.075, 0, -0.012), Vector3(0.075, 0, -0.015), Vector3(0.075, -0.01, -0.02), Vector3(0.072, -0.035, 0), Vector3(0.07, -0.04, 0), Vector3(0.055, -0.06, -0.035), Vector3(0, -0.10, -0.035)]
+	var middle := [Vector3(0.115, 0.06, 0.175), Vector3(0.125, 0.22, 0.178), Vector3(0.135, 0.36, 0.155), Vector3(0.128, 0.445, 0.085), Vector3(0.118, 0.470, -0.01), Vector3(0.078, 0.462, -0.085), Vector3(0.0, 0.452, -0.115)]
+	var across := [Vector3(0.075, 0, -0.012), Vector3(0.075, 0, -0.015), Vector3(0.075, -0.01, -0.02), Vector3(0.058, -0.030, 0), Vector3(0.050, -0.030, 0), Vector3(0.034, -0.040, -0.026), Vector3(0, -0.055, -0.026)]
 	for i in range(5, -1, -1):
 		middle.append(middle[i] * Vector3(-1, 1, 1))
 		across.append(across[i] * Vector3(-1, 1, 1))
@@ -34,19 +34,22 @@ func towel(torso: Node3D) -> void:
 			wide.append(across[i].cubic_interpolate(across[i + 1], across[a], across[d], k / 4.0))
 	curve.append(middle[-1])
 	wide.append(across[-1])
+	var ups: Array[Vector3] = []
+	for i in curve.size():
+		var along := curve[mini(i + 1, curve.size() - 1)] - curve[maxi(i - 1, 0)]
+		var up := wide[i].cross(along).normalized()
+		ups.append(up if up.dot(curve[i] - Vector3(0, 0.25, 0)) > 0.0 else -up)
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in curve.size() - 1:
 		var stripe := Color(0.80, 0.24, 0.14) if i % 6 in [1, 2] else Color(0.86, 0.82, 0.72)
 		var corners := [curve[i] - wide[i], curve[i] + wide[i], curve[i + 1] + wide[i + 1], curve[i + 1] - wide[i + 1]]
-		var normal: Vector3 = (corners[1] - corners[0]).cross(corners[3] - corners[0]).normalized()
-		if normal.dot((curve[i] - Vector3(0, 0.25, 0)) * Vector3(1, 1, 1)) < 0.0:
-			normal = -normal
+		var lifts := [ups[i], ups[i], ups[i + 1], ups[i + 1]]
 		for side: float in [1.0, -1.0]:
 			for k: int in ([0, 1, 2, 0, 2, 3] if side > 0.0 else [0, 2, 1, 0, 3, 2]):
 				tool.set_color(stripe)
-				tool.set_normal(normal)
-				tool.add_vertex(corners[k] + normal * 0.012)
+				tool.set_normal(lifts[k])
+				tool.add_vertex(corners[k] + lifts[k] * 0.012)
 	var node := MeshInstance3D.new()
 	node.mesh = tool.commit()
 	node.material_override = main.hunt.paint(Color.WHITE)

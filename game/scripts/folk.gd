@@ -6,7 +6,8 @@ const NOTICE := 6.0
 const HEAR := 9.0
 const HAIL := 5.0
 const THEN := 1000
-const DOES := {"inspect": "kneels"}
+const WHERE := 2000
+const DOES := {"inspect": "kneels", "ground": "stands", "show": "stands"}
 
 var main: Node3D
 var cast := {}
@@ -15,7 +16,7 @@ var cast := {}
 func _ready() -> void:
 	for one: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://people/folk.json")):
 		add(one)
-	main.use.extra.append(offer)
+	main.use.aims.append(offer)
 
 
 func add(one: Dictionary) -> void:
@@ -45,39 +46,48 @@ func head(id: String) -> Vector3:
 	return cast[id].form.global_position + Vector3(0, {"sit": 1.2, "lounge": 0.78, "inspect": 1.08}.get(cast[id].about.state, 1.55), 0)
 
 
-func offer() -> Dictionary:
-	var eye: Camera3D = main.player.camera
-	var ahead := -eye.global_basis.z
-	var bench: Dictionary = main.use.bench() if main.player.state == "ground" else {}
-	var seat := ahead.angle_to(bench.at + Vector3(0, 0.45, 0) - eye.global_position) if bench else INF
+func offer(sight: Sight) -> Dictionary:
+	if main.player.state != "ground":
+		return {}
 	var best := ""
 	var least := INF
 	for id: String in cast:
-		var to := head(id) - eye.global_position
-		var away := head(id).distance_to(main.player.global_position + Vector3(0, 1.2, 0))
-		var angle := ahead.angle_to(to)
-		if away < REACH and angle < (0.42 if away > 1.2 else 0.9) and angle < seat - 0.08 and angle < least:
-			least = angle
+		var top := head(id)
+		if top.distance_to(main.player.global_position + Vector3(0, 1.2, 0)) > REACH:
+			continue
+		var foot: Vector3 = cast[id].form.global_position
+		var wide := 0.5 if cast[id].about.state == "lounge" else 0.27
+		var score := sight.box(Vector3(foot.x - wide, foot.y, foot.z - wide), Vector3(foot.x + wide, top.y + 0.22, foot.z + wide), Sight.LOOSE)
+		if score < least:
+			least = score
 			best = id
-	return {"text": "Talk to %s" % cast[best].about.name, "do": talk.bind(best)} if best else {}
+	return {"text": "Talk to %s" % cast[best].about.name, "do": talk.bind(best), "score": least} if best else {}
 
 
 func line(id: String, number: int) -> String:
 	var about: Dictionary = cast[id].about
+	if number >= WHERE and about.has("where"):
+		return about.where[(number - WHERE) % about.where.size()]
 	if number >= THEN and about.has("then"):
 		return about.then[(number - THEN) % about.then.size()]
 	return about.lines[number] if number < about.lines.size() else about.after[(number - about.lines.size()) % about.after.size()]
 
 
+func turned(id: String) -> bool:
+	return main.guests.home if id == "reader" else main.power.value("on_2") == 1
+
+
 func talk(id: String) -> void:
 	var one: Dictionary = cast[id]
 	var speech := Speech.of(one.mouth, id)
-	if speech.talking and speech.shine > 0.95 and speech.words.visible_characters >= 0:
+	if speech.speaking():
 		return
 	var number: int = one.told
-	if one.about.has("then") and main.power.value("on_2") == 1:
+	if one.about.has("then") and turned(id):
 		number = THEN + int(one.later)
 		one.later += 1
+	elif id == "reader" and main.guests.rounds > 0:
+		number = WHERE + main.guests.perch
 	else:
 		one.told += 1
 	one.hailed = true
@@ -94,10 +104,10 @@ func speak(id: String, number: int) -> void:
 
 func utter(id: String, text: String) -> void:
 	var one: Dictionary = cast[id]
-	Speech.of(one.mouth, id).say(text)
+	Speech.of(one.mouth, id).tell(text)
 	one.form.talking = 1.5 + text.length() * 0.06
 	if main.player.global_position.distance_to(one.form.global_position) < HEAR:
-		main.hud.add_line(one.about.name.left(1).to_upper() + one.about.name.substr(1), text)
+		main.hud.add_line(one.about.name.left(1).to_upper() + one.about.name.substr(1), text, true, id)
 	if main.mate and main.mate.global_position.distance_to(one.form.global_position) < HEAR:
 		main.remember("%s, who %s %s, says: %s" % [one.about.name, DOES.get(one.about.state, "sits"), one.about.place, text])
 

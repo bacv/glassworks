@@ -234,7 +234,9 @@ func brace(state: String, delta: float) -> void:
 			grip(delta)
 		"sit", "lounge":
 			perch(manner, delta)
-			if body.lap:
+			if body.tools:
+				handle(delta)
+			elif body.lap:
 				hold_on(body.lap, body.talking <= 0.0, Vector3(0.085, 0.050 + 0.006 * sin(body.phase * 5.0), -0.105), Vector3(-0.15, -0.22, 1.0), delta)
 		"hang":
 			dangle(delta)
@@ -244,7 +246,10 @@ func brace(state: String, delta: float) -> void:
 			lean_on(0.35, 2.5, ["LeftHand", "RightHand"], delta)
 		"ground":
 			plant(delta)
-			clutch(state == "pilot", delta)
+			if body.tools:
+				handle(delta)
+			else:
+				clutch(state == "pilot", delta)
 	if share > 0.0:
 		for called: String in ghosts:
 			reach(GRIPS[called][0], ghosts[called], share)
@@ -270,6 +275,20 @@ func hold_on(thing: Node3D, on: bool, wrist: Vector3, fingers: Vector3, delta: f
 		reach(GRIPS[called][0], box * (wrist * Vector3(side, 1, 1)), share)
 		fold(called, bones.global_basis * (box.basis * (fingers * Vector3(side, 1, 1))), share)
 		one.tip = bones.get_bone_global_pose(at[called]).origin
+
+
+func handle(delta: float) -> void:
+	var back := bones.global_transform.affine_inverse()
+	var on := body.glued or body.talking <= 0.0
+	for i in 2:
+		var called: String = ["LeftHand", "RightHand"][i]
+		var one := limb(called)
+		one.share = move_toward(one.share, 1.0 if on else 0.0, delta * 5.0)
+		var share := smoothstep(0.0, 1.0, one.share)
+		if share > 0.0:
+			reach(GRIPS[called][0], back * body.tools[i].global_position, share)
+			fold(called, body.tools[i].global_basis.z, share)
+			one.tip = bones.get_bone_global_pose(at[called]).origin
 
 
 func shed() -> void:

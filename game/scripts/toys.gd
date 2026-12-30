@@ -2,7 +2,8 @@ class_name Toys
 extends Node3D
 
 const REACH := 2.3
-const WIDE := 0.5
+const SIZE := 0.32
+const LEAST := 0.06
 
 var main: Node3D
 var all := {}
@@ -16,7 +17,7 @@ signal moved(id: String)
 
 
 func _ready() -> void:
-	main.use.extra.push_front(offer)
+	main.use.aims.append(offer)
 
 
 func add(id: String, start: int, most: int, change: Callable) -> void:
@@ -77,6 +78,16 @@ func spot(at: Variant, text: Variant, do: Callable, reach := REACH) -> Dictionar
 	return one
 
 
+func girth(one: Dictionary, at: Vector3) -> float:
+	if not one.has("size"):
+		one.size = SIZE
+		for other in spots:
+			var there := place(other)
+			if not is_same(one, other) and there.is_finite() and there.distance_to(at) > 0.02:
+				one.size = clampf(there.distance_to(at) / 2.0, LEAST, one.size)
+	return one.size
+
+
 func shared(at: Variant, text: Variant, do: Callable, reach := REACH) -> void:
 	spot(at, text, do, reach).shared = true
 
@@ -98,25 +109,23 @@ func place(one: Dictionary) -> Vector3:
 	return one.at.global_position if is_instance_valid(one.at) else Vector3.INF
 
 
-func offer() -> Dictionary:
+func offer(sight: Sight) -> Dictionary:
 	aimed_at = {}
 	var player: Player = main.player
 	if player.state != "ground":
 		return {}
-	var eye := player.camera.global_position
-	var ahead := -player.camera.global_basis.z
 	var chest := player.global_position + Vector3(0, 1.1, 0)
-	var least := WIDE
+	var least := INF
 	for one in spots:
 		var at := place(one)
 		if not at.is_finite() or chest.distance_to(at) > one.reach:
 			continue
-		var angle := ahead.angle_to(at - eye)
-		if angle < least:
+		var score := sight.ball(at, girth(one, at), Sight.LOOSE)
+		if score < least:
 			var text: String = one.text if one.text is String else one.text.call()
 			if text:
-				least = angle
-				aimed_at = {"text": text, "do": one.do}
+				least = score
+				aimed_at = {"text": text, "do": one.do, "score": score}
 	return aimed_at
 
 

@@ -6,13 +6,14 @@ const LATE := 0.14
 const EARLY := 0.11
 const ARMS := 1.86
 const AWAY := 0.33
+const CRAWL := 2.4
 const SHAPES := ["hang", "vault", "slide", "roll", "wall", "mantle", "pilot"]
 const BASES := [1, 1, 0, 0, 1, 2, 3]
 
 const GUIDE := [
 	["C, RUNNING AT A LEDGE", "Vault low over it. Best close before the ledge."],
 	["SPACE AFTER A VAULT", "Vault jump: far and fast. At once is best."],
-	["C, RUNNING", "Slide"],
+	["C, RUNNING", "Slide, also under low things"],
 	["SPACE IN A SLIDE", "Slide jump. Late in the slide it goes higher."],
 	["SPACE WHEN YOU LAND", "Second jump, then the third, each higher"],
 	["SPACE, RUNNING AT A WALL", "Run up the wall, highest one step before it"],
@@ -137,6 +138,7 @@ func reset() -> void:
 	stunned = 0.0
 	pop = false
 	ledge = {}
+	player.duck(false)
 	if player.state in ["hang", "vault"]:
 		player.state = "ground"
 
@@ -148,7 +150,7 @@ func pace(run: bool) -> float:
 
 
 func grip(usual: float) -> float:
-	if sliding > 0.0:
+	if sliding > 0.0 or player.ducked:
 		return 0.5
 	if player.grounded:
 		return usual
@@ -185,6 +187,7 @@ func step(direction: Vector3, delta: float) -> bool:
 				return true
 			if clock - slid > 0.5:
 				sliding = 0.75
+				player.duck(true)
 				way = flat().normalized()
 				show("slide", 0.75)
 				trick("Slide", 0.6)
@@ -197,6 +200,18 @@ func step(direction: Vector3, delta: float) -> bool:
 		else:
 			player.velocity.x = way.x * (Player.RUN + flow)
 			player.velocity.z = way.z * (Player.RUN + flow)
+	if player.ducked and sliding <= 0.0:
+		if fits(player.global_position):
+			player.duck(false)
+		else:
+			show("slide", 0.2)
+			if direction.length() > 0.3:
+				way = direction.normalized()
+			player.velocity.x = way.x * CRAWL
+			player.velocity.z = way.z * CRAWL
+			player.want_jump = false
+			pressed_jump = -9.0
+			return false
 	if player.want_jump:
 		pressed_jump = clock
 	if clock - pressed_jump < EARLY and jump(direction):
@@ -235,6 +250,10 @@ func land() -> void:
 func jump(direction: Vector3) -> bool:
 	if player.leap > 0.0:
 		return false
+	if player.ducked:
+		if not fits(player.global_position):
+			return false
+		player.duck(false)
 	if not player.grounded and player.coyote >= 0.12:
 		return off_wall(direction)
 	var speed := flat().length()

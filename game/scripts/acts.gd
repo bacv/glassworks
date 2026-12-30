@@ -31,6 +31,14 @@ func stand(p: Vector3, yaw: float, pitch := -0.12) -> void:
 	await get_tree().process_frame
 
 
+func gaze(at: Vector3) -> void:
+	for i in 16:
+		main.player.face(at)
+		await ticks(1)
+	main.player.look_for_items()
+	main.use.look()
+
+
 func before(id: String) -> bool:
 	var chair: Dictionary = main.wreck.chairs[id]
 	for i in 16:
@@ -38,6 +46,7 @@ func before(id: String) -> bool:
 		var spot: Vector3 = chair.seat + Vector3(sin(turn), 0, cos(turn)) * 0.95
 		var way: Vector3 = (chair.seat - spot).normalized()
 		await stand(spot + Vector3(0, 0.1, 0), atan2(-way.x, -way.z), -0.35)
+		await gaze((chair.thing.low + chair.thing.high) / 2.0)
 		if main.player.grounded and main.player.global_position.distance_to(spot) < 0.3 and main.player.target.get("id", "") == id:
 			return true
 	return false
@@ -70,6 +79,7 @@ func run() -> void:
 	await ticks(20)
 	check("sits on it", player.state == "sit" and player.shown == "sit" and player.global_position.distance_to(wreck.chairs[id].seat) < 0.1, player.global_position)
 	main.use.look()
+	await gaze((wreck.chairs[id].thing.low + wreck.chairs[id].thing.high) / 2.0)
 	check("the chair can be inspected while sitting", main.use.now.get("text", "").begins_with(wreck.chairs[id].thing.name), main.use.words())
 	player.wish = Vector2(0, -1)
 	await ticks(2)
@@ -110,7 +120,7 @@ func run() -> void:
 		for i in 12:
 			var out := Vector3(sin(i * TAU / 12.0), 0, cos(i * TAU / 12.0))
 			await stand(tin + out * 0.9 + Vector3(0, 0.1, 0), atan2(out.x, out.z), -0.6)
-			main.use.look()
+			await gaze(tin + Vector3(0, 0.1, 0))
 			if "spray can" in main.use.words() and player.grounded:
 				able = true
 				break
@@ -152,7 +162,7 @@ func run() -> void:
 	main.replay.collect()
 	check("a newcomer is told everything", main.replay.queue.size() == 1 + int(main.settings.values.woman) + wreck.broken.size() + main.paint.pieces.size(), main.replay.queue.size())
 	main.paint.hold(-1)
-	await stand(Vector3(-34.2, 0.3, -79.6), -0.1, -0.7)
+	await stand(Vector3(-34.2, 0.3, -79.6), 0.9, -0.7)
 	main.use.look()
 	check("the log at the camp is a seat", main.use.now.get("text", "") == "Sit down", main.use.words())
 	main.use.use()
@@ -160,7 +170,7 @@ func run() -> void:
 	check("sits by the fire", player.state == "sit", player.global_position)
 	player.stand_up()
 	await stand(Vector3(-32.6, 0.3, -79.0), atan2(-(-33.25 + 32.6), -(-80.59 + 79.0)), -0.2)
-	main.use.look()
+	await gaze(main.folk.head("lena") - Vector3(0, 0.2, 0))
 	check("Lena can be talked to", main.use.now.get("text", "") == "Talk to Lena", main.use.words())
 	main.stones.news.clear()
 	main.use.use()

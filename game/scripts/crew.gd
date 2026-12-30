@@ -145,7 +145,9 @@ func welcome(id: String, called: String) -> Dictionary:
 	tag.position = Vector3(0, 2.02, 0)
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.pixel_size = 0.0045
-	tag.font_size = 36
+	Lcd.open()
+	tag.font = Lcd.words
+	tag.font_size = 33
 	tag.outline_size = 10
 	tag.modulate = Color(0.95, 0.93, 0.86)
 	tag.visibility_range_end = 26.0

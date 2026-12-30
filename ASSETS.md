@@ -59,5 +59,7 @@
 | Rust on painted metal `game/relics/rusty_metal_04.webp` | Rusty Metal 04 by Amal Kumar, Poly Haven, https://polyhaven.com/a/rusty_metal_04, reduced by `tools/relics.gd` | CC0 1.0 |
 | Station screens `game/textures/screens` | drawn for this game by `tools/screens.py` after Logos Basecamp, with the λ sign, icons and colours of Logos Basecamp and the Logos design system, https://github.com/logos-co/logos-basecamp | MIT or Apache 2.0 |
 | Lettering on the station screens, Public Sans | United States Web Design System, https://github.com/uswds/public-sans | SIL Open Font License 1.1 |
+| Desk screens `game/textures/screens/{hill,diff*,nits*,types*,sql*}.png` | drawn for this game by `tools/desks.py`; the hill is an own drawing, no Microsoft picture | CC0 1.0 |
+| Lettering on the desk screens, DejaVu Sans Mono and Public Sans | https://dejavu-fonts.github.io and https://github.com/uswds/public-sans | Bitstream Vera licence and SIL Open Font License 1.1 |
 
 Reference photos guided the look. They are not used in the game and are not in the public repository.

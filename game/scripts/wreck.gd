@@ -191,7 +191,7 @@ func aimed() -> String:
 			continue
 		var hit: Variant = chair.box.grow(0.08).intersects_ray(eye.global_position, way)
 		var to: Vector3 = chair.seat + Vector3(0, SEAT, 0) - eye.global_position
-		if (hit != null or way.angle_to(to) < 0.3) and to.length() < near:
+		if (hit != null or way.angle_to(to) < 0.10) and to.length() < near:
 			near = to.length()
 			best = id
 	return best

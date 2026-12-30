@@ -112,8 +112,8 @@ func fly(goal: Vector3) -> void:
 			return
 		var side := Geometry3D.get_closest_point_to_segment(last, start, goal) - last
 		var want := (way.normalized() * minf(5.0, way.length() * 1.3) + side * 2.0) * 1.3 - drones.speed * 0.3
-		var flat := Vector3(want.x, 0, want.z).rotated(Vector3.UP, -one.yaw) / Drones.SPEED
-		drones.stick = Vector3(flat.x, clampf(want.y / Drones.LIFT, -1.0, 1.0), flat.z)
+		var flat: Vector3 = Vector3(want.x, 0, want.z).rotated(Vector3.UP, -one.yaw) / Drones.KINDS[drones.flown].speed
+		drones.stick = Vector3(flat.x, clampf(want.y / Drones.KINDS[drones.flown].lift, -1.0, 1.0), flat.z)
 		await get_tree().physics_frame
 
 

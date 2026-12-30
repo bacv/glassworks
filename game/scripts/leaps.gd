@@ -94,6 +94,29 @@ func run() -> void:
 	await walls()
 	await ledges()
 	await falls()
+	var roof := block(Vector3(30, 1.15, 0), Vector3(3, 0.4, 5.0))
+	block(Vector3(30, -0.5, 0), Vector3(6, 0.5, 30))
+	await begin(Vector3(30, 0, 9))
+	await run_to(3.4)
+	await tick(false, true)
+	var lowest := INF
+	for i in 260:
+		await tick(i % 40 == 39)
+		if absf(player.global_position.z - O.z) < 2.2:
+			lowest = minf(lowest, player.hull.shape.height)
+		if player.global_position.z - O.z < -4.0:
+			break
+	check("slides and crawls under a low roof", player.global_position.z - O.z < -3.5 and lowest < 1.0, [player.global_position - O, lowest])
+	for i in 10:
+		await tick()
+	check("and stands up behind it", not player.ducked and player.hull.shape.height > 1.2, player.hull.shape.height)
+	await begin(Vector3(30, 0, 6))
+	player.wish = Vector2(0, -1)
+	player.want_run = true
+	for i in 120:
+		await tick()
+	check("without a slide the low roof stops you", player.global_position.z - O.z > 2.2, player.global_position - O)
+	roof.queue_free()
 	print("LEAPS %s" % ("OK" if failures == 0 else "FAILED %d" % failures))
 	get_tree().quit(1 if failures else 0)
 

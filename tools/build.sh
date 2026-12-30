@@ -15,6 +15,7 @@ if [[ $step == all || $step == world ]]; then
   $PY tools/textures.py game/textures "$FONT"
   $PY tools/leaves.py game/textures
   $BL -P tools/world.py -- "$WORK" | grep -E "UV2|TRIS"
+  $PY tools/seams.py --write
   godot --headless --path game --import > /dev/null 2>&1
 fi
 if [[ $step == all || $step == bake ]]; then

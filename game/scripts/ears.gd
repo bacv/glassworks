@@ -66,7 +66,17 @@ static func behind_wall(node: Node3D, place: Vector3) -> bool:
 		return false
 	var back := (camera.global_position - place).normalized() * 0.35
 	var ray := PhysicsRayQueryParameters3D.create(camera.global_position, place + back, 1)
-	return not node.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+	var state := node.get_world_3d().direct_space_state
+	var passed: Array[RID] = []
+	for i in 6:
+		ray.exclude = passed
+		var hit := state.intersect_ray(ray)
+		if hit.is_empty():
+			return false
+		if not hit.collider is CharacterBody3D:
+			return true
+		passed.append(hit.rid)
+	return false
 
 
 static func space(node: Node3D, place: Vector3) -> Dictionary:

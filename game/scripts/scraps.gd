@@ -86,7 +86,7 @@ const ALL := {
 		[Vector3(-33.60, 1.450, -65.00), 1, "walls", "The first jumps back after twenty-five seconds. Run."],
 	],
 	"eyes": [
-		[Vector3(71.00, 1.246, -5.50), 1, "tops", "Four old cameras sleep in the Kiln Shed."],
+		[Vector3(71.00, 1.246, -5.50), 1, "tops", "Four old cameras sleep on the walls of the Kiln Shed. One hangs alone at the far west end."],
 		[Vector3(50.30, 0.000, -26.40), 0, "floor", "Light wakes them, but not for long. Take your lamp."],
 	],
 	"photo": [

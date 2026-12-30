@@ -139,9 +139,9 @@ func leave() -> void:
 
 
 func say(text: String) -> void:
-	Speech.of(mouth, "explorer").say(text)
+	Speech.of(mouth, "explorer").tell(text)
 	if main.player.global_position.distance_to(form.global_position) < HEAR:
-		main.hud.add_line("Explorer", text)
+		main.hud.add_line("Explorer", text, true, "explorer")
 
 
 func greeted(by: Vector3, mine: bool) -> void:

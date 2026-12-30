@@ -141,12 +141,16 @@ func race() -> void:
 	says({"do": "join", "g": party.mine, "r": "run"})
 	check("others join", party.game().who.has(O), party.game().who.keys())
 	says({"do": "move", "g": party.mine, "at": [6.0, 0.05, -1.0]})
+	main.settings.values.parkour = true
+	await ticks(2)
+	check("before the round everybody moves as they like", player.park.on, "")
 	check("and may move the start", party.game().at.distance_to(Vector3(6, 0.05, -1)) < 0.01, party.game().at)
 	player.place(Vector3(11.0, 0.1, 3.0), 0.0)
 	party.go()
 	await ticks(20)
 	check("everyone stands at the start and waits", party.game().phase == "count" and player.global_position.distance_to(Vector3(6, 0.05, -1)) < 2.4 and party.still(), player.global_position)
 	await ticks(330)
+	check("in the round one rule counts for all", not player.park.on, "")
 	check("the clock runs after five seconds", party.game().phase == "run" and not party.still() and party.banner.visible, party.big.text)
 	await ticks(120)
 	main.bell.ring(true)
@@ -154,6 +158,9 @@ func race() -> void:
 	await ticks(90)
 	check("the faster one wins", party.game().phase == "over" and "Bruno" in party.game().win, party.game().win)
 	await ticks(60 * 16)
+	check("afterwards the own setting is back", player.park.on, "")
+	main.settings.values.parkour = false
+	await ticks(2)
 	check("the race is cleared away", party.mine.is_empty() and party.seen.is_empty() and not party.banner.visible, party.seen)
 
 
@@ -190,9 +197,11 @@ func hide() -> void:
 	state.w = [[O, "hide", 0], [party.me(), "seek", 0]]
 	says(state)
 	state.p = "hide"
+	state.f = 1
 	state.l = 5.0
 	says(state)
 	await ticks(5)
+	check("the leader may allow parkour for all", player.park.on, "")
 	check("the seeker waits in the dark", party.curtain.visible and party.still(), party.phase)
 	state.p = "seek"
 	state.l = 200.0

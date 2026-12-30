@@ -29,6 +29,7 @@ static var turn := 0
 var speaker: AudioStreamPlayer3D
 var queue: Array[Dictionary] = []
 var busy := false
+var patient := false
 var thread: Thread
 var tool := ""
 var spoke := 0
@@ -82,7 +83,8 @@ static func free_slot(number: int) -> int:
 	for i in slots:
 		var row := i / voices
 		var slot := row * voices + (number + i) % voices
-		var cost := float(used.count(slot) * slots * 2 + (slots if slot in taken else 0) + i)
+		var alike := used.filter(func(one: int) -> bool: return one % voices == slot % voices).size()
+		var cost := float(used.count(slot) * 1000 + alike * 100 + (slots if slot in taken else 0) + i)
 		if cost < least:
 			least = cost
 			best = slot
@@ -158,12 +160,20 @@ func next() -> void:
 		return
 	if queue[0].state == "asked":
 		return
+	var robot: bool = queue[0].state == "plain" and on and queue[0].aloud and not plain(queue[0].part).is_empty()
+	if robot and working >= MANY:
+		if not patient:
+			patient = true
+			get_tree().create_timer(0.25).timeout.connect(func() -> void:
+				patient = false
+				next())
+		return
 	line = queue.pop_front()
 	busy = true
 	if line.state == "made":
 		sing(line.stream, tone)
 		return
-	if line.state == "silent" or not on or not line.aloud or plain(line.part).is_empty() or working >= MANY:
+	if line.state == "silent" or not on or not line.aloud or plain(line.part).is_empty():
 		rest(clampf(line.part.length() / 14.0, 0.8, 12.0))
 		return
 	working += 1

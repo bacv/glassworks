@@ -26,13 +26,17 @@ func run() -> void:
 	var given := 0
 	for i in Drones.PADS.size():
 		player.place(Drones.PADS[i] + Vector3(0, 0.1, 1.3), 0.0)
-		player.pitch = -0.5
-		await ticks(20)
+		for k in 20:
+			player.face(drones.all[i].node.global_position)
+			await ticks(1)
 		main.use.look()
 		given += int("Fly the drone" in String(main.use.now.get("text", "")))
 	check("every pad offers its drone", given == Drones.PADS.size(), given)
 	player.place(Drones.PADS[0] + Vector3(0, 0.1, 1.3), 0.0)
-	await ticks(20)
+	for k in 20:
+		player.face(drones.all[0].node.global_position)
+		await ticks(1)
+	main.use.look()
 	main.use.use()
 	check("takes off", drones.flown == 0 and player.piloting and drones.eye.current, drones.flown)
 	await ticks(50)
@@ -99,6 +103,40 @@ func run() -> void:
 	if drones.flown >= 0:
 		drones.stop()
 	drones.stick = Vector3.ZERO
+	var far := []
+	for i in Drones.KINDS.size():
+		drones.go_home(i)
+		drones.take(i)
+		drones.all[i].node.position = Vector3(-20, 30, 60)
+		drones.all[i].yaw = 0.0
+		player.global_position = Vector3(-20, 0.2, 14)
+		drones.speed = Vector3(0, 0, -6)
+		drones.stick = Vector3.ZERO
+		await ticks(60)
+		far.append(snappedf(60.0 - drones.all[i].node.position.z, 0.1))
+		drones.speed = Vector3(0, 0, -6)
+		drones.stick = Vector3(0, 0, -1)
+		await ticks(30)
+		var fast := -drones.speed.z
+		drones.flip(Vector3(0, 0, -1))
+		await ticks(int(drones.length(i, "front") * 60.0) + 1)
+		check("%s: a front flip does not slow it" % Drones.KINDS[i].name, -drones.speed.z > fast, [fast, drones.speed])
+		await ticks(20)
+		drones.speed = Vector3.ZERO
+		drones.stick = Vector3.ZERO
+		var from: Vector3 = drones.all[i].node.position
+		drones.flip(Vector3(1, 0, 0))
+		await ticks(40)
+		var moved: Vector3 = drones.all[i].node.position - from
+		check("%s: a roll to the right carries it right and up" % Drones.KINDS[i].name, moved.x > 0.8 and moved.y > 0.15 and moved.y < 1.5, moved)
+		await ticks(60)
+		drones.flip(Vector3.ZERO)
+		check("%s has its own trick" % Drones.KINDS[i].name, drones.all[i].flip.way == Drones.KINDS[i].own, drones.all[i].flip)
+		await ticks(120)
+		drones.stop()
+		drones.go_home(i)
+	print("GLIDE metres in one second from 6 m/s: ", far)
+	check("they glide differently, and all of them glide", far.min() > 2.5 and far.max() - far.min() > 1.5, far)
 	drones.hear({"k": "drone", "n": 2, "s": 1, "at": [-20.0, 3.0, -55.0], "y": 1.0}, "somebody")
 	await ticks(60)
 	check("sees somebody else fly", drones.all[2].node.position.distance_to(Vector3(-20, 3, -55)) < 0.6 and not drones.ready_to_fly(2), drones.all[2].node.position)

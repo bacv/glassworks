@@ -59,7 +59,9 @@ func _ready() -> void:
 	tag.position = Vector3(0, 2.02, 0)
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.pixel_size = 0.0045
-	tag.font_size = 36
+	Lcd.open()
+	tag.font = Lcd.words
+	tag.font_size = 33
 	tag.outline_size = 10
 	tag.modulate = Color(0.62, 0.92, 1.0)
 	add_child(tag)
@@ -251,7 +253,7 @@ func stop() -> void:
 
 
 func say(text: String) -> void:
-	main.hud.add_line(called, text)
+	main.hud.add_line(called, text, true, main.me + "+")
 	speech.say(text)
 	if main.link:
 		main.link.send({"t": "chat", "text": text, "as": called + " (agent)"})

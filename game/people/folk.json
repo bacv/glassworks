@@ -15,20 +15,20 @@
   ],
   "state": "sit",
   "lines": [
-   "Sit down, the log takes two. I'm Lena. Mind the pot, it's hotter than it looks.",
-   "I had a flat by the river. The rent went up twice in a year. Now it's for visitors, by the night.",
-   "I wrote to the council. Eleven months. The tent was quicker.",
-   "One person with a complaint is a nuisance. Twelve with a plan and a broom is something they have to talk to.",
-   "We're a Circle. A Logos thing. There are others, other towns, other leaks. Nobody sends us orders. We swap notes on what worked.",
-   "When you talk in here, your words travel by Logos messaging. The players' own machines pass them on. No company in the middle.",
-   "You're after the treasure, aren't you? Read the walls. Only the ones that begin with the word treasure are worth your time.",
-   "And don't claim everything you find. Every claim costs gas. Think first, it's cheaper.",
-   "The chairs? Break them if you must. They're good for the fire. But leave me my log.",
-   "See the gap in the fence behind me? A faint path starts there and goes north-west, deep into the trees. Follow it to its end and you come out in the dunes, by the sea."
+   "Sit down, there's room. Careful with the pot, it's hot.",
+   "I had a flat by the river. Rent went up twice in one year. Now tourists sleep there.",
+   "I wrote to the council. That was eleven months ago. The tent was faster.",
+   "If one person complains, they wait. If twelve people show up, they talk.",
+   "We call it a Circle. It's a Logos thing. Other towns have them too. We swap what works.",
+   "When you talk in here, it goes over Logos messaging. Player to player. No company in between.",
+   "You're here for the treasure, right? Read the walls. Look for the word treasure.",
+   "Don't claim everything you see. A claim costs gas. Think first.",
+   "Break the chairs if you like. They burn well. But not my log.",
+   "See the gap in the fence behind me? There's a path. It goes all the way to the sea."
   ],
   "after": [
-   "Still here? Good. The fire likes company.",
-   "Take a spray can if you want. A wall with a name on it is a wall somebody cares about."
+   "Still here? Good. Stay a bit.",
+   "Take a spray can. These walls could use some colour."
   ],
   "place": "at the camp",
   "look": {
@@ -61,19 +61,19 @@
   "state": "sit",
   "place": "in the dunes",
   "lines": [
-   "Morning. Hold this mast a second. There. Three bars of nothing, and one neighbour.",
-   "The little radio hops a message from box to box. No tower, no bill. Short words only. It teaches you manners.",
-   "In the storm the phones were dead for five days. We still knew who needed water.",
-   "The laptop runs its own node. My keys, my machine. When there's a line out, it talks to the wider world. When there isn't, it waits.",
-   "This window's called Basecamp. It's the front door to Logos. Letters, files, the ledger, all in one place, and the place is my lap.",
-   "Any one of them is only handy. Put them together and people can talk, remember and settle up, with no landlord in the middle.",
-   "It isn't magic. It drops things. The software is young. I keep a paper list too.",
-   "People think I came here to be alone. I talk to more friends from this dune than I did from my desk.",
-   "You know what the name means? A word, and a reason. The tools carry the word. The reason is whoever you'd call first."
+   "Oh, hi. Can you hold this mast for a second? Thanks. No signal, but I found a neighbour.",
+   "This little radio passes messages from box to box. No tower, no bill. Just keep it short.",
+   "In the big storm the phones were dead for five days. We still knew who needed water.",
+   "The laptop runs its own node. My keys, my machine. No line? Then it waits.",
+   "This window is Basecamp. It's how you get into Logos. Chat, files, money, all in one place.",
+   "Each part is handy by itself. Together you don't need a landlord anymore.",
+   "It's not magic. It breaks sometimes. I keep a paper list too.",
+   "People think I came here to be alone. I talk to more friends here than I did at the office.",
+   "So, who would you call first, if everything went down? Start with them."
   ],
   "after": [
-   "Three bars of nothing, and one neighbour. A good day.",
-   "If you find a bottle on the beach, look inside first. Then you may throw it."
+   "Still no signal. Still one neighbour. Good day.",
+   "If you find a bottle on the beach, look inside before you throw it."
   ],
   "look": {
    "woman": true,
@@ -107,17 +107,17 @@
   "state": "lounge",
   "place": "on the beach",
   "lines": [
-   "Sit down, the sand is warm. You see those two dots far out there? Please don't wave. They'll stop to discuss it.",
-   "That's our probability guy and the crazy Korean. They are trying to swim across the ocean.",
-   "The probability guy worked out the odds before they left. They were not zero. That was enough for him.",
-   "The crazy Korean never asked about the odds. He only asked which way.",
-   "I brought the cards. We said we would play UNO when the sun gets low.",
-   "I don't think they will be back in time to play UNO.",
-   "So I keep the towels dry. Somebody has to stay here and confirm that they left."
+   "Sit down, the sand is warm. See those two dots out there? Don't wave. They'll stop and discuss it.",
+   "That's our probability guy and the crazy Korean. They want to swim across the ocean.",
+   "The probability guy did the maths first. The odds weren't zero. So he packed.",
+   "The crazy Korean didn't ask about the odds. He asked which way.",
+   "I brought UNO. We said we'd play at sunset.",
+   "I don't think they'll make it back for UNO.",
+   "So I watch the towels. Somebody has to confirm that they left."
   ],
   "after": [
-   "Still swimming. The waves bring them back as fast as they go. Nobody has told them.",
-   "You can't play UNO alone. I tried. I had one card left and nobody to shout at."
+   "Still swimming. The waves keep bringing them back. Nobody has told them.",
+   "I tried UNO alone. I won. It was awful."
   ],
   "look": {
    "wears": [
@@ -151,30 +151,30 @@
   ],
   "state": "inspect",
   "place": "on the upper floor of the Sheet Hall, building a Logos node",
-  "hail": "Hey! You there. Are you good with cables? Come here a second.",
+  "hail": "Hey, you! Are you good with cables? Come here a second.",
   "lines": [
-   "Careful, don't step on that one. I'm building a Logos blockchain node. This board, that disk, and a fan out of a hair dryer.",
-   "A node keeps its own copy of the chain and checks every block by itself. Nobody has to tell me what's true. I can look it up here, on the floor.",
-   "But mine is still empty. A new node asks the nodes it knows for their newest block. Then it downloads everything it is missing. That's the initial block download.",
-   "The node I know is the base node. It's right below us, in the room without a window. And it has no power. So I'm trying to sync with a dark box.",
-   "Help me, will you? Bring line 2 into the yard. Mend the cable that goes round the west side. Then put the right three wires into the Blockchain box, and switch it on.",
-   "When it wakes up, my node copies the blocks and checks each one. Then it listens for a while longer, in case somebody shows it a better chain. Only then does it go online.",
-   "Once it's online it can make blocks too. Time is cut into slots, and every slot has a secret lottery. The more coins you hold, the better your odds. No mining, no noise. Well, the fan.",
-   "And nobody sees who won. The winner proves it with a zero-knowledge proof. Then the Blend network passes the block through other nodes, with delays, so you can't tell where it began.",
-   "A young block can still be replaced by a better chain. With enough blocks on top, it's final. Then it stays, even if we all regret it."
+   "Careful, don't step on that. This is going to be a Logos node. The fan is from a hair dryer.",
+   "A node keeps its own copy of the chain. It checks every block itself. So I don't have to trust anybody.",
+   "Mine is still empty. It has to ask another node for the blocks first.",
+   "The only one it knows is right below us. In the dark room. And that one has no power.",
+   "Can you help? Bring line 2 into the yard. Fix the cable on the west side. Then wire up the Blockchain box and switch it on.",
+   "Once it's up, mine copies everything and checks it. Then it listens for a while. Then it goes online.",
+   "After that it can make blocks too. Every second there's a small lottery. More coins, better odds. No mining. Just the fan.",
+   "Nobody can see who won. You prove it without showing your name. I still think that's crazy.",
+   "New blocks can still change. Wait a while, and they're final. Even the embarrassing ones."
   ],
   "after": [
-   "Still no base node. Read the papers at the main switch in the yard, they tell you how to begin.",
-   "The dark room is right under my knees. Down the stairs, then west. Bring a lamp, and three wires.",
-   "I ask it for its newest block every few seconds. It's like calling somebody who has no phone."
+   "Still no power down there. Start at the main switch in the yard. The papers explain it.",
+   "The dark room is right under my knees. Down the stairs, then west. Take a lamp.",
+   "I ping it every few seconds. It's like calling somebody without a phone."
   ],
   "then": [
-   "It hums! Can you feel it in the floor? The base node is up. Mine asked for its newest block, and now they're coming in.",
-   "Look at the screen. Every block gets checked before I keep it. Who was allowed to make it, what's inside, and which block came before. Trusting is faster. Checking is the point.",
-   "When it has caught up it listens a while, and then it's online. That's one more node in the world, and you did the hard part. Thank you.",
-   "Want your own? In Basecamp, the Blockchain module runs one for you. You can skip the part with the hair dryer.",
-   "Storage keeps the files, Delivery carries the messages, Blockchain remembers who did what. Three boxes, one stack. No landlord.",
-   "Go and see the two on the sofa in the Showroom. They know this software from the inside. It shows."
+   "It hums! Can you feel it in the floor? The blocks are coming in!",
+   "Look at the screen. It checks every single one. Slower than trusting. Much better sleep.",
+   "A bit more listening, and it's online. One more node in the world. You did the hard part. Thanks!",
+   "Want your own? Open Basecamp and start the Blockchain module. No hair dryer needed.",
+   "Storage has the files. Delivery has the messages. Blockchain remembers who did what. That's the whole stack.",
+   "Say hi to the two on the sofa in the Showroom. They work on this. You'll notice."
   ],
   "look": {
    "wears": [
@@ -207,22 +207,22 @@
   ],
   "state": "sit",
   "place": "on the sofa in the Showroom, writing Rust",
-  "hail": "Hey. Quick question. Do you write Rust?",
+  "hail": "Hey, quick question. Do you write Rust?",
   "lines": [
-   "Have you tried Rust streams, instead of a loop that polls the node and then sleeps for a second? A stream is an async iterator. You await the next block, and nobody has to nap.",
-   "And if every block needs some slow work, put buffer unordered behind the stream. Sixteen at once, never seventeen. Backpressure for free.",
-   "Don't hold a mutex guard across an await. Lock it, take what you need, drop it, then await. Otherwise the whole node waits for you, politely, forever.",
-   "Careful with select. The branches that lose get dropped in the middle of what they were doing. If yours isn't cancel safe, that's not a race, that's a robbery.",
-   "A block id is thirty-two bytes. A transaction id is thirty-two bytes. Give each its own type. It costs nothing at run time, and the compiler catches you before I do.",
-   "Unwrap is a promise. Expect is a promise with a signature. And the question mark is a promise that somebody upstairs will handle it.",
-   "You can collect an iterator of results into one result with a vector inside. It stops at the first error. I cried a little when I found out.",
-   "Clone it if you must. Ship it. Then come back, and find the borrow you really meant."
+   "You're polling the node in a loop? With a sleep in it? Come on. Use a stream.",
+   "And if each block needs slow work, do sixteen at once. Buffer unordered. Done.",
+   "Please don't hold a lock across an await. Take what you need and let go. Good advice in general.",
+   "Careful with select. The branch that loses just stops. Halfway. I lost a weekend to that.",
+   "A block id is thirty-two bytes. A transaction id is thirty-two bytes. Guess what I mixed up on Friday.",
+   "Unwrap means, trust me. Expect means, trust me, and here's my excuse.",
+   "You can collect a list of results into one result. First error wins. I cried a little when I found out.",
+   "Just clone it. Ship it. Fix it later. I won't tell anybody."
   ],
   "after": [
-   "So, did you try streams yet? No rush. I'll await.",
-   "A stream does nothing until somebody polls it. Like him, before coffee.",
-   "If you'd like to see what we write this for, there's a guy with a mustache building a node, upstairs in the Sheet Hall. Help him with the power.",
-   "I rewrote the coffee machine in Rust. It has never crashed. It has also never compiled."
+   "Did you try streams yet? No rush. I'll await.",
+   "He's lazy like a stream. Does nothing until you poke him.",
+   "There's a guy upstairs in the Sheet Hall, building a node. Big mustache. Give him a hand.",
+   "I rewrote the coffee machine in Rust. It never crashed. It never compiled either."
   ],
   "look": {
    "stout": 1.0,
@@ -258,22 +258,21 @@
   "state": "sit",
   "place": "on the sofa in the Showroom, fighting with C bindings",
   "lines": [
-   "These C bindings are killing me. Rust gives me a beautiful result. C gives me a pointer and a shrug.",
-   "Who frees the string? Rust made it, so Rust has to free it. But C++ was feeling helpful. Now we both freed it, and nobody is free.",
-   "And a Rust panic must never cross into C. So we stop it at the border, take away its passport, and give it an error code.",
-   "But wait for the next blockchain module. It will reach the AGI PQAI level of reasoning. No more downloading blocks. It constructs the correct ones, straight from the weights.",
-   "We trained it on every block since genesis. Training loss, zero. Validation loss? Come on. It's a blockchain. Validation is what the other nodes are for.",
-   "Fork choice is just a softmax over all the forks. At temperature zero it picks the best chain. At temperature one it writes a better one.",
-   "Every slot gets its own attention head. There's a slot every second. By lunchtime the model has a headache.",
-   "A reorg is only backpropagation. You find the error at the tip, and push it back through the chain until genesis feels guilty.",
-   "Sometimes it hallucinates a transaction. We call that zero-shot finality. The guy who got paid is very supportive of the research.",
-   "Yesterday the gradients vanished. So did my balance. The model says it generalised."
+   "These C bindings are killing me. I ask for a string. I get a pointer and good luck.",
+   "Who frees the memory? We both thought, me. So we both did. Boom.",
+   "And Rust must never panic into C. So I catch it at the border and hand over an error code.",
+   "But wait for the next blockchain module. Pure AI. It doesn't download blocks. It just knows them.",
+   "We trained it on every block since genesis. Training loss is zero. We don't talk about validation.",
+   "Fork choice? Easy. Ask the model which fork it likes.",
+   "One attention head for every slot. By lunch it has a headache.",
+   "Sometimes it makes up a transaction. The guy who got paid loves it.",
+   "Yesterday my balance vanished. The model says it learned something."
   ],
   "after": [
-   "We quantised it to four bits, so it fits on a phone. Now nobody can own more than fifteen coins.",
-   "I asked it for a proof. It gave me a chain of thought. The verifier did not accept vibes.",
-   "It overfitted on genesis. Whatever you ask, it says block zero.",
-   "Undefined symbol. Same, honestly."
+   "We made it fit on a phone. Four bits. Now nobody can own more than fifteen coins.",
+   "I asked it for a proof. It said, trust me, bro.",
+   "Ask it anything about blocks. It always says, block zero.",
+   "Undefined symbol. Yeah. Me too."
   ],
   "look": {
    "wears": [
@@ -286,6 +285,428 @@
     "hair": "17110f",
     "skin": "b98a6c",
     "leather": "1b1b1d"
+   }
+  }
+ },
+ {
+  "id": "specs",
+  "name": "the guy with the specs",
+  "voice": 1,
+  "tone": 0.96,
+  "at": [
+   75.12,
+   0.0,
+   -32.05
+  ],
+  "looks_at": [
+   70.0,
+   0.0,
+   -32.05
+  ],
+  "state": "ground",
+  "place": "at the blackboard in the Locker Room, reading his own specification",
+  "lines": [
+   "Watch the pile. That's the spec. The small pile is the code. If they don't match, fix the small one.",
+   "I made finality shorter. Now it takes about ten hours. You should have seen it before.",
+   "We used to count blocks. Now we count slots. A block can be late. Time can't.",
+   "An epoch is two and a half days now. That's also how often I get a weekend.",
+   "Sometimes two people make a block at the same time. One of them loses. We still mention him. He's an uncle now.",
+   "A formal model checked my spec. It found holes. It was right. I'm still a bit hurt.",
+   "Research is easy. You write down what's true. Then you find out who disagrees. Usually it's me, a year later."
+  ],
+  "after": [
+   "Read the specs. No, not my glasses. The paper.",
+   "Something's not clear? Great. Which section?",
+   "The spec says I MAY take a break. It doesn't say when."
+  ],
+  "look": {
+   "wears": [
+    "Hair",
+    "BeardFull"
+   ],
+   "dyes": {
+    "shirt": "6d7f86",
+    "trousers": "2f3a4a",
+    "hair": "4a3020",
+    "skin": "c4967a",
+    "leather": "2a2522"
+   }
+  }
+ },
+ {
+  "id": "types",
+  "name": "the type safety guy",
+  "voice": 1,
+  "tone": 1.05,
+  "at": [
+   54.12,
+   8.145,
+   8.2
+  ],
+  "looks_at": [
+   48.0,
+   8.145,
+   8.2
+  ],
+  "state": "sit",
+  "place": "on the edge of the Kiln Shed roof, with a patch panel",
+  "lines": [
+   "Look at this patch panel. Every plug has its own shape. The wrong one just won't go in. That's type safety.",
+   "Green light, it fits. Red light, it doesn't. And you know before you ship it.",
+   "I banned the plus sign. It can overflow. Now you have to say what happens then. People were upset.",
+   "Then I banned floats. Zero point one plus zero point two is what, exactly? Not with my money.",
+   "A cast is a small lie to the compiler. It believes you. That's the sad part.",
+   "Tests tell you it worked on Tuesday. Types cover the rest of the week.",
+   "My best commit this month? I deleted things. Nothing broke. Beautiful.",
+   "Why the roof? It's the one edge case I like."
+  ],
+  "after": [
+   "It compiles. Okay. Now we can talk.",
+   "Can this fail? Then say so in the type.",
+   "Nice view, right? You can see every edge from here."
+  ],
+  "look": {
+   "wears": [],
+   "dyes": {
+    "shirt": "47593f",
+    "trousers": "34382f",
+    "hair": "120f0e",
+    "skin": "c4967a",
+    "leather": "2a2522"
+   }
+  }
+ },
+ {
+  "id": "zones",
+  "name": "the zone builder",
+  "voice": 1,
+  "tone": 1.01,
+  "at": [
+   40.2,
+   0.0,
+   -15.3
+  ],
+  "looks_at": [
+   40.2,
+   0.0,
+   -10.0
+  ],
+  "state": "inspect",
+  "place": "in the Warehouse, wiring small boards to a big one",
+  "lines": [
+   "Don't trip over the wires, they're live. Each small board is a zone. Your own chain, your own rules.",
+   "The big board is the main chain. It doesn't care what you run. It just keeps everything in order.",
+   "The wires are channels. See the lights moving? Those are messages. First in, first in line.",
+   "The chip at the end is the sequencer. It decides what goes into the wire. It can be one, or a few taking turns.",
+   "Sometimes the chain changes its mind. Then a message falls out. The SDK finds it and sends it again.",
+   "And save your checkpoint. If you crash, you start there. Not from zero. Ask me how I know.",
+   "Want your own? Take the zone SDK, open a channel, send something. A chess game. A guest book. Anything but another token."
+  ],
+  "after": [
+   "Pull one wire, and the others keep going. That's the best part.",
+   "I released twice on the same Thursday. We don't talk about the first one.",
+   "Your message isn't lost. It's pending. Breathe."
+  ],
+  "look": {
+   "wears": [
+    "Hair"
+   ],
+   "dyes": {
+    "shirt": "94733a",
+    "trousers": "33293a",
+    "hair": "1c1412",
+    "skin": "b98a6c",
+    "leather": "2a2522"
+   }
+  }
+ },
+ {
+  "id": "cucumber",
+  "name": "the database guy",
+  "voice": 1,
+  "tone": 0.92,
+  "at": [
+   58.1,
+   0.0,
+   -26.35
+  ],
+  "looks_at": [
+   58.1,
+   0.0,
+   -20.0
+  ],
+  "state": "sit",
+  "place": "at a table in the Canteen, with a glass database",
+  "hail": "Hey, got a minute? Ask my database something.",
+  "lines": [
+   "See the glass thing? That's a database. Plain SQL. But it lives on the chain.",
+   "I write a row here. A moment later everybody has it. Same row, same order.",
+   "And nobody can quietly change it. Not even me. I tried, for science.",
+   "Create table. Insert. Select. You already know it. That's the point.",
+   "My other job is breaking things. I write tests in Cucumber. They read like a little story.",
+   "Six nodes are running. One falls asleep. The others carry on. If that's true, I can go home.",
+   "The short tests run before every merge. The long ones run all night. Sometimes I hear them.",
+   "A disk that's empty and a disk that's broken look the same. For about a week. Bad week.",
+   "A flaky test knows something. It just won't tell you."
+  ],
+  "after": [
+   "Select star from visitors. One row. That's you.",
+   "All green today. I don't trust it.",
+   "Drop table? Funny. Everybody tries that one."
+  ],
+  "look": {
+   "wears": [
+    "Hair",
+    "Moustache",
+    "Beard"
+   ],
+   "dyes": {
+    "shirt": "3d4f78",
+    "trousers": "45433e",
+    "hair": "7a6a58",
+    "skin": "c4967a",
+    "leather": "2a2522"
+   }
+  }
+ },
+ {
+  "id": "review",
+  "name": "the reviewer",
+  "voice": 1,
+  "tone": 0.86,
+  "at": [
+   28.6,
+   0.0,
+   -65.45
+  ],
+  "looks_at": [
+   28.6,
+   0.0,
+   -72.0
+  ],
+  "state": "sit",
+  "place": "behind three computers in the Packing Room, reviewing everything",
+  "hail": "Ah, there you are. I have three comments on your PR.",
+  "lines": [
+   "Three comments on your PR. I know you haven't opened it yet. That's the first one.",
+   "You're one regression test away from acceptable. You always are.",
+   "The second comment is a nit. The third one says, same as above.",
+   "One screen for the diff. One for the nits. The old one has a nice hill. I look at it when people say, works on my machine.",
+   "What if the node dies right here, between these two lines? Nothing? Lovely. Show me the test.",
+   "Somebody said, that can't happen. So I wrote a test. It happened.",
+   "How long can this queue get? Forever? No. Pick a number. Then tell me why that number.",
+   "I approved something once. Small change, clear title, good test. I still think about it."
+  ],
+  "after": [
+   "I saw how you walked in. Few small things.",
+   "Not blocking. But I'm still here.",
+   "Looks good to me. The room. Not your PR."
+  ],
+  "look": {
+   "wears": [],
+   "dyes": {
+    "shirt": "a39d90",
+    "trousers": "3b322a",
+    "hair": "7a6a58",
+    "skin": "c4967a",
+    "leather": "2a2522"
+   }
+  }
+ },
+ {
+  "id": "sorcerer",
+  "name": "the ZK sorcerer",
+  "voice": 1,
+  "tone": 0.89,
+  "at": [
+   42.2,
+   0.0,
+   -28.5
+  ],
+  "looks_at": [
+   42.2,
+   0.0,
+   -34.0
+  ],
+  "state": "ground",
+  "place": "in the Boiler Room, proving things",
+  "lines": [
+   "I know a secret. I can prove it to you. And you still won't know it. That's zero knowledge.",
+   "The secret goes into the ball. A tiny proof comes out. The power bill is not tiny.",
+   "To make a block you have to win a lottery. You prove you won, and nobody learns your name. My favourite spell.",
+   "Spend a note, and it leaves a mark. Everybody sees the mark. Nobody knows which note it was.",
+   "I'm getting ready for quantum computers. Maybe they come in ten years. Maybe never. I like to pack early.",
+   "Always round down. Always. Two nodes round differently, and you get a fork. I've seen things.",
+   "I looked for one unclear word in the spec. I found so many that I built a tracker. Magic is mostly paperwork."
+  ],
+  "after": [
+   "You want proof? It's a hundred and twenty-eight bytes. You're standing on it.",
+   "I could tell you. But then I'd have to start over.",
+   "Pick a card. Don't show me. It's red. I can prove it."
+  ],
+  "look": {
+   "wears": [
+    "Hair"
+   ],
+   "dyes": {
+    "shirt": "3a2a5c",
+    "trousers": "241c3a",
+    "hair": "3a2417",
+    "skin": "c4967a",
+    "leather": "2a2522"
+   }
+  }
+ },
+ {
+  "id": "redhat",
+  "name": "the guy in the red hat",
+  "voice": 1,
+  "tone": 1.12,
+  "at": [
+   34.0,
+   0.0,
+   -50.85
+  ],
+  "looks_at": [
+   34.0,
+   0.0,
+   -56.0
+  ],
+  "state": "ground",
+  "place": "in the Annealing Gallery, printing one more hat",
+  "hail": "Oh, hey! What are you working on?",
+  "lines": [
+   "Want a hat? I printed too many. I always print too many.",
+   "People come by and say, I have an idea. I say, great, let's build it. Then I don't sleep for two days.",
+   "I have five hundred repos. I started one while you walked over. It's a list of my repos.",
+   "You want to make something? A game, a chat, a phone app? I probably have a half-finished one. Take it.",
+   "Start in Basecamp. Write a small module, add a screen, put it in a catalog. Nobody has to approve it.",
+   "I try everything first, so I break it first. Found a bug report? That was probably me. Sorry.",
+   "Somebody's old laptop couldn't run it. So I fixed that. Old laptops deserve nice things.",
+   "I opened my own game here once, and it gave me a membership. For walking around in a maze!"
+  ],
+  "after": [
+   "Show me what you made. No, now. It doesn't have to work.",
+   "The hat? It stays on. Long story.",
+   "Hang on, I just had an idea. Okay, it's online."
+  ],
+  "look": {
+   "wears": [
+    "Hair",
+    "BeardFull"
+   ],
+   "dyes": {
+    "shirt": "2f3f4f",
+    "trousers": "2c3444",
+    "hair": "6a4526",
+    "skin": "c4967a",
+    "leather": "2a2522"
+   }
+  }
+ },
+ {
+  "id": "reader",
+  "name": "the one with the book",
+  "voice": 1,
+  "tone": 0.98,
+  "at": [
+   78.8,
+   0.0,
+   -41.0
+  ],
+  "looks_at": [
+   76.9,
+   0.0,
+   -36.4
+  ],
+  "state": "sit",
+  "place": "in the Foreman's Office, reading next to the shelf",
+  "hail": "Hey. Do you read?",
+  "lines": [
+   "Do you read? Try Parallel Shelf. It's a library in Basecamp. Nobody owns the building.",
+   "Oh, and if you see Bagira, tell her to come home. Her treats are waiting.",
+   "She's a cat. Black, green eyes, thinks she runs the library. I think she's in the Warehouse. Look up.",
+   "You put a book on your shelf. Somebody far away can open it. It goes straight from you to them.",
+   "And if they keep it, they share it too. So it's still there when you go to sleep.",
+   "I write guides as well. How to send a file. Why your screen freezes. Most bugs are just a missing sentence.",
+   "I also made basketball for Basecamp. You can't read all day. Bagira says you can."
+  ],
+  "after": [
+   "Any sign of Bagira? Try the Warehouse. Look up.",
+   "That bowl is hers. Please don't.",
+   "Shh. It's a library. Okay, a small one."
+  ],
+  "then": [
+   "You found her! Look at her. Like it was her idea. Thank you. Treats are served.",
+   "Visit her in Parallel Shelf. She picks books for you. She also plays darts. She cheats.",
+   "She pushed a book off the shelf. That means she likes it. She'll be gone again soon. Ask me then."
+  ],
+  "look": {
+   "wears": [
+    "Cap_Hair"
+   ],
+   "dyes": {
+    "shirt": "5c2f3f",
+    "trousers": "2f3a4a",
+    "hair": "120f0e",
+    "skin": "b98a6c",
+    "leather": "2a2522"
+   }
+  },
+  "where": [
+   "She's gone again! I heard bottles in the Warehouse. Look up, near the west wall.",
+   "Out again. Try the Canteen. On top of the blue shelf, east wall. She's waiting for lunch.",
+   "She left. Try the Locker Room. On the red locker, south wall. She says it's hers.",
+   "Gone. Try the Packing Room. Two crates in the east. She loves a box.",
+   "She walked out in the middle of a chapter. The Annealing Gallery, on the green oven in the west.",
+   "Out again! The Boiler Room, on the workbench by the north wall. She's helping. So nothing gets done.",
+   "She's in the Canteen, on the old blue stove by the west wall. It doesn't work. She doesn't care.",
+   "Try the Packing Room. The black workbench in the south-west corner. She's lying on somebody's papers."
+  ]
+ },
+ {
+  "id": "chair",
+  "name": "Chair",
+  "voice": 1,
+  "tone": 1.08,
+  "at": [
+   24.75,
+   0.0,
+   -37.4
+  ],
+  "looks_at": [
+   30.0,
+   0.0,
+   -37.4
+  ],
+  "state": "sit",
+  "place": "in the Batch House, about to go live",
+  "hail": "Psst! I'm live in five minutes. Are you watching?",
+  "lines": [
+   "Live in five minutes! Today it's about the Logos Execution Zone. Stay, it's good.",
+   "L, E, Z. We say Lez. That's where the programs run.",
+   "Some things in it are public. Some are private. You choose. That's the cool part.",
+   "The private part runs on your machine. You only send a proof that you didn't cheat.",
+   "The chain below keeps the order. The zone does the work. That's slide two. It's a good slide.",
+   "Yes, I'm the Chair. Yes, on a chair. You can laugh, everybody does.",
+   "Last week I talked for an hour. Then somebody wrote, you're on mute.",
+   "Three viewers already! One is me. One is my mum. I don't know the third one. Exciting!"
+  ],
+  "after": [
+   "Five minutes! It's always five minutes.",
+   "Can you hear me? Good. Can they?",
+   "Stay for the questions. Last time there was one. It was, is this live?"
+  ],
+  "look": {
+   "wears": [
+    "Hair"
+   ],
+   "dyes": {
+    "shirt": "16181c",
+    "trousers": "2c3444",
+    "hair": "3a2417",
+    "skin": "c4967a",
+    "leather": "2a2522"
    }
   }
  }

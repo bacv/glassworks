@@ -32,7 +32,7 @@ func _ready() -> void:
 		pile.rotation.y = at.x
 		add_child(pile)
 		main.toys.spot(pile.position + Vector3(0, 0.5, 0), func() -> String: return "" if boxed else "Hide under the cardboard box", wear.bind(true), 2.1)
-	main.use.extra.push_front(offer)
+	main.use.modes.append(offer)
 	build_thrower()
 	build_rocket()
 	build_hood()

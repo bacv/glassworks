@@ -6,8 +6,10 @@ func look_at_spot(spot: Vector3, from: Vector3) -> void:
 	await stand(from, atan2(-way.x, -way.z), 0.0)
 	var eye: Vector3 = main.player.camera.global_position
 	main.player.pitch = atan2(spot.y - eye.y, Vector2(spot.x - eye.x, spot.z - eye.z).length())
-	for i in 20:
-		await get_tree().process_frame
+	for i in 14:
+		main.player.face(spot)
+		await get_tree().physics_frame
+	main.player.look_for_items()
 	main.use.look()
 
 

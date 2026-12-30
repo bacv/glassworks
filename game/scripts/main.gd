@@ -51,9 +51,11 @@ var quality: Quality
 var thrift: Thrift
 var frames: Frames
 var drones: Drones
+var tale: Tale
 var quests: Quests
 var power: Power
 var makers: Makers
+var guests: Guests
 var talk: Talk
 var poles: Poles
 var party: Party
@@ -132,7 +134,12 @@ func _ready() -> void:
 	hud.settings = settings
 	add_child(hud)
 	clock("hud")
-	hud.resumed.connect(func() -> void: open_menu(false))
+	hud.resumed.connect(func() -> void:
+		if settings.values.toured or argument("agent"):
+			open_menu(false)
+		else:
+			tale.play())
+	hud.guided.connect(func() -> void: tale.play())
 	hud.freed.connect(func() -> void:
 		player.rescue()
 		open_menu(false))
@@ -146,10 +153,10 @@ func _ready() -> void:
 	add_child(crew)
 	crew.joined.connect(func(who: String) -> void:
 		Mouth.wake(self)
-		hud.add_line("", "%s is in the factory" % who)
+		hud.add_line("", "%s is in the factory" % who, false)
 		remember("%s, another player, is in the factory now." % who))
 	crew.departed.connect(func(who: String) -> void:
-		hud.add_line("", "%s left" % who)
+		hud.add_line("", "%s left" % who, false)
 		remember("%s, another player, left." % who))
 	if argument("port"):
 		link = Link.new(argument("port").to_int())
@@ -242,6 +249,9 @@ func _ready() -> void:
 	makers = Makers.new()
 	makers.main = self
 	add_child(makers)
+	guests = Guests.new()
+	guests.main = self
+	add_child(guests)
 	wardrobe = Wardrobe.new()
 	wardrobe.main = self
 	add_child(wardrobe)
@@ -270,6 +280,9 @@ func _ready() -> void:
 	add_child(loft)
 	lessons = Lessons.new()
 	lessons.main = self
+	tale = Tale.new()
+	tale.main = self
+	add_child(tale)
 	add_child(lessons)
 	clock("lessons")
 	later.call()
@@ -289,7 +302,7 @@ func _ready() -> void:
 	clock("ready")
 	first_picture()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "leaps", "watts", "locals", "limbs", "clothes", "blend", "clues", "fetch", "holes", "pilot", "lamps", "gang", "scrolls"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "leaps", "watts", "locals", "limbs", "clothes", "blend", "clues", "fetch", "holes", "pilot", "lamps", "gang", "scrolls", "aims", "told", "trailer"]:
 		if DisplayServer.get_name() == "headless":
 			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
@@ -340,8 +353,9 @@ func on_setting(key: String, value: Variant) -> void:
 			dress(player.body, me, settings.values.woman, settings.values.worn)
 			replay.dress()
 		"parkour":
-			player.park.on = value
-			player.park.reset()
+			if party == null or party.mine.is_empty():
+				player.park.on = value
+				player.park.reset()
 		"zoom":
 			player.zooming = false
 		"mouse":
@@ -350,6 +364,8 @@ func on_setting(key: String, value: Variant) -> void:
 			AudioServer.set_bus_volume_db(0, linear_to_db(maxf(value, 0.0001)))
 		"speech":
 			Voice.on = value
+		"bubbles":
+			Bubbles.stay = Bubbles.STAYS[clampi(value, 0, Bubbles.STAYS.size() - 1)]
 		"fullscreen":
 			if DisplayServer.get_name() != "headless" and not argument("shots") and not argument("run"):
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if value else DisplayServer.WINDOW_MODE_MAXIMIZED)
@@ -561,7 +577,7 @@ func show_treasure(thing: Dictionary, fresh: bool) -> void:
 
 
 func on_said(text: String) -> void:
-	hud.add_line("You", text)
+	hud.add_line("You", text, true, me)
 	Speech.of(player.body, me).say(text)
 	lessons.did("talk")
 	remember("Your teammate says: %s" % text)
@@ -628,7 +644,7 @@ func on_message(message: Dictionary) -> void:
 		"chat":
 			if message.get("old", false):
 				return
-			hud.add_line(String(message.get("who", "?")).left(24), String(message.get("text", "")).left(240))
+			hud.add_line(String(message.get("who", "?")).left(24), String(message.get("text", "")).left(240), true, String(message.get("id", "")) + ("+" if String(message.get("who", "")).ends_with("(agent)") else ""))
 			var one := crew.speaker(String(message.get("id", "")), String(message.get("who", "")))
 			if not one.is_empty():
 				Speech.of(one.body, String(message.id) + ("+" if one.name.ends_with("(agent)") else "")).say(String(message.get("text", "")))
@@ -642,7 +658,7 @@ func on_message(message: Dictionary) -> void:
 			hud.toast_left = 14.0
 			hud.add_line("", String(message.text).left(200))
 		"rules":
-			hud.add_line("", "Claims are %s on this server." % ("free" if message.claims else "closed"))
+			hud.add_line("", "Claims are %s on this server." % ("free" if message.claims else "closed"), false)
 			link.send({"t": "wallet"})
 		"left":
 			crew.leave(String(message.get("id", "")))
@@ -779,7 +795,7 @@ func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		look.adapt(camera.global_position, delta)
-	player.held = hud.busy() or dunes.moving or under.beaming or under.arcade.playing or under.cycles.playing or player.piloting or party.still()
+	player.held = hud.busy() or dunes.moving or under.beaming or under.arcade.playing or under.cycles.playing or player.piloting or party.still() or tale.playing
 	if player.held:
 		paint.spraying = false
 	var clues: int = Riddles.ALL.filter(locks.has_clue).size()

@@ -52,6 +52,8 @@ var doing := ""
 var since := 0.0
 var gear: Array[Node3D] = []
 var lap: Node3D
+var tools: Array[Node3D] = []
+var glued := false
 
 
 func _init(look := {}) -> void:
@@ -273,6 +275,9 @@ func animate(state: String, speed: float, delta: float) -> void:
 			swing("ForeArmL", -1.20, 0.0, -0.38)
 			swing("ForeArmR", -1.20, 0.0, 0.38)
 			swing("Head", -0.04 + 0.03 * sin(phase * 0.31), 0.05 * sin(phase * 0.23), 0.07 * sin(phase * 0.17))
+		"show":
+			swing("UpperArmR", -0.62, -0.16)
+			swing("ForeArmR", -1.30 + 0.05 * sin(phase * 0.5), 0.0, 0.25)
 		"paint":
 			swing("UpperArmR", -1.45 + 0.10 * sin(phase * 0.7), -0.1 + 0.16 * sin(phase * 1.1))
 			swing("ForeArmR", -0.15 - 0.10 * sin(phase * 0.7))
@@ -289,7 +294,7 @@ func animate(state: String, speed: float, delta: float) -> void:
 	var high := global_position.y if is_inside_tree() else 0.0
 	rise = lerpf(rise, clampf((high - height) / maxf(delta, 0.001), -2.5, 2.5), 1.0 - exp(-delta * 14.0))
 	height = high
-	var known := "chat" if talking > 0.0 and state == "sit" else ("ground" if state in ["paint", "pilot"] else ("air" if state in Parkour.SHAPES and state != "mantle" else state))
+	var known := "chat" if talking > 0.0 and state == "sit" else ("ground" if state in ["paint", "pilot", "show"] else ("air" if state in Parkour.SHAPES and state != "mantle" else state))
 	var played := moves.play(known, speed, delta, rise)
 	var clip: Dictionary = played[0]
 	var off: Vector3 = played[1]

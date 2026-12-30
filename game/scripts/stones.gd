@@ -90,9 +90,27 @@ func pick(to: Vector3) -> bool:
 	return true
 
 
-func pick_up() -> void:
-	if pocket < main.wardrobe.room() and pick(main.player.global_position):
+func aimed(sight: Sight) -> Dictionary:
+	var out := {}
+	var least := INF
+	for one in lying:
+		if one.node.global_position.distance_to(main.player.global_position + Vector3(0, 0.3, 0)) > REACH + 0.6:
+			continue
+		var score := sight.ball(one.node.global_position, 0.10, Sight.LOOSE)
+		if score < least:
+			least = score
+			out = {"one": one, "score": score}
+	return out
+
+
+func lift(one: Dictionary) -> void:
+	if one in lying and pocket < main.wardrobe.room() and pick(one.node.position - Vector3(0, 0.3, 0)):
 		pocket += 1
+
+
+func pick_up() -> void:
+	if near:
+		lift(near)
 
 
 func aim() -> void:
@@ -143,7 +161,7 @@ func cut(v: Vector3) -> Array:
 
 
 func _physics_process(delta: float) -> void:
-	near = closest(main.player.global_position) if pocket < main.wardrobe.room() else {}
+	near = aimed(Sight.of(main.player)).get("one", {}) if pocket < main.wardrobe.room() else {}
 	for one in flying.duplicate():
 		one.age += delta
 		one.speed.y -= 9.8 * delta

@@ -26,8 +26,8 @@ var random := RandomNumberGenerator.new()
 func prepare() -> void:
 	random.randomize()
 	second = cabinet(Vector3(1.1, 0, 0))
-	main.toys.spot(global_position + Vector3(0, 1.25, 0.2), prompt, sit_at.bind(0), 1.9)
-	main.toys.spot(global_position + Vector3(1.1, 1.25, 0.2), prompt, sit_at.bind(1), 1.9)
+	main.toys.spot(to_global(Vector3(0, 1.25, 0.2)), prompt, sit_at.bind(0), 1.9)
+	main.toys.spot(to_global(Vector3(1.1, 1.25, 0.2)), prompt, sit_at.bind(1), 1.9)
 
 
 func title() -> String:

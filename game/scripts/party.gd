@@ -89,7 +89,7 @@ func _ready() -> void:
 	hoop.outer_radius = RING + 0.04
 	Toys.shape(ring, Vector3(0, 0.05, 0), hoop, main.toys.glow(Color(1.0, 0.72, 0.25), 2.0))
 	Toys.tube(ring, Vector3(0, 9.0, 0), 0.05, 18.0, main.toys.glow(Color(1.0, 0.72, 0.25, 0.4), 1.4))
-	main.use.extra.push_front(offer)
+	main.use.modes.append(offer)
 
 
 static func short(id: String) -> String:
@@ -153,7 +153,7 @@ func hidden(full: String) -> bool:
 func start(mode: String) -> void:
 	leave()
 	var id := "%s%d" % [me().left(4), Time.get_ticks_msec() % 100000]
-	seen[id] = {"mode": mode, "host": me(), "phase": "gather", "left": GATHER, "at": main.player.global_position, "who": {me(): {"role": "run" if mode == "race" else "hide", "out": false}}, "win": "", "age": 0.0}
+	seen[id] = {"mode": mode, "host": me(), "phase": "gather", "left": GATHER, "at": main.player.global_position, "who": {me(): {"role": "run" if mode == "race" else "hide", "out": false}}, "win": "", "age": 0.0, "fast": 0}
 	mine = id
 	spread(id)
 
@@ -204,7 +204,7 @@ func spread(id: String) -> void:
 	for each: String in one.who:
 		who.append([each, one.who[each].role, int(one.who[each].out)])
 	since = 0.0
-	send({"do": "state", "g": id, "m": one.mode, "h": one.host, "p": one.phase, "l": snappedf(one.left, 0.1), "at": main.stones.cut(one.at), "w": who, "x": one.win})
+	send({"do": "state", "g": id, "m": one.mode, "h": one.host, "p": one.phase, "l": snappedf(one.left, 0.1), "at": main.stones.cut(one.at), "w": who, "x": one.win, "f": one.fast})
 
 
 func go() -> void:
@@ -291,7 +291,7 @@ func take(id: String, raw: Dictionary, from: String) -> void:
 	for each: Variant in list:
 		if each is Array and each.size() == 3 and each[0] is String and each[1] in ["run", "hide", "seek"]:
 			who[each[0]] = {"role": each[1], "out": int(each[2]) == 1}
-	seen[id] = {"mode": raw.m, "host": raw.h, "phase": raw.p, "left": clampf(float(raw.l), 0.0, GATHER), "at": at, "who": who, "win": String(raw.get("x", "")).left(120), "age": 0.0}
+	seen[id] = {"mode": raw.m, "host": raw.h, "phase": raw.p, "left": clampf(float(raw.l), 0.0, GATHER), "at": at, "who": who, "win": String(raw.get("x", "")).left(120), "age": 0.0, "fast": int(raw.f) if raw.get("f") is float or raw.get("f") is int else -1}
 	if wish.get("g", "") == id and who.has(me()):
 		mine = id
 		wish = {}
@@ -538,6 +538,7 @@ func _physics_process(delta: float) -> void:
 		changed(one)
 	show_start()
 	one = game()
+	rules(one)
 	if one.is_empty():
 		return
 	if one.phase == "seek" and role() == "hide" and not out():
@@ -546,6 +547,15 @@ func _physics_process(delta: float) -> void:
 		beat = ceili(one.left)
 		main.ears.once("tick", -4.0)
 	draw(one)
+
+
+func rules(one: Dictionary) -> void:
+	var wanted: bool = main.settings.values.parkour
+	if one and one.phase in ["count", "run", "hide", "seek"] and not out() and one.fast >= 0:
+		wanted = one.fast == 1
+	if main.player.park.on != wanted:
+		main.player.park.on = wanted
+		main.player.park.reset()
 
 
 func freeze() -> void:
@@ -652,6 +662,10 @@ func fill_own(one: Dictionary) -> void:
 		var each: Dictionary = one.who[id]
 		hud.says(called(id) + {"seek": "   seeks", "hide": "   hides", "run": ""}[each.role] + ("   out" if each.out else "") + ("   (leads)" if id == one.host else ""), rows)
 	if one.phase == "gather":
+		if one.host == me():
+			hud.press("Parkour for everybody: %s" % ("on" if one.fast == 1 else "off"), swap_rules, rows)
+		elif one.fast >= 0:
+			hud.says("Parkour is %s for everybody in this game." % ("on" if one.fast == 1 else "off"), rows)
 		if one.mode == "race":
 			hud.press("Move the start to where I stand", move_start, rows)
 		else:
@@ -709,6 +723,14 @@ func move_start() -> void:
 		spread(mine)
 	else:
 		send({"do": "move", "g": mine, "at": main.stones.cut(one.at)})
+
+
+func swap_rules() -> void:
+	var one := game()
+	if one.is_empty() or one.host != me():
+		return
+	one.fast = 0 if one.fast == 1 else 1
+	spread(mine)
 
 
 func swap() -> void:

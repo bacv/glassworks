@@ -8,6 +8,54 @@ var main: Node3D
 var now := {}
 var chair := ""
 var extra: Array[Callable] = []
+var modes: Array[Callable] = []
+var aims: Array[Callable] = []
+
+
+func _ready() -> void:
+	aims.append(can)
+	aims.append(bottle)
+	aims.append(stone)
+	set_rival.call_deferred()
+
+
+func set_rival() -> void:
+	main.player.rival = func(sight: Sight) -> float: return best(sight).get("score", INF)
+
+
+func best(sight: Sight) -> Dictionary:
+	var out := {}
+	for one in aims:
+		var found: Dictionary = one.call(sight)
+		if found and found.score < out.get("score", INF):
+			out = found
+	return out
+
+
+func can(sight: Sight) -> Dictionary:
+	if main.player.state == "sit":
+		return {}
+	var which: int = main.paint.aimed(sight)
+	if which < 0 or main.paint.cans[which].colour == main.paint.held:
+		return {}
+	return {"text": "Take the %s spray can" % Paint.NAMES[main.paint.cans[which].colour], "do": main.paint.take.bind(which), "score": main.paint.score}
+
+
+func stone(sight: Sight) -> Dictionary:
+	if main.player.state != "ground" or main.stones.pocket >= main.wardrobe.room():
+		return {}
+	var found: Dictionary = main.stones.aimed(sight)
+	return {"text": "Pick up the stone", "do": func() -> void:
+		main.stones.lift(found.one)
+		main.lessons.did("pick"), "score": found.score} if found else {}
+
+
+func bottle(sight: Sight) -> Dictionary:
+	if main.player.state == "sit" or main.bottles.near < 0 or not main.bottles.all.has(main.bottles.near):
+		return {}
+	var box: AABB = main.bottles.all[main.bottles.near].box
+	var score := sight.box(box.position, box.end)
+	return {"text": "Pick up the %s" % called(), "do": main.bottles.take.bind(main.bottles.near), "glass": true, "score": score} if score < INF else {}
 
 
 func _physics_process(_delta: float) -> void:
@@ -22,34 +70,33 @@ func look() -> void:
 		return
 	if player.state != "sit":
 		chair = main.wreck.aimed()
-	for one in extra:
+	for one in modes:
 		var found: Dictionary = one.call()
 		if found:
 			now = found
 			return
 	var thing: Dictionary = player.target
-	if player.state != "sit":
-		var can: int = main.paint.aimed()
-		if can >= 0 and main.paint.cans[can].colour != main.paint.held:
-			now = {"text": "Take the %s spray can" % Paint.NAMES[main.paint.cans[can].colour], "do": main.paint.take.bind(can)}
-			return
-		if thing and main.wreck.vacant(thing.id):
-			now = {"text": "Sit on the %s%s" % [String(thing.name).to_lower(), main.about(thing)], "do": sit_on.bind(thing.id)}
-			return
-	if thing:
-		now = {"text": "%s%s" % [thing.name, main.about(thing)], "do": main.inspect.bind(true)}
+	var other := best(Sight.of(player))
+	if other and (thing.is_empty() or other.score < player.target_score):
+		now = other
 		return
+	if thing:
+		if player.state != "sit" and main.wreck.vacant(thing.id):
+			now = {"text": "Sit on the %s%s" % [String(thing.name).to_lower(), main.about(thing)], "do": sit_on.bind(thing.id)}
+		else:
+			now = {"text": "%s%s" % [thing.name, main.about(thing)], "do": main.inspect.bind(true)}
+		return
+	for one in extra:
+		var found: Dictionary = one.call()
+		if found:
+			now = found
+			return
 	if player.state == "sit":
 		now = {"text": "Stand up", "do": player.stand_up}
-		return
-	if main.bottles.near >= 0:
-		now = {"text": "Pick up the %s" % called(), "do": main.bottles.take.bind(main.bottles.near), "glass": true}
 		return
 	var seat := bench()
 	if seat:
 		now = {"text": "Sit down", "do": player.sit.bind(seat.at, seat.yaw)}
-	elif main.stones.near and main.stones.pocket < main.wardrobe.room():
-		now = {"text": "Pick up the stone", "do": pick}
 	elif player.grounded and player.wish.length() < 0.1 and player.velocity.length() < 0.3:
 		var out := player.brink()
 		if out != INF:

@@ -40,7 +40,7 @@ static func pane(to: Node3D, at: Vector3, size: Vector2, material: Material) -> 
 	return Toys.shape(to, at, glass, material)
 
 
-func laptop(form: Body, names: Array, badge: String, high: float, far: float) -> void:
+func laptop(form: Body, names: Array, badge: String, high: float, far: float) -> Node3D:
 	var node := Node3D.new()
 	node.position = Vector3(0, high, far)
 	form.add_child(node)
@@ -59,6 +59,7 @@ func laptop(form: Body, names: Array, badge: String, high: float, far: float) ->
 	pane(lid, Vector3(0.0, 0.115, 0.0118), Vector2.ONE * 0.105, main.power.picture(load("res://textures/screens/%s.png" % badge), true))
 	var shine := Toys.lamp(node, Vector3(0, 0.17, -0.02), Color(0.75, 0.85, 1.0), 0.28, 1.1)
 	shine.shadow_enabled = false
+	return node
 
 
 func quiff(form: Body) -> void:

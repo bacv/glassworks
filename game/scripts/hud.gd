@@ -1,11 +1,14 @@
 class_name Hud
 extends CanvasLayer
 
+const LINES := 300
+const TALL := 0.46
 const PAPER := Color(0.82, 0.76, 0.62)
 const INK := Color(0.13, 0.10, 0.08)
 const PALE := Color(0.93, 0.91, 0.84)
 const AMBER := Color(0.93, 0.56, 0.20)
 
+signal guided
 signal resumed
 signal freed
 signal claimed(ids: Array)
@@ -56,6 +59,8 @@ var controls := {}
 var called: LineEdit
 var network: Label
 var log_box: VBoxContainer
+var scroll: ScrollContainer
+var later: Array[String] = []
 var entry: LineEdit
 var toast_left := 0.0
 var hand: Font
@@ -288,6 +293,7 @@ func build_menu() -> void:
 	var start := press("Play", func() -> void: resumed.emit(), left, true)
 	start.custom_minimum_size = Vector2(0, 54)
 	start.add_theme_font_size_override("font_size", 22)
+	press("How to play", func() -> void: guided.emit(), left)
 	pages = Control.new()
 	pages.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pages.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -540,6 +546,7 @@ func page_sound(to: Node) -> void:
 	var grid := table(to)
 	setting(grid, "volume", "Volume", slider("volume", 0.0, 1.0))
 	setting(grid, "speech", "Read chat aloud", switch("speech"))
+	setting(grid, "bubbles", "Speech bubbles stay", list("bubbles", Bubbles.STAYS.map(func(one: int) -> String: return "%d seconds" % one)))
 
 
 func page_controls(to: Node) -> void:
@@ -649,10 +656,15 @@ func build_chat() -> void:
 	var holder := column(self, 4)
 	holder.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 24)
 	holder.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	log_box = column(holder, 2)
+	scroll = ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.visible = false
+	holder.add_child(scroll)
+	log_box = column(scroll, 3)
+	log_box.visible = false
 	entry = LineEdit.new()
-	entry.placeholder_text = "Say something: people near you hear it, everyone can read it"
-	entry.max_length = 240
+	entry.placeholder_text = "Say something, up to 90 letters"
+	entry.max_length = Speech.CHAT
 	entry.custom_minimum_size = Vector2(420, 0)
 	entry.visible = false
 	entry.text_submitted.connect(func(text: String) -> void:
@@ -664,26 +676,78 @@ func build_chat() -> void:
 
 func open_chat() -> void:
 	entry.visible = true
+	log_box.visible = true
+	scroll.visible = true
+	Bubbles.reading = true
 	entry.grab_focus()
+	for turn in 3:
+		fit_log()
+		await get_tree().process_frame
+
+
+func fit_log() -> void:
+	var most := get_viewport().get_visible_rect().size.y * TALL
+	scroll.custom_minimum_size = Vector2(500, minf(log_box.get_combined_minimum_size().y, most))
+	scroll.scroll_vertical = int(log_box.get_combined_minimum_size().y)
+
+
+func _input(event: InputEvent) -> void:
+	if not entry.visible:
+		return
+	var step := 0
+	if event is InputEventMouseButton and event.pressed:
+		step = {MOUSE_BUTTON_WHEEL_UP: -48, MOUSE_BUTTON_WHEEL_DOWN: 48}.get(event.button_index, 0)
+	elif event is InputEventKey and event.pressed:
+		step = {KEY_PAGEUP: -240, KEY_PAGEDOWN: 240, KEY_UP: -48, KEY_DOWN: 48}.get(event.keycode, 0)
+	if step:
+		scroll.scroll_vertical += step
+		get_viewport().set_input_as_handled()
+
+
+func filled() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if not visible:
+		return out
+	for one: Control in [compass, mesh, kit, can, keys, entry, scroll]:
+		if one.is_visible_in_tree():
+			out.append(one.get_global_rect())
+	if toast.is_visible_in_tree() and toast.text and toast_left > 0.0:
+		out.append(toast.get_global_rect())
+	if lead.is_visible_in_tree() and lead.text:
+		out.append(lead.get_global_rect())
+	return out
 
 
 func close_chat() -> void:
 	entry.clear()
 	entry.visible = false
+	log_box.visible = false
+	scroll.visible = false
+	Bubbles.reading = false
 
 
-func add_line(who: String, text: String) -> void:
+func add_line(who: String, text: String, aloud := true, key := "") -> void:
 	var line := label(16, PALE, log_box)
+	if who:
+		line.add_theme_color_override("font_color", Speech.pastel(key if key else who))
+	else:
+		line.modulate.a = 0.75
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	line.custom_minimum_size = Vector2(420, 0)
+	line.custom_minimum_size = Vector2(480, 0)
 	line.text = "%s: %s" % [who, text] if who else text
-	if log_box.get_child_count() > 7:
-		log_box.get_child(0).queue_free()
-	var fade := line.create_tween()
-	fade.tween_interval(14.0)
-	fade.tween_property(line, "modulate:a", 0.0, 2.0)
-	fade.tween_callback(line.queue_free)
+	while log_box.get_child_count() > LINES:
+		var old := log_box.get_child(0)
+		log_box.remove_child(old)
+		old.queue_free()
+	if entry.visible:
+		(func() -> void:
+			await get_tree().process_frame
+			fit_log()).call()
+	if aloud and who.is_empty() and text != toast.text and not text in later:
+		later.append(text)
+		while later.size() > 4:
+			later.pop_front()
 
 
 func crown(heading: String, text: String) -> void:
@@ -733,6 +797,11 @@ func show_thing(thing: Dictionary, share: float) -> void:
 
 func _process(delta: float) -> void:
 	toast_left = maxf(0.0, toast_left - delta)
+	Bubbles.blocked = filled()
+	var player: Player = get_parent().get("player")
+	Bubbles.here = player.global_position if player and player.camera.current else Vector3.INF
+	if toast_left <= 0.0 and later:
+		announce(later.pop_front())
 	toast.modulate.a = clampf(toast_left, 0.0, 1.0)
 	dot.visible = not busy() and not paper.visible
 	keys.visible = prompt.text != "" and not busy()

@@ -30,7 +30,7 @@ PLAN = {
     "rainbow": [("Sheet Hall", F, "Four colours stayed on the wall of the Sheet Hall and three ran away."), ("Packing Room", T, "Paint them back in the order of the rainbow. The cans are still good.")],
     "window": [("Canteen", T, "The foreman locks the doors. The night shift leaves the Canteen by the window with the red rag."), ("Locker Room", W, "Four panes and it gives. Mind your trousers.")],
     "sprint": [("Great Hall", F, "Three switches on three walls of the Great Hall. All must be down together."), ("Great Hall", W, "The first jumps back after twenty-five seconds. Run.")],
-    "eyes": [("Kiln Shed", T, "Four old cameras sleep in the Kiln Shed."), ("Canteen", F, "Light wakes them, but not for long. Take your lamp.")],
+    "eyes": [("Kiln Shed", T, "Four old cameras sleep on the walls of the Kiln Shed. One hangs alone at the far west end."), ("Canteen", F, "Light wakes them, but not for long. Take your lamp.")],
     "photo": [("Packing Room", W, "The old photograph hangs in this room. He took it in the meadow, the year the fire went out."), ("Cutting Shop", T, "Stand where he stood and look where he looked.")],
     "blink": [("Furnace Hall", W, "The lamp on the furnace chimney still counts. Three numbers, then it rests."), ("Furnace Hall", T, "The grey box by the wall listens to those numbers, but I wired it the wrong way round.")],
     "vanes": [("Roof of the Furnace Hall", F, "The wind brake on the furnace roof holds four vanes on four other roofs."), ("Roof of the Canteen", F, "Wind means nothing here. Each vane must point from where it stands to the clock tower. Then let the brake go.")],

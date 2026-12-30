@@ -20,10 +20,13 @@ func run() -> void:
 		await get_tree().physics_frame
 	var player: Player = main.player
 	print("panes %d, stones %d" % [main.glass.panes.size(), main.stones.lying.size()])
-	var one: Dictionary = main.stones.lying[3]
-	player.place(one.node.position + Vector3(0.4, 0.1, 0.4), 0.0)
+	var one: Dictionary = main.stones.lying[8]
+	player.place(one.node.position + Vector3(0.7, 0.1, 0.7), 0.0)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	for i in 24:
+		player.face(one.node.global_position)
+		await get_tree().physics_frame
 	var had: int = main.stones.pocket
 	main.stones.pick_up()
 	print("%s  picks up a stone (%d)" % ["PASS" if main.stones.pocket == had + 1 else "FAIL", main.stones.pocket])

@@ -44,6 +44,7 @@ var since := 0.0
 var lever_left := 0.0
 var arms: Array[Node3D] = []
 var eyes: Array[MeshInstance3D] = []
+var standby: Array[MeshInstance3D] = []
 var open := [0.0, 0.0, 0.0, 0.0]
 var held := 0.0
 var egg: Node3D
@@ -465,16 +466,22 @@ func make_sprint(_node: Node3D) -> void:
 
 func make_eyes(_node: Node3D) -> void:
 	for one: Array in EYES:
-		var node := quests.stand(one[0], one[1])
+		var wall := quests.stand(one[0], one[1])
+		var node := Node3D.new()
+		node.scale = Vector3.ONE * 1.5
+		wall.add_child(node)
 		Relics.put(node, "security_camera_01", Vector3(0, 0, 0), Vector3.ZERO, 1.0, [], Color("c9b98e"))
 		eyes.append(Toys.ball(node, Vector3(0, 0.02, 0.44), Vector3(0.022, 0.022, 0.012), ink("15161a")))
+		standby.append(Toys.ball(node, Vector3(0.0, 0.082, 0.43), Vector3.ONE * 0.026, main.toys.glow(Color(1.0, 0.10, 0.04), 3.0)))
 
 
 func wake(delta: float) -> void:
 	var player: Player = main.player
 	var from := player.camera.global_position
 	var fresh := false
+	var blink := Time.get_ticks_msec() % 2400 < 500
 	for i in 4:
+		standby[i].visible = blink and not eyes[i].get_meta("lit", false)
 		var node: Node3D = eyes[i].get_parent()
 		var at := node.global_position + node.global_basis.z * 0.12
 		var was: bool = open[i] > 0.0

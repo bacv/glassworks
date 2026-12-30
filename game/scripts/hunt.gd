@@ -62,6 +62,7 @@ func add_spot(spot: Dictionary, text: String) -> void:
 	var at := WorldGen.metres(spot.pos)
 	var turn: float = spot.yaw * PI / 2.0
 	var holder := Node3D.new()
+	var shown := Vector2(1.5, 0.85)
 	holder.rotation.y = turn
 	add_child(holder)
 	if outdoor:
@@ -77,18 +78,21 @@ func add_spot(spot: Dictionary, text: String) -> void:
 		if lead.has("ink"):
 			var tone: Color = {"white": Color(0.93, 0.92, 0.86), "yellow": Color(0.92, 0.68, 0.06), "red": Color(0.66, 0.05, 0.04), "black": Color(0.03, 0.03, 0.03)}[lead.ink]
 			var drawn := write(holder, text, Vector3(0, 0, 0.006), 2.0, 0.021, tone, Hand.SPRAY)
+			shown = drawn + Vector2(0.34, 0.24)
 			patch(holder, drawn + Vector2(0.34, 0.24), Color(0.09, 0.13, 0.12) if lead.ink in ["white", "yellow"] else Color(0.74, 0.70, 0.60), float(hash(spot.id) % 97 + 1))
 		elif spot.kind == "note" or kept[4] > 0:
+			shown = Vector2(0.46, 0.34)
 			board(holder, Vector3.ZERO, Vector3(0.46, 0.34, 0.006), Color(0.82, 0.76, 0.60))
 			write(holder, text, Vector3(0, 0, 0.005), 0.41, 0.00135, Color(0.07, 0.07, 0.16))
 		else:
 			var big: bool = spot.kind == "graffiti"
 			var pick: int = hash(spot.id) % INKS.size()
 			holder.rotation.z = (hash(spot.id) % 100 - 50) * 0.0008
-			write(holder, text, Vector3(0, 0, 0.006), 2.0 if big else 1.4, 0.0054 if big else 0.0040, INKS[pick], Hand.SPRAY)
+			shown = write(holder, text, Vector3(0, 0, 0.006), 2.0 if big else 1.4, 0.0054 if big else 0.0040, INKS[pick], Hand.SPRAY)
 	var middle := at + (Vector3(0, 1.2, 0) if outdoor else Vector3.ZERO)
 	var thing := {"id": spot.id, "type": "hint", "low": middle - Vector3(0.5, 0.4, 0.5), "high": middle + Vector3(0.5, 0.4, 0.5),
 		"name": {"note": "Pinned note", "graffiti": "Graffiti", "tag": "Scrawl"}[spot.kind], "text": lead.get("reads", text), "room": world.rooms[spot.room].name}
+	thing.pick = sheet(middle, holder.basis.z, shown)
 	if not outdoor:
 		thing.out = holder.basis.z.round()
 	things.append(thing)
@@ -96,9 +100,15 @@ func add_spot(spot: Dictionary, text: String) -> void:
 
 
 func add_paper(id: String, called: String, text: String, at: Vector3, out: Vector3, room: String) -> void:
-	var thing := {"id": id, "type": "hint", "low": at - Vector3(0.35, 0.25, 0.35), "high": at + Vector3(0.35, 0.25, 0.35), "name": called, "text": text, "room": room, "out": out}
+	var thing := {"id": id, "type": "hint", "low": at - Vector3(0.35, 0.25, 0.35), "high": at + Vector3(0.35, 0.25, 0.35), "name": called, "text": text, "room": room, "out": out, "pick": sheet(at, out, Vector2(0.44, 0.34))}
 	things.append(thing)
 	by_id[id] = thing
+
+
+static func sheet(middle: Vector3, out: Vector3, size: Vector2) -> AABB:
+	var side := out.cross(Vector3.UP).normalized().abs()
+	var half := side * size.x / 2.0 + Vector3(0, size.y / 2.0, 0) + out.normalized().abs() * 0.03
+	return AABB(middle - half, half * 2.0)
 
 
 func patch(to: Node3D, size: Vector2, colour: Color, seed: float) -> void:

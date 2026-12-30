@@ -18,6 +18,9 @@ const Ladders := preload("res://scripts/ladders.gd")
 
 signal focused(item: Dictionary)
 
+var rival := Callable()
+var target_score := INF
+
 var body: Body
 var pivot: Node3D
 var arm: Node3D
@@ -45,6 +48,8 @@ var want_jump := false
 var want_run := false
 var want_climb := false
 var want_low := false
+const TALL := 1.72
+const LOW := 0.98
 var park := Parkour.new()
 var turning := 1.0
 var edge := Rect2(-1000, -1000, 2000, 2000)
@@ -67,6 +72,8 @@ var painting := false
 var dancing := false
 var leap := 0.0
 var leaping := false
+var hull := CollisionShape3D.new()
+var ducked := false
 var strapped := false
 var kicked := 0.0
 var sole := SphereShape3D.new()
@@ -75,15 +82,12 @@ var lens := SphereShape3D.new()
 
 func _ready() -> void:
 	park.player = self
-	var shape := CollisionShape3D.new()
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.28
-	capsule.height = 1.72 - STEP
-	shape.shape = capsule
-	shape.position.y = STEP + capsule.height / 2.0
+	hull.shape = CapsuleShape3D.new()
+	hull.shape.radius = 0.28
+	duck(false)
 	sole.radius = SOLE
 	collision_mask = 1 | Glass.LAYER
-	add_child(shape)
+	add_child(hull)
 	floor_snap_length = 0.0
 	floor_max_angle = deg_to_rad(50)
 	Figure.skip = [get_rid()]
@@ -114,6 +118,12 @@ func _ready() -> void:
 	lamp.visible = false
 	pivot.add_child(lamp)
 	place(global_position, yaw)
+
+
+func duck(on: bool) -> void:
+	ducked = on
+	hull.shape.height = (LOW if on else TALL) - STEP
+	hull.position.y = STEP + hull.shape.height / 2.0
 
 
 func place(p: Vector3, angle: float) -> void:
@@ -276,7 +286,7 @@ func jammed() -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.278
-	capsule.height = 1.70 - STEP
+	capsule.height = (LOW if ducked else TALL) - 0.02 - STEP
 	query.shape = capsule
 	query.transform = Transform3D(Basis(), global_position + Vector3(0, STEP + 0.01 + capsule.height / 2.0, 0))
 	query.exclude = [get_rid()]
@@ -463,6 +473,12 @@ func way_round(ahead: Vector3) -> Vector3:
 	return Vector3.ZERO
 
 
+func face(spot: Vector3) -> void:
+	var way := spot - camera.global_position
+	yaw = atan2(-way.x, -way.z)
+	pitch = asin(way.normalized().y)
+
+
 func cast(a: Vector3, b: Vector3) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(a, b)
 	query.exclude = [get_rid()]
@@ -538,31 +554,26 @@ func look_for_items() -> void:
 	if inspecting:
 		return
 	var best := {}
-	var score := 0.45
+	var score := INF
 	var eye := global_position + Vector3(0, 1.2, 0)
-	var ahead := -Basis(Vector3.UP, yaw).z
-	var from := camera.global_position
-	var aim := -camera.global_basis.z
+	var sight := Sight.of(self)
 	for item in items:
-		var near: Vector3 = eye.clamp(item.low, item.high)
-		var d := near - eye
-		var hint: bool = item.type == "hint"
-		var reach := REACH + (0.4 if hint else 0.0)
-		if d.length() > reach:
+		var reach := REACH + (0.4 if item.type == "hint" else 0.0)
+		if eye.distance_to(eye.clamp(item.low, item.high)) > reach:
 			continue
-		var flat := Vector3(d.x, 0, d.z)
-		var facing := 0.7 if flat.length() < 0.15 else ahead.dot(flat.normalized())
-		var s := facing + 0.6 * (1.0 - d.length() / reach) + (0.25 if hint else 0.0)
-		if s + AIMED <= score:
-			continue
-		var box := AABB(item.low, item.high - item.low).grow(0.04)
-		var middle := box.get_center()
-		var hit: Variant = box.intersects_ray(from, aim)
-		if hit != null:
-			s += AIMED * (1.0 - 0.5 * clampf(aim.cross(middle - from).length() / (box.size.length() * 0.5), 0.0, 1.0))
-		if s > score and seen(eye, item):
+		var area: AABB = item.get("pick", AABB(item.low, item.high - item.low))
+		var s := sight.box(area.position, area.end)
+		if s < score and seen(eye, item):
 			score = s
 			best = item
+	if best and rival.is_valid() and rival.call(sight) < score:
+		best = {}
+		score = INF
+	if best.is_empty() and state == "sit" and seat:
+		for item in items:
+			if item.id == seat:
+				best = item
+	target_score = score
 	if best != target:
 		target = best
 		focused.emit(target)

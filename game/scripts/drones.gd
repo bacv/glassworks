@@ -3,9 +3,15 @@ extends Node3D
 
 const PADS := [Vector3(11.0, 0.0, 3.5), Vector3(24.0, -0.03, 14.6), Vector3(-20.0, 0.09, -52.0), Vector3(70.6, 0.09, 6.96), Vector3(93.13, 0.0, -26.87), Vector3(38.0, -0.09, -86.0), Vector3(9.0, 4.5, -40.0)]
 const COLOURS := ["e8641b", "2f9e4f", "2f6fd0", "f2b01e", "ff4f8b", "19b5c9", "d8342c"]
-const SPEED := 7.0
-const LIFT := 3.6
-const HARD := 4.4
+const KINDS := [
+	{"name": "Fox", "about": "Does everything well.", "speed": 7.6, "lift": 3.8, "grip": 2.8, "glide": 0.75, "flip": 0.55, "kick": 3.4, "hard": 4.6, "own": "spin", "size": 1.0},
+	{"name": "Wasp", "about": "Very fast. Breaks easily.", "speed": 10.0, "lift": 4.4, "grip": 3.4, "glide": 0.60, "flip": 0.42, "kick": 4.2, "hard": 3.8, "own": "dash", "size": 0.84},
+	{"name": "Feather", "about": "Glides for ages.", "speed": 7.4, "lift": 3.4, "grip": 1.9, "glide": 0.30, "flip": 0.70, "kick": 3.0, "hard": 4.4, "own": "leaf", "size": 1.06},
+	{"name": "Mule", "about": "Slow and tough. Good for carrying.", "speed": 6.2, "lift": 3.0, "grip": 3.2, "glide": 1.10, "flip": 0.72, "kick": 2.6, "hard": 7.0, "own": "stomp", "size": 1.22},
+	{"name": "Moth", "about": "Turns on the spot. Easy indoors.", "speed": 6.4, "lift": 3.6, "grip": 4.6, "glide": 1.50, "flip": 0.48, "kick": 2.8, "hard": 5.2, "own": "corkscrew", "size": 0.90},
+	{"name": "Kite", "about": "Climbs like nothing else.", "speed": 7.2, "lift": 5.6, "grip": 2.4, "glide": 0.50, "flip": 0.60, "kick": 3.4, "hard": 4.4, "own": "rocket", "size": 1.0},
+	{"name": "Grasshopper", "about": "Big jumps, double flips.", "speed": 7.8, "lift": 4.0, "grip": 2.6, "glide": 0.65, "flip": 0.50, "kick": 5.2, "hard": 5.0, "own": "double", "size": 0.94},
+]
 const THIN := 2.2
 const AWAY := 60.0
 const LEFT := 60.0
@@ -17,8 +23,17 @@ const SIZE := 0.24
 const FLYING := 1
 const RESTING := 2
 const GONE := 3
-const TURNS := {"front": ["Front flip", Vector3(-TAU, 0, 0), Vector3(0, 0, -1)], "back": ["Back flip", Vector3(TAU, 0, 0), Vector3(0, 0, 1)], "left": ["Roll left", Vector3(0, 0, TAU), Vector3(-1, 0, 0)], "right": ["Roll right", Vector3(0, 0, -TAU), Vector3(1, 0, 0)], "spin": ["Spin", Vector3(0, TAU, 0), Vector3.ZERO]}
-const FLIP := 0.55
+const TURNS := {"front": ["Front flip", Vector3(-TAU, 0, 0), Vector3(0, 0, -1)], "back": ["Back flip", Vector3(TAU, 0, 0), Vector3(0, 0, 1)], "left": ["Roll left", Vector3(0, 0, TAU), Vector3(-1, 0, 0)], "right": ["Roll right", Vector3(0, 0, -TAU), Vector3(1, 0, 0)], "spin": ["Spin", Vector3(0, TAU, 0), Vector3(0, 0.5, 0)],
+	"dash": ["Barrel dash", Vector3(0, 0, -TAU * 2.0), Vector3(0, 0.3, -1.7)],
+	"leaf": ["Falling leaf", Vector3(0, TAU * 1.5, 0), Vector3(0, 0.9, -0.5)],
+	"stomp": ["Stomp", Vector3(-TAU, 0, 0), Vector3(0, -1.0, -0.6)],
+	"corkscrew": ["Corkscrew", Vector3(0, TAU, TAU), Vector3(0.7, 0.6, -0.5)],
+	"rocket": ["Rocket", Vector3(0, TAU * 2.0, 0), Vector3(0, 2.0, 0)],
+	"double": ["Double front flip", Vector3(-TAU * 2.0, 0, 0), Vector3(0, 0.8, -0.9)],
+}
+const SWAY := {"front": -0.35, "back": 0.65, "left": 0.45, "right": 0.45}
+const LONG := {"dash": 1.3, "leaf": 1.5, "corkscrew": 1.3, "rocket": 1.4, "double": 1.5}
+const HOLD := 0.25
 const CLOSE := 0.62
 const BRISK := 5.0
 const CHAIN := 3.0
@@ -26,9 +41,10 @@ const MOST := 3.0
 const GUIDE := [
 	["W A S D, SPACE, SHIFT", "Fly, up, down. The mouse turns."],
 	["CLICK WITH W, S, A OR D", "Front flip, back flip, roll left, roll right"],
-	["CLICK ALONE", "Spin"],
+	["CLICK ALONE", "Its own trick. Every drone has a different one."],
 	["FLY FAST PAST A WALL", "Close shave"],
 	["FLY FAST THROUGH A GAP", "Threaded: walls on both sides"],
+	["LET GO OF THE KEYS", "It keeps gliding. A trick keeps your speed and pushes you its way."],
 	["TRICKS IN A ROW", "A different trick within 3 seconds adds up and makes the drone faster"],
 	["Q", "Land and put the controls down"],
 ]
@@ -64,12 +80,13 @@ func _ready() -> void:
 		var one := {"home": PADS[i], "state": 0, "left": 0.0, "by": "", "quiet": 0.0, "goal": PADS[i] + Vector3(0, REST, 0), "yaw": 0.0, "load": "", "spin": 0.0}
 		pad(PADS[i], COLOURS[i])
 		one.node = craft(Color(COLOURS[i]))
+		one.node.scale = Vector3.ONE * KINDS[i].size
 		one.node.position = one.goal
 		one.hum = main.toys.sound(one.node, "fire", Vector3.ZERO, 3.0, 34.0)
 		one.hum.stream = whirr()
 		one.hum.volume_db = -10.0
 		all.append(one)
-		main.toys.spot(one.node, func() -> String: return "Fly the drone" if ready_to_fly(i) else "", take.bind(i))
+		main.toys.spot(one.node, func() -> String: return "Fly the drone %s" % KINDS[i].name if ready_to_fly(i) else "", take.bind(i))
 	eye = Camera3D.new()
 	eye.fov = 82
 	eye.near = 0.05
@@ -124,7 +141,24 @@ func pad(at: Vector3, code: String) -> void:
 	words.rotation.x = -PI / 2.0
 	node.add_child(words)
 	Hand.put(words, "DO NOT STEP ON IT", Vector3.ZERO, 0.6, 0.045, Hand.PEN, Color(0.08, 0.06, 0.05), hash(code))
-	Relics.put(node, "russian_food_cans_01", Vector3(0.36, 0.022, -0.20), Vector3(0, 0.6, 0), 1.0, ["can_fish"])
+	battery(node, Vector3(0.34, 0.052, -0.20), 0.6, main.toys.paint(Color(code).darkened(0.25)))
+
+
+func battery(to: Node3D, at: Vector3, turn: float, tape: Material) -> void:
+	var pack := Node3D.new()
+	pack.position = at
+	pack.rotation.y = turn
+	to.add_child(pack)
+	var cell := Relics.plastic(Color("2f5f8a"))
+	var steel := Relics.metal(Color("a9adb1"), 0.15)
+	for x: float in [-0.024, 0.0, 0.024]:
+		for y: float in [-0.012, 0.012]:
+			Toys.tube(pack, Vector3(x, y, 0), 0.0115, 0.130, cell).rotation.x = PI / 2.0
+			Toys.tube(pack, Vector3(x, y, 0.067), 0.005, 0.006, steel).rotation.x = PI / 2.0
+	for z: float in [-0.038, 0.036]:
+		Toys.box(pack, Vector3(0, 0, z), Vector3(0.076, 0.052, 0.024), tape)
+	for x: float in [-0.012, 0.012]:
+		Toys.tube(pack, Vector3(x, 0.022, 0.082), 0.0025, 0.045, main.toys.paint(Color("8a2418") if x > 0 else Color("20201f"))).rotation.x = 0.9
 
 
 func craft(colour: Color) -> Node3D:
@@ -136,7 +170,7 @@ func craft(colour: Color) -> Node3D:
 	var steel := Relics.metal(Color("8b9096"), 0.35)
 	for turn: float in [0.78, -0.78]:
 		Toys.box(node, Vector3(0, 0.004 if turn > 0 else 0.014, 0), Vector3(0.020, 0.010, 0.60), wood).rotation.y = turn
-	Relics.put(node, "russian_food_cans_01", Vector3(0, -0.062, 0.02), Vector3.ZERO, 1.25, ["can_fish"])
+	battery(node, Vector3(0, -0.032, 0.02), 0.0, tape)
 	Relics.put(node, "circuit_board", Vector3(0.0, 0.024, 0.01), Vector3.ZERO, 0.36)
 	Toys.box(node, Vector3(0, 0.055, 0.075), Vector3(0.058, 0.030, 0.085), dark)
 	Toys.box(node, Vector3(0, 0.056, 0.075), Vector3(0.062, 0.033, 0.022), tape)
@@ -190,6 +224,7 @@ func take(i: int) -> void:
 	main.hud.corner.visible = false
 	main.hud.compass.visible = false
 	main.feats.count("flights")
+	main.hud.announce("%s. %s Click: %s." % [KINDS[i].name, KINDS[i].about, TURNS[KINDS[i].own][0]])
 	main.ears.at("rod_on", one.node.position, -8.0)
 	tell(FLYING)
 
@@ -269,14 +304,31 @@ func _unhandled_input(event: InputEvent) -> void:
 func flip(want: Vector3) -> void:
 	if flown < 0 or not all[flown].get("flip", {}).is_empty():
 		return
-	var way := "spin"
+	var kind: Dictionary = KINDS[flown]
+	var way: String = kind.own
 	if maxf(absf(want.x), absf(want.z)) > 0.3:
 		way = ("right" if want.x > 0.0 else "left") if absf(want.x) > absf(want.z) else ("back" if want.z > 0.0 else "front")
 	var one := all[flown]
-	one.flip = {"way": way, "left": FLIP}
-	speed += Basis(Vector3.UP, one.yaw) * TURNS[way][2] * 3.0 + Vector3(0, 1.6 if way != "spin" else 0.4, 0)
+	one.flip = {"way": way, "left": length(flown, way), "whole": length(flown, way)}
+	speed += Basis(Vector3.UP, one.yaw) * TURNS[way][2] * kind.kick + Vector3(0, SWAY.get(way, 0.0) * kind.kick, 0)
 	main.ears.at("rod_on", one.node.position, -14.0)
 	main.stones.news.append({"k": "drone", "n": flown, "s": FLYING, "at": main.stones.cut(one.node.position), "y": snappedf(one.yaw, 0.02), "t": 0, "f": TURNS.keys().find(way)})
+
+
+func length(i: int, way: String) -> float:
+	return KINDS[i].flip * LONG.get(way, 1.0)
+
+
+func turned_by(now: Dictionary) -> Vector3:
+	return TURNS[now.way][1] * smoothstep(0.0, 1.0, 1.0 - now.left / now.whole)
+
+
+func twist(node: Node3D, by: Vector3) -> void:
+	if absf(by.z) > 0.0001 and absf(by.y) > 0.0001:
+		node.rotate_object_local(Vector3.UP, by.y)
+		node.rotate_object_local(Vector3.BACK, by.z)
+	elif by.length() > 0.0001:
+		node.rotate_object_local(by.normalized(), by.length())
 
 
 func tumble(one: Dictionary, delta: float) -> bool:
@@ -287,8 +339,7 @@ func tumble(one: Dictionary, delta: float) -> bool:
 	if now.left <= 0.0:
 		one.flip = {}
 		return true
-	var turn: Vector3 = TURNS[now.way][1]
-	one.node.rotate_object_local(turn.normalized(), turn.length() * smoothstep(0.0, 1.0, 1.0 - now.left / FLIP))
+	twist(one.node, turned_by(now))
 	return false
 
 
@@ -410,12 +461,21 @@ func fly(delta: float) -> void:
 	var one := all[flown]
 	var node: Node3D = one.node
 	var want := steer()
-	var flat := Vector3(want.x, 0, want.z).limit_length(1.0) * (SPEED + flow)
-	var goal: Vector3 = Basis(Vector3.UP, one.yaw) * flat + Vector3(0, clampf(want.y, -1.0, 1.0) * LIFT, 0)
+	var flat: Vector3 = Vector3(want.x, 0, want.z).limit_length(1.0) * (KINDS[flown].speed + flow)
+	var goal: Vector3 = Basis(Vector3.UP, one.yaw) * flat + Vector3(0, clampf(want.y, -1.0, 1.0) * KINDS[flown].lift, 0)
 	var home: Vector3 = main.player.global_position - node.position
 	if home.length() > RANGE:
 		goal += home.normalized() * (home.length() - RANGE) * 1.2
-	speed = speed.lerp(goal, 1.0 - exp(-delta * 2.6))
+	var kind: Dictionary = KINDS[flown]
+	var busy: bool = not one.get("flip", {}).is_empty()
+	var level := Vector2(speed.x, speed.z)
+	var there := Vector2(goal.x, goal.z)
+	var pushed: bool = flat.length() > 0.05 or home.length() > RANGE
+	var rate: float = kind.grip if pushed else kind.glide
+	if busy and level.length() > there.length():
+		rate = HOLD
+	level = level.lerp(there, 1.0 - exp(-delta * rate))
+	speed = Vector3(level.x, lerpf(speed.y, goal.y, 1.0 - exp(-delta * (2.8 if absf(want.y) > 0.05 or not busy else 1.2))), level.y)
 	if time - turned > CHAIN:
 		flow = move_toward(flow, 0.0, delta * 1.2)
 		streak = 0
@@ -435,7 +495,7 @@ func fly(delta: float) -> void:
 			shaken = 0.5
 			left *= 0.3
 			continue
-		if push > HARD:
+		if push > kind.hard:
 			crash(node.position)
 			return
 		if push > 0.8:
@@ -458,8 +518,7 @@ func fly(delta: float) -> void:
 	eye.rotation.z = lean.y * 0.45 + sin(time * 61.0) * shaken * 0.05
 	eye.rotation.x += cos(time * 53.0) * shaken * 0.04
 	if one.get("flip", {}).size():
-		var turn: Vector3 = TURNS[one.flip.way][1]
-		eye.rotate_object_local(turn.normalized(), turn.length() * smoothstep(0.0, 1.0, 1.0 - one.flip.left / FLIP))
+		twist(eye, turned_by(one.flip))
 	one.hum.pitch_scale = 0.92 + 0.05 * speed.length() + 0.10 * want.y
 	aimed = near(node.position)
 	since += delta
@@ -622,7 +681,8 @@ func hear(raw: Dictionary, who: String) -> void:
 			one.goal = at
 			one.yaw = float(raw.y)
 			if number.call(raw.get("f")) and int(raw.f) >= 0 and int(raw.f) < TURNS.size():
-				one.flip = {"way": TURNS.keys()[int(raw.f)], "left": FLIP}
+				var way: String = TURNS.keys()[int(raw.f)]
+				one.flip = {"way": way, "left": length(n, way), "whole": length(n, way)}
 		RESTING:
 			one.state = RESTING
 			one.by = ""

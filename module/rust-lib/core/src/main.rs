@@ -191,6 +191,30 @@ fn main() -> Result<(), Failure> {
                 verdict.player
             );
         }
+        ["verdicts", file, folder] => {
+            use glassworks_net::{relay, session};
+            let folder = std::path::Path::new(folder);
+            let (hunt, organiser) = session::open_hunt(&std::fs::read_to_string(file)?)
+                .ok_or("the hunt file is not signed by its organiser")?;
+            let answer: Answer =
+                serde_json::from_str(&std::fs::read_to_string(folder.join("answer.json"))?)?;
+            let others: Vec<Answer> =
+                serde_json::from_str(&std::fs::read_to_string(folder.join("prizes.json"))?)?;
+            let seed = hex::decode(std::fs::read_to_string(folder.join("organiser"))?.trim())?;
+            let key = SigningKey::from_bytes(seed.as_slice().try_into()?);
+            if !answer.fits(&hunt) || wire::public_hex(&key) != organiser {
+                return Err("this folder does not belong to this hunt".into());
+            }
+            let mut relay = relay::Relay::new(hunt, answer, key, relay::Limits::default());
+            relay.also(others);
+            for line in std::io::stdin().lines() {
+                relay.finalized(&hex::decode(line?.trim())?);
+            }
+            while let Some((n, bytes)) = relay.verdict(0) {
+                println!("{}", String::from_utf8(bytes)?);
+                relay.told(n, 0);
+            }
+        }
         ["fund", seed, wallet, claim, max] => {
             let post = Post::new(claim_text(claim)?.as_bytes(), key(seed)?.to_bytes(), wallet);
             eprintln!("channel {}", post.channel());

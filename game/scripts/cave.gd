@@ -35,7 +35,7 @@ func _ready() -> void:
 	lay_line()
 	build_cart()
 	grow()
-	map.main.use.extra.push_front(offer)
+	map.main.use.modes.append(offer)
 
 
 func lay_line() -> void:
@@ -102,7 +102,7 @@ func build_cart() -> void:
 	lantern = Toys.lamp(cart, Vector3(0, 0.95, 1.0), Color(1.0, 0.70, 0.38), 1.2, 7.0)
 	rumble = toys.sound(cart, "cart", Vector3(0, 0.3, 0), 5.0, 32.0, true)
 	cart.transform = frame(along)
-	toys.spot(cart, func() -> String: return "Climb into the mine cart" if seat < 0 and free_seat() >= 0 else "", board, 2.1)
+	toys.spot(cart, func() -> String: return "Climb into the mine cart" if seat < 0 and free_seat() >= 0 else "", board, 2.1).size = 0.6
 
 
 func free_seat() -> int:

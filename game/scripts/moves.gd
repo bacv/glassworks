@@ -4,6 +4,8 @@ extends RefCounted
 const FILE := "res://world/moves.bin"
 const MORE := "res://world/mixamo.bin"
 const GAITS := ["idle", "walk", "jog", "run"]
+const DOWN := 1.2
+const STAY := 2.2
 const STATES := {"air": "fall", "sit": "sit", "inspect": "kneel", "climb": "ladder", "kick": ""}
 const ARM := ["UpperArmL", "ForeArmL", "HandL"]
 const UPPER := ["Torso", "Head", "UpperArmL", "UpperArmR", "ForeArmL", "ForeArmR", "HandL", "HandR"]
@@ -142,6 +144,8 @@ func play(state: String, speed: float, delta: float, rise := 0.0) -> Array:
 		times[called] = times.get(called, 0.0) + (delta if called != "ladder" else delta * rise * clip.length / CLIMB)
 		var stepping: bool = called in [stride_of, "jog", "run"]
 		var time: float = (step + clip.step) * clip.length if stepping else times[called]
+		if called == "kneel" and time > DOWN:
+			time = DOWN + pingpong(time - DOWN, STAY)
 		so_far += w
 		if called == stride_of and stretch > 1.0:
 			var mine := {}
