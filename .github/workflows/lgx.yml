@@ -55,7 +55,7 @@ jobs:
           cp -L "$RUNNER_TEMP"/module/*.lgx "dist/glassworks_core-${{ matrix.variant }}.lgx"
           ls -la dist
 
-      - name: Start the packaged game and its voice
+      - name: Start the packaged game
         run: |
           mkdir "$RUNNER_TEMP/try"
           tar -xzf "dist/glassworks_core-${{ matrix.variant }}.lgx" -C "$RUNNER_TEMP/try"
@@ -72,8 +72,8 @@ jobs:
           ln -s "$pack" "$beside"
           "$engine" --headless --audio-driver Dummy --fixed-fps 60 -- --run=clues > clues.txt 2>&1 || { grep -E "FAIL|ERROR" clues.txt | head -40; exit 1; }
           grep "^CLUES OK" clues.txt
-          "$engine" --headless --audio-driver Dummy -- --run=fetch > fetch.txt 2>&1 || { tail -40 fetch.txt; exit 1; }
-          grep -E "^(VOICE|FETCH)" fetch.txt
+          "$engine" --headless --audio-driver Dummy --fixed-fps 60 -- --run=comeback > comeback.txt 2>&1 || { grep -E "FAIL|ERROR" comeback.txt | head -40; exit 1; }
+          grep "^COMEBACK PASSED" comeback.txt
         timeout-minutes: 20
 
       - uses: actions/upload-artifact@v4
