@@ -136,7 +136,7 @@ pub struct Room {
     sent: Option<(Sample, u64)>,
 }
 
-fn clip(text: &str, max: usize) -> String {
+pub(crate) fn clip(text: &str, max: usize) -> String {
     text.chars()
         .filter(|c| {
             !c.is_control() && !matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
@@ -150,7 +150,7 @@ fn moved(a: &Sample, b: &Sample) -> bool {
     distance > 0.0025 || (a.3 - b.3).abs() > 0.05 || a.4 != b.4
 }
 
-fn sane(sample: &Sample) -> bool {
+pub(crate) fn sane(sample: &Sample) -> bool {
     [sample.0, sample.1, sample.2, sample.3, sample.5]
         .iter()
         .all(|c| c.is_finite() && c.abs() < COORD_LIMIT)

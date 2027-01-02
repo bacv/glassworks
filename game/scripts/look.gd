@@ -33,6 +33,7 @@ var motes := Node3D.new()
 var sun: DirectionalLight3D
 var environment: Environment
 var exposure := INSIDE
+var softer := 1.0
 var fill := 0.0
 var dim: Array = []
 
@@ -383,7 +384,7 @@ func adapt(eye: Vector3, delta: float) -> void:
 	fill = lerpf(fill, filling(eye), 1.0 - exp(-delta * 1.6))
 	RenderingServer.global_shader_parameter_set("fill", fill)
 	exposure = lerpf(exposure, fitting(eye), 1.0 - exp(-delta * 1.6))
-	environment.tonemap_exposure = exposure
+	environment.tonemap_exposure = exposure * softer
 
 
 func _process(_delta: float) -> void:

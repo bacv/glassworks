@@ -102,9 +102,9 @@ func manners(who: Speech) -> void:
 	form.shape.size = Vector3.ONE * 0.7
 	crate.add_child(form)
 	main.add_child(crate)
-	crate.global_position = camera.global_position.lerp(who.voice.global_position, 0.6)
+	crate.global_position = camera.global_position.lerp(who.global_position + Vector3(0, 1.62, 0), 0.6)
 	await get_tree().create_timer(1.0).timeout
-	check("a box in between does not dim a near bubble", Ears.behind_wall(who, who.voice.global_position) and who.paper.modulate.a > 0.98, [who.paper.modulate.a, Ears.behind_wall(who, who.voice.global_position)])
+	check("a box in between does not dim a near bubble", Ears.behind_wall(who, who.global_position + Vector3(0, 1.62, 0)) and who.paper.modulate.a > 0.98, [who.paper.modulate.a, Ears.behind_wall(who, who.global_position + Vector3(0, 1.62, 0))])
 	crate.queue_free()
 	who.top_level = false
 	who.position = Vector3.ZERO
@@ -155,7 +155,6 @@ func stacks(ada: Speech, bruno: Speech, clara: Speech) -> void:
 			note.left = 0.0
 	await get_tree().create_timer(0.3).timeout
 	check("old bubbles go when their time is over", not ada.talking and not bruno.talking and not clara.talking, [ada.notes.size(), bruno.notes.size()])
-	Voice.on = false
 	for text: String in ["First words of mine", "Second words of mine", "Third words of mine"]:
 		ada.say(text)
 	await get_tree().create_timer(1.6).timeout
@@ -193,11 +192,9 @@ func stacks(ada: Speech, bruno: Speech, clara: Speech) -> void:
 	for i in Speech.MOST + 3:
 		clara.say("Line %d" % i)
 	check("one person never has more than six", clara.notes.size() == Speech.MOST, clara.notes.size())
-	clara.voice.queue.clear()
 	for one: Speech in [ada, bruno, clara]:
 		for note in one.notes:
 			note.left = 0.0
-	Voice.on = true
 	main.hud.toast_left = 0.0
 	main.hud.later.clear()
 	main.hud.add_line("", "Ada is in the factory", false)
@@ -206,15 +203,9 @@ func stacks(ada: Speech, bruno: Speech, clara: Speech) -> void:
 	check("news that matter still show on their own", "must know" in main.hud.toast.text and main.hud.later.is_empty(), main.hud.toast.text)
 	check("bubbles know where the instruments are", Bubbles.blocked.size() >= 4 and Bubbles.blocked.has(main.hud.compass.get_global_rect()), Bubbles.blocked.size())
 	await get_tree().create_timer(0.4).timeout
-	clara.voice.queue.clear()
-	clara.pending.append("Soon to be heard")
-	clara.voice.queue.append({"text": "Soon to be heard", "part": "Soon to be heard", "from": 0.0, "to": 1.0, "aloud": true, "state": "asked"})
-	await get_tree().create_timer(0.3).timeout
-	check("three dots float until the voice begins", clara.dots != null and clara.dots.paper.visible and clara.notes.is_empty(), [clara.dots, clara.notes.size()])
-	clara.voice.queue.clear()
-	clara.show_words("Soon to be heard", 1.0, 0.0, 1.0)
-	await get_tree().create_timer(0.3).timeout
-	check("then the words take their place", clara.dots == null and clara.notes.size() == 1, clara.notes.size())
+	clara.tell("This is the first part of it. And this is the second part.")
+	check("longer talk begins with its first sentence", clara.notes.size() == 1 and clara.speaking(), clara.notes.size())
+	check("and the next one follows by itself", await until(func() -> bool: return clara.notes.size() == 2 and not clara.speaking(), 12.0), clara.notes.map(func(one: Speech.Bubble) -> String: return one.text))
 	var whole := "I test things. All day long, really, and nobody ever asks me why I do it! Do you want to see it? Good."
 	var parts := Speech.split(whole)
 	check("long speech becomes several bubbles", parts.size() == 3 and " ".join(parts) == whole and Array(parts).all(func(one: String) -> bool: return one.length() <= Speech.CHAT), parts)
@@ -328,7 +319,6 @@ func keep() -> void:
 
 
 func run() -> void:
-	Mouth.patience = 150.0
 	await claims()
 	main.ears.set_process(true)
 	var player: Player = main.player
@@ -345,26 +335,6 @@ func run() -> void:
 	var ada: Speech = people.id0.body.get_node("Speech")
 	var bruno: Speech = people.id1.body.get_node("Speech")
 	var clara: Speech = people.id2.body.get_node("Speech")
-	check("three people speak at once", await until(func() -> bool: return ada.voice.spoke > 0 and bruno.voice.spoke > 0 and clara.voice.spoke > 0, 150.0), [ada.voice.spoke, bruno.voice.spoke, clara.voice.spoke])
-	var full: Array = [ada, bruno, clara].map(func(one: Speech) -> float: return one.voice.speaker.stream.get_length())
-	check("each says its own words", full[0] != full[1] and full[1] != full[2] and full.max() < 20.0, full)
-	var kinds: Array = [ada, bruno, clara].map(func(one: Speech) -> int: return one.voice.natural)
-	check("three people have three voices", kinds[0] != kinds[1] and kinds[1] != kinds[2] and kinds[0] != kinds[2], kinds)
-	for i in 6:
-		var one := Voice.new()
-		one.choose("more%d" % i)
-		one.free()
-	var players: Array = Voice.pins.keys().filter(func(who: String) -> bool: return not who in Voice.locals).map(func(who: String) -> int: return Voice.pins[who])
-	check("nine people sound different", players.size() == 9 and players.all(func(slot: int) -> bool: return players.count(slot) == 1), Voice.pins)
-	var again := Voice.new()
-	again.choose("id1")
-	check("a player keeps the voice after coming back", again.natural == bruno.voice.natural and again.tone == bruno.voice.tone, again.natural)
-	again.free()
-	if Mouth.hopeful():
-		check("nobody falls back to the system voice", Voice.robots == 0, Voice.robots)
-	check("the voice sits at the head", ada.voice.speaker.global_position.distance_to(people.id0.body.global_position + Vector3(0, Speech.HEAD, 0)) < 0.05, ada.voice.speaker.global_position)
-	for one: Speech in [ada, bruno, clara]:
-		one.show_words("Again, for the picture, over here" if one == ada else ("Loud and clear, all of it" if one == bruno else "Wait for me"), 4.0, 0.0, 1.0)
 	check("words appear above the head", await until(func() -> bool: return ada.talking and ada.paper.visible, 60.0), ada.notes.size())
 	await get_tree().create_timer(1.6).timeout
 	keep()
@@ -377,24 +347,13 @@ func run() -> void:
 	check("an agent speaks from its own body", people["id0+"].body.has_node("Speech") and people["id0+"].name == "Robin (agent)", people["id0+"].name)
 	main.on_said("Hello everybody")
 	check("your own words appear above you", await until(func() -> bool: return player.body.has_node("Speech") and player.body.get_node("Speech").talking, 90.0), player.body.has_node("Speech"))
-	Voice.on = false
-	var spoken: int = clara.voice.spoke
-	say("id2", "Clara", "Silent words")
-	check("without speech the words still appear", await until(func() -> bool: return clara.talking and clara.words.text == "Silent words", 90.0) and clara.voice.spoke == spoken, clara.notes.size())
-	Voice.on = true
+	say("id2", "Clara", "Just words")
+	check("words appear without waiting", clara.talking and clara.notes[-1].text == "Just words", clara.notes.size())
+	check("nothing listens or speaks", not ProjectSettings.get_setting("audio/driver/enable_input", false) and AudioServer.get_bus_index("Microphone") < 0, AudioServer.bus_count)
 	stand("id1", "Bruno", Vector3(60.0, 0.1, -20.0))
 	await get_tree().create_timer(1.5).timeout
-	check("a voice behind walls is muffled", Ears.behind_wall(main.ears, people.id1.body.global_position + Vector3(0, 1.6, 0)) and not Ears.behind_wall(main.ears, people.id0.body.global_position + Vector3(0, 1.6, 0)), people.id1.body.global_position)
+	check("somebody behind walls is known to be there", Ears.behind_wall(main.ears, people.id1.body.global_position + Vector3(0, 1.6, 0)) and not Ears.behind_wall(main.ears, people.id0.body.global_position + Vector3(0, 1.6, 0)), people.id1.body.global_position)
 	keep()
-	var rooms := {}
-	for one: Array in [["office", Vector3(77.0, 0.1, -39.0)], ["hall", Vector3(3.0, 0.1, 3.0)], ["great hall", Vector3(-18.0, 0.2, -62.0)], ["great hall floor", Vector3(-20.0, 0.2, -54.0)], ["sheet hall", Vector3(-6.0, 0.2, -25.0)], ["meadow", Vector3(110.0, 0.1, -30.0)]]:
-		player.place(one[1], 0.0)
-		await get_tree().create_timer(0.4).timeout
-		var mine: Voice = player.body.get_node("Speech").voice
-		mine.enter_room()
-		rooms[one[0]] = [snappedf(mine.echo.room_size, 0.01), snappedf(mine.echo.wet, 0.001), Ears.space(mine, mine.global_position)]
-	check("a hall echoes more than an office, the great hall most, the meadow hardly", rooms["office"][0] < rooms["hall"][0] and rooms["hall"][0] < rooms["great hall floor"][0] and rooms["office"][1] > 0.03 and rooms["office"][1] < rooms["great hall floor"][1] and rooms["meadow"][1] < 0.02, rooms)
-	check("each voice has its own room", AudioServer.get_bus_index(player.body.get_node("Speech").voice.speaker.bus) > 0 and AudioServer.bus_count <= 8, AudioServer.bus_count)
 	main.explorer.forced = 9999.0
 	player.place(Vector3(3.0, 0.1, 3.0), 0.0)
 	await get_tree().create_timer(0.4).timeout
@@ -414,9 +373,6 @@ func run() -> void:
 	check("others are heard breaking glass", main.ears.after == crashed + 1 and main.ears.crashes[crashed].global_position.distance_to(pane.middle) < 0.1, main.ears.after)
 	for id: String in people.keys():
 		main.crew.leave(id)
-	await until(func() -> bool: return not is_instance_valid(Mouth.one) or Mouth.one.files.is_empty(), 30.0)
-	await get_tree().create_timer(4.0).timeout
-	check("nothing is left behind", Voice.working == 0 and Array(DirAccess.get_files_at(OS.get_user_data_dir())).all(func(f: String) -> bool: return not f.begins_with("voice-")), Voice.working)
 	var heard: int = main.ears.knocked
 	main.stones.hear({"k": "stone", "at": [3.0, 1.6, 3.0], "speed": [1.0, 1.0, 0.5]})
 	await until(func() -> bool: return main.stones.flying.is_empty(), 10.0)

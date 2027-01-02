@@ -1,24 +1,22 @@
 class_name Speech
 extends Node3D
 
-const HEAD := 1.62
 const NAME := 2.02
 const ABOVE := 0.15
-const NEAR := 45.0
 const SIGHT := 34.0
 const CHAT := 90
 const SHORT := 10
 const GLASS := ["5a2e1c", "1d3f5e", "5c4315", "4b2338", "1f4a44", "6b2a22", "33405a", "4a3a2c", "3a2f55", "3f4a22"]
 const LONGEST := 240
 const MOST := 6
+const PACE := 14.0
+const WAITING := 12
 
-var voice: Voice
 var notes: Array[Bubble] = []
-var pending: Array[String] = []
-var dots: Bubble
+var queue: Array[String] = []
+var rest := 0.0
 var tint := Color(0.06, 0.07, 0.06)
 var ink := Color(1.0, 0.97, 0.88)
-var shine := 0.0
 var side := 0.0
 var swing := 0.0
 var slide := INF
@@ -41,11 +39,9 @@ class Bubble:
 	var text := ""
 	var born := 0
 	var left := 0.0
-	var begun := false
 	var lift := INF
 	var fade: Tween
 	var full := 34.0
-	var typed := false
 	var want := 0
 
 	func grow(delta: float) -> void:
@@ -61,18 +57,6 @@ class Bubble:
 		while fits > 0 and Speech.measure(part.left(fits)).x > wide + 0.5:
 			fits -= 1
 		words.visible_characters = maxi(fits, words.visible_characters)
-
-
-class Dots:
-	extends Control
-
-	func _process(_delta: float) -> void:
-		queue_redraw()
-
-	func _draw() -> void:
-		for i in 3:
-			var wave := sin(Time.get_ticks_msec() / 170.0 - i * 0.9)
-			draw_rect(Rect2(5 + i * 10, 6 - roundf(maxf(wave, 0.0) * 4.0), 4, 4), Color(1.0, 0.97, 0.88, 0.55 + 0.4 * maxf(wave, 0.0)))
 
 
 func crown(camera: Camera3D) -> Vector3:
@@ -109,7 +93,6 @@ static func of(body: Node3D, who: String) -> Speech:
 	var made := Speech.new()
 	made.name = "Speech"
 	body.add_child(made)
-	made.voice.choose(who)
 	made.tint = shade(who)
 	made.ink = pastel(who).lerp(Color(1.0, 0.97, 0.88), 0.55)
 	return made
@@ -140,20 +123,12 @@ static func clean(text: String) -> String:
 	return out.strip_edges()
 
 
-func _init() -> void:
-	voice = Voice.new()
-	voice.position = Vector3(0, HEAD, 0)
-	voice.began.connect(show_words)
-	ready.connect(func() -> void: Mouth.wake(self))
-	add_child(voice)
-
-
 func _ready() -> void:
 	Bubbles.over(self).shown.append(self)
 
 
 func _exit_tree() -> void:
-	for one in all():
+	for one in notes:
 		if is_instance_valid(one.paper):
 			one.paper.queue_free()
 	notes.clear()
@@ -161,7 +136,19 @@ func _exit_tree() -> void:
 
 func tell(text: String) -> void:
 	for part in split(clean(text)):
-		say(part)
+		queue.append(part)
+	while queue.size() > WAITING:
+		queue.pop_front()
+	flow(0.0)
+
+
+func flow(delta: float) -> void:
+	rest = maxf(0.0, rest - delta)
+	if rest > 0.0 or queue.is_empty():
+		return
+	var part: String = queue.pop_front()
+	say(part)
+	rest = clampf(part.length() / PACE, 0.8, 12.0) + 0.3
 
 
 static func split(text: String) -> PackedStringArray:
@@ -182,53 +169,17 @@ static func split(text: String) -> PackedStringArray:
 
 func say(text: String) -> void:
 	text = clean(text)
-	if text.is_empty():
-		return
-	if Bubbles.reading or not Voice.on or not audible():
+	if text:
 		type_out(pin_up(text))
-	else:
-		pending.append(text)
-	voice.say(text, audible())
 
 
 func speaking() -> bool:
-	return voice.busy or not voice.queue.is_empty()
+	return rest > 0.0 or not queue.is_empty()
 
 
 func hush() -> void:
-	pending.clear()
-	voice.queue.clear()
-	shine = 0.0
-
-
-func wait_dots() -> void:
-	if pending.is_empty() or Bubbles.reading or not voice.busy and voice.queue.is_empty():
-		pending.clear() if not voice.busy and voice.queue.is_empty() else null
-		if dots:
-			dots.paper.queue_free()
-			dots = null
-	elif dots == null:
-		dots = Bubble.new()
-		dots.paper = Bubbles.card(tint)
-		dots.words = dots.paper.get_child(0)
-		dots.words.custom_minimum_size = Vector2(34, 14)
-		dots.words.add_child(Dots.new())
-		dots.left = Bubbles.stay
-		dots.born = Bubbles.next()
-		dots.paper.visible = false
-		Bubbles.over(self).add_child(dots.paper)
-
-
-func all() -> Array[Bubble]:
-	var out := notes.duplicate()
-	if dots:
-		out.append(dots)
-	return out
-
-
-func audible() -> bool:
-	var camera := get_viewport().get_camera_3d()
-	return camera != null and camera.global_position.distance_to(global_position) < NEAR
+	queue.clear()
+	rest = 0.0
 
 
 func turn_to(way: float) -> void:
@@ -238,7 +189,6 @@ func turn_to(way: float) -> void:
 
 
 func type_out(one: Bubble) -> void:
-	one.typed = true
 	reveal(0.0, one)
 	one.fade = create_tween()
 	one.fade.tween_method(reveal.bind(one), 0.0, 1.0, clampf(one.text.length() * 0.028, 0.25, 2.2))
@@ -251,8 +201,6 @@ func pin_up(text: String) -> Bubble:
 	one.text = text
 	one.words.add_theme_color_override("font_color", ink)
 	one.born = Bubbles.next()
-	if dots:
-		dots.born = Bubbles.next()
 	one.left = Bubbles.stay
 	one.words.text = broken(text)
 	one.full = measure(one.words.text).x
@@ -264,33 +212,6 @@ func pin_up(text: String) -> Bubble:
 	while notes.size() > MOST:
 		notes.pop_front().paper.queue_free()
 	return one
-
-
-func show_words(text: String, seconds: float, from: float, to: float) -> void:
-	if from <= 0.0 and text in pending:
-		pending = pending.slice(pending.find(text) + 1)
-	for one in notes:
-		if one.text == text and not one.begun and from <= 0.0:
-			one.begun = true
-			return
-	var one: Bubble = null
-	if from > 0.0:
-		for each in notes:
-			if each.text == text:
-				one = each
-		if one == null or one.fade == null or one.typed:
-			return
-		one.fade.kill()
-	else:
-		one = pin_up(text)
-		one.begun = true
-	one.left = Bubbles.stay
-	reveal(from, one)
-	shine = 1.0
-	one.fade = create_tween()
-	one.fade.tween_method(reveal.bind(one), from, to, maxf(0.2, seconds * 0.92))
-	if to >= 0.999:
-		one.fade.tween_callback(func() -> void: shine = 0.0)
 
 
 func reveal(share: float, one: Bubble) -> void:
@@ -305,7 +226,7 @@ func reveal(share: float, one: Bubble) -> void:
 
 
 func _process(delta: float) -> void:
-	wait_dots()
+	flow(delta)
 	for one: Bubble in notes.duplicate():
 		one.grow(delta)
 		if one.words.visible_characters < 0:

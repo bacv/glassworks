@@ -27,7 +27,6 @@ var agent_row: HBoxContainer
 var agent_text: LineEdit
 var corner: VBoxContainer
 var mesh: Lcd
-var air: Label
 var mission: Label
 var tricks: Label
 var fade: Tween
@@ -114,9 +113,6 @@ func _ready() -> void:
 	tricks.add_theme_constant_override("outline_size", 5)
 	tricks.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 120)
 	tricks.modulate.a = 0.0
-	air = label(18, AMBER)
-	air.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 52)
-	air.visible = false
 	build_paper()
 	build_notebook()
 	confirm = Confirm.new(self)
@@ -545,7 +541,6 @@ func restart() -> void:
 func page_sound(to: Node) -> void:
 	var grid := table(to)
 	setting(grid, "volume", "Volume", slider("volume", 0.0, 1.0))
-	setting(grid, "speech", "Read chat aloud", switch("speech"))
 	setting(grid, "bubbles", "Speech bubbles stay", list("bubbles", Bubbles.STAYS.map(func(one: int) -> String: return "%d seconds" % one)))
 
 
@@ -678,7 +673,6 @@ func open_chat() -> void:
 	entry.visible = true
 	log_box.visible = true
 	scroll.visible = true
-	Bubbles.reading = true
 	entry.grab_focus()
 	for turn in 3:
 		fit_log()
@@ -723,7 +717,6 @@ func close_chat() -> void:
 	entry.visible = false
 	log_box.visible = false
 	scroll.visible = false
-	Bubbles.reading = false
 
 
 func add_line(who: String, text: String, aloud := true, key := "") -> void:

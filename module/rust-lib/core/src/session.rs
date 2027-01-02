@@ -3,8 +3,10 @@ use crate::feats::{Feat, Feats};
 use crate::hunt::{self, Answer, Hunt};
 use crate::judge::Judge;
 use crate::lan::{self, Lan};
+use crate::live::Live;
 use crate::pay::{Call, Event, Payer};
-use crate::room::{Budget, Heard, Room, Sample, EXTRA_MAX, FEED_MIN_MS, STEP_MS};
+use crate::places::Place;
+use crate::room::{self, Budget, Heard, Room, Sample, EXTRA_MAX, FEED_MIN_MS, STEP_MS};
 use crate::wire::{self, Body};
 use ed25519_dalek::SigningKey;
 use serde_json::{json, Value};
@@ -42,6 +44,8 @@ const DIAL_MS: u64 = 300;
 const DIAL_AGAIN_MS: u64 = 15_000;
 const CLOCK_MS: u64 = 60_000;
 const PATIENCE_MS: u64 = 12_000;
+const PLACE_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+const PLACE_MS: u64 = 5_000;
 
 enum Order {
     Quote,
@@ -58,6 +62,12 @@ struct Work {
     queue: VecDeque<String>,
     done: BTreeMap<String, [u8; 32]>,
     closed: bool,
+}
+
+struct Seek {
+    ask: u64,
+    since: std::time::Instant,
+    own: Option<Place>,
 }
 
 struct Posted {
@@ -83,7 +93,9 @@ struct Inner {
     lan: Option<(Lan, Arc<UdpSocket>)>,
     reached: (usize, bool),
     dial: String,
+    redial: bool,
     trouble: String,
+    live: Live,
     known: BTreeSet<String>,
     posted: BTreeMap<String, Posted>,
     hashes: VecDeque<(String, Packet)>,
@@ -103,10 +115,14 @@ struct Inner {
     album_at: u64,
     album_pause: u64,
     solo: bool,
+    place: Option<Place>,
+    place_saved: Option<Place>,
+    seek: Option<Seek>,
     rules: Option<bool>,
     prizes: Vec<String>,
     won: BTreeMap<String, usize>,
     begun: u64,
+    shift: i64,
     told: String,
 }
 
@@ -304,6 +320,10 @@ impl Session {
         for item in posted.keys().chain(judged.keys()) {
             feats.mark("claims", item, now_ms());
         }
+        let place = std::fs::read(store.with_extension("place.json")).ok();
+        let place = place
+            .and_then(|bytes| serde_json::from_slice::<Place>(&bytes).ok())
+            .filter(|place| room::sane(&place.at));
         let name = saved["name"].as_str().unwrap_or(name).to_owned();
         let room = Room::new(&hunt.world, &name, key, Budget::new(600, 600, 20));
         let session = Arc::new(Self {
@@ -324,6 +344,8 @@ impl Session {
                 lan: None,
                 reached: (0, false),
                 dial: String::new(),
+                redial: true,
+                live: Live::default(),
                 trouble: String::new(),
                 known: BTreeSet::new(),
                 posted,
@@ -344,8 +366,12 @@ impl Session {
                 album_at: 0,
                 album_pause: ALBUM_MS,
                 begun: now_ms(),
+                shift: SHIFT.load(Ordering::Relaxed),
                 told: String::new(),
                 solo: false,
+                place,
+                place_saved: place,
+                seek: None,
                 rules: None,
                 prizes,
                 won,
@@ -377,6 +403,7 @@ impl Session {
                 session.resend(now_ms());
                 session.prove(now_ms());
                 session.save_feats();
+                session.save_place(PLACE_MS);
             })?;
         Ok(session)
     }
@@ -417,6 +444,14 @@ impl Session {
         }
         for line in inner.room.chat() {
             inner.tell(json!({"t": "chat", "id": line.from, "who": line.name, "text": line.text, "old": true}));
+        }
+        inner.seek = Some(Seek {
+            ask: now_ms(),
+            since: std::time::Instant::now(),
+            own: inner.place,
+        });
+        if inner.lan.is_none() {
+            inner.placed(None);
         }
         let unsent = std::mem::take(&mut inner.unsent);
         for item in unsent.iter().filter(|item| inner.state(item) == "worked") {
@@ -470,12 +505,35 @@ impl Session {
         }
     }
 
+    fn save_place(&self, every: u64) {
+        let _saving = lock(&self.saving);
+        let place = {
+            let mut inner = lock(&self.inner);
+            let (Some(place), saved) = (inner.place, inner.place_saved) else {
+                return;
+            };
+            let recent =
+                |saved: Place| saved.at == place.at || place.time.abs_diff(saved.time) < every;
+            if saved.is_some_and(recent) {
+                return;
+            }
+            inner.place_saved = Some(place);
+            place
+        };
+        let path = self.store.with_extension("place.json");
+        if let Err(error) = write_private(&path, json!(place).to_string().as_bytes()) {
+            eprintln!("cannot save the place: {error}");
+        }
+    }
+
     pub fn feats(&self) -> Value {
         lock(&self.inner).feats.view()
     }
 
     pub fn detach(&self) {
         self.save_feats();
+        self.save_place(0);
+        lock(&self.inner).seek = None;
         let mut inner = lock(&self.inner);
         inner.game = None;
         inner.pending.clear();
@@ -483,11 +541,18 @@ impl Session {
         inner.fresh.clear();
         let now = now_ms();
         let seq = inner.room.next_seq(now);
+        let me = inner.room.me();
+        inner.live.left(&me);
+        let watched = inner.live.watched();
         if let Some((lan, socket)) = &mut inner.lan {
             for (to, bytes) in lan.bye(seq, now) {
                 let _ = socket.send_to(&bytes, to);
             }
-            lan.wake(false);
+            if watched {
+                lan.watch();
+            } else {
+                lan.wake(false);
+            }
         }
         let bytes = inner.room.leave(now);
         self.send(&inner, "move", bytes);
@@ -516,12 +581,12 @@ impl Session {
         std::thread::Builder::new()
             .name("dial".into())
             .spawn(move || {
-                let (mut last, mut at) = (String::new(), 0);
+                let mut at = 0;
                 while let Some(session) = caller.upgrade() {
                     if lock(&session.work).closed {
                         return;
                     }
-                    session.call(&mut last, &mut at, now_ms());
+                    session.call(&mut at, now_ms());
                     drop(session);
                     std::thread::sleep(std::time::Duration::from_millis(DIAL_MS));
                 }
@@ -554,6 +619,7 @@ impl Session {
                         ticked = now;
                         session.tick_nearby(&config, now);
                         lock(&session.inner).explain(now_ms());
+                        lock(&session.inner).look_for_place(now_ms());
                     }
                 }
             })?;
@@ -569,19 +635,47 @@ impl Session {
     }
 
     pub fn dial(&self, text: &str) {
-        text.clone_into(&mut lock(&self.inner).dial);
+        let mut inner = lock(&self.inner);
+        if inner.dial == text {
+            return;
+        }
+        text.clone_into(&mut inner.dial);
+        inner.redial = true;
+        inner.trouble.clear();
+        inner.live.clear();
+        if let Some((lan, _)) = &mut inner.lan {
+            lan.befriend([]);
+        }
     }
 
-    fn call(&self, last: &mut String, at: &mut u64, now: u64) {
-        let (text, served) = {
+    pub fn live(&self, since: u64, stay: u64) -> Value {
+        let mut inner = lock(&self.inner);
+        let now = now_ms();
+        let begins = inner.live.ask();
+        let playing = inner.game.is_some();
+        let hopeless = inner.lan.is_none() || inner.dial.is_empty() || !inner.trouble.is_empty();
+        let mut connected = false;
+        if let Some((lan, _)) = &mut inner.lan {
+            if begins && !playing {
+                lan.watch();
+            }
+            connected = lan.reach(now) > 0;
+        }
+        let state = inner.live.state(connected, hopeless);
+        let me = inner.room.me();
+        inner.live.view(since, &me, state, stay, now)
+    }
+
+    fn call(&self, at: &mut u64, now: u64) {
+        let (text, redial, served) = {
             let inner = lock(&self.inner);
             let served = inner.lan.as_ref().is_some_and(|(lan, _)| lan.served(now));
-            (inner.dial.clone(), served)
+            (inner.dial.clone(), inner.redial, served)
         };
         let list = lan::addresses(&text).unwrap_or_default();
         let named = list.iter().any(|one| lan::is_name(one));
         let again = named && !served && now.abs_diff(*at) >= DIAL_AGAIN_MS;
-        if text == *last && !again {
+        if !redial && !again {
             return;
         }
         let found: Vec<(String, Option<String>)> = list
@@ -600,7 +694,7 @@ impl Session {
             .filter_map(|(_, addr)| addr.as_deref())
             .collect();
         if let Some((lan, _)) = &mut inner.lan {
-            if text != *last || !known.is_empty() {
+            if redial || !known.is_empty() {
                 let refused = lan.befriend(known);
                 if let Some(one) = refused.first() {
                     trouble = format!("cannot use {one}");
@@ -608,21 +702,30 @@ impl Session {
             }
         }
         inner.trouble = trouble;
-        *last = text;
+        inner.redial = false;
     }
 
     fn tick_nearby(&self, config: &lan::Config, now: u64) {
         let hello = {
             let mut inner = lock(&self.inner);
+            let asleep = inner.live.forgotten() && inner.game.is_none();
+            if asleep {
+                inner.live.clear();
+            }
             let Some((lan, socket)) = &mut inner.lan else {
                 return;
             };
+            if asleep {
+                lan.wake(false);
+            }
             let (hello, out) = lan.tick(now);
             for (to, bytes) in out {
                 let _ = socket.send_to(&bytes, to);
             }
             let served = lan.reach(now) > 0;
-            let hello = hello.then(|| (lan.hello(), Arc::clone(socket), lan.far(), lan.hub()));
+            let quiet = lan.quiet();
+            let hello =
+                hello.then(|| (lan.hello(), Arc::clone(socket), lan.far(), lan.hub(), quiet));
             let reached = (lan.players(now), lan.served(now));
             if inner.reached != reached {
                 inner.reached = reached;
@@ -633,7 +736,7 @@ impl Session {
             }
             hello
         };
-        let Some((bytes, socket, far, hub)) = hello else {
+        let Some((bytes, socket, far, hub, quiet)) = hello else {
             return;
         };
         if let Some(hub) = hub {
@@ -644,7 +747,7 @@ impl Session {
                 let _ = socket.send_to(&bytes, (to, port));
             }
         }
-        for to in &config.hello {
+        for to in config.hello.iter().filter(|_| !quiet) {
             let first = SocketAddr::from((*to, config.bind.port()));
             let ours = lan::source(first).is_some_and(|ip| lan::near(ip, config.loopback));
             if *to == lan::GROUP {
@@ -692,6 +795,12 @@ impl Session {
                 inner.compare(time, now);
                 return;
             }
+            Some(lan::Event::Placed { ask, place }) => {
+                if inner.seek.as_ref().is_some_and(|seek| seek.ask == ask) {
+                    inner.placed(place.filter(|place| room::sane(&place.at)));
+                }
+                return;
+            }
             Some(lan::Event::Verdict { server, text }) => {
                 if inner.solo {
                     drop(inner);
@@ -707,11 +816,10 @@ impl Session {
                 }
                 return;
             }
-            Some(lan::Event::Voice { id, n, data }) => {
-                inner.tell(json!({"t": "voice", "id": id, "n": n, "data": data}));
-                return;
-            }
-            Some(lan::Event::Vouch { .. } | lan::Event::Claim { .. }) | None => return,
+            Some(
+                lan::Event::Vouch { .. } | lan::Event::Claim { .. } | lan::Event::Place { .. },
+            )
+            | None => return,
         };
         inner.hear(heard, true);
     }
@@ -792,6 +900,10 @@ impl Session {
                         inner.fresh.push_back((mark, one.clone(), NEAR_REPEAT));
                     }
                     inner.near(sample, time, now);
+                    let (me, name) = (inner.room.me(), inner.room.name.clone());
+                    inner.live.saw(&me, &name, &[sample], &[time], now);
+                    let extra = message["extra"].as_array();
+                    inner.live.mates(&me, extra.map_or(&[], Vec::as_slice), now);
                     if inner.floating {
                         inner.pending.pop();
                         inner.stamps.pop();
@@ -822,6 +934,12 @@ impl Session {
                             inner.pending = path;
                         }
                     }
+                    if inner.seek.is_none() && room::sane(&sample) {
+                        inner.place = Some(Place {
+                            at: sample,
+                            time: now,
+                        });
+                    }
                     inner.sweep(now);
                     drop(inner);
                     self.resend(now);
@@ -838,24 +956,16 @@ impl Session {
                         if inner.says.len() < 16 {
                             inner.says.push((text, NEAR_REPEAT));
                         }
+                        let me = inner.room.me();
+                        let line = inner.room.chat().filter(|line| line.from == me).last();
+                        if let Some(line) = line.cloned() {
+                            inner.live.said(&line, now);
+                        }
                         self.send(&inner, "chat", bytes);
                     }
                     None => inner.tell(
                         json!({"t": "notice", "text": "That was too fast. Try again in a moment."}),
                     ),
-                }
-            }
-            Some("voice") => {
-                let mut inner = lock(&self.inner);
-                let seq = inner.room.next_seq(now);
-                let data = message["data"].as_str().unwrap_or_default();
-                let n = message["n"].as_u64().unwrap_or_default();
-                if data.len() <= lan::VOICE_MAX {
-                    if let Some((lan, socket)) = &inner.lan {
-                        for (to, bytes) in lan.voice(seq, n, data, now) {
-                            let _ = socket.send_to(&bytes, to);
-                        }
-                    }
                 }
             }
             Some("name") => {
@@ -1040,7 +1150,10 @@ impl Session {
             if !answer.fits(&inner.hunt) {
                 return Err("this answer does not belong to this hunt".to_owned());
             }
-            if others.iter().any(|one| !inner.prizes.contains(&one.commitment())) {
+            if others
+                .iter()
+                .any(|one| !inner.prizes.contains(&one.commitment()))
+            {
                 return Err("one of the other answers does not belong to this hunt".to_owned());
             }
             if wire::public_hex(&organiser) != inner.organiser {
@@ -1261,6 +1374,9 @@ impl Inner {
         match heard {
             Heard::Nothing => {}
             Heard::Chat(line) => {
+                if live {
+                    self.live.said(&line, now_ms());
+                }
                 self.tell(json!({"t": "chat", "id": line.from, "who": line.name, "text": line.text, "old": !live}));
             }
             Heard::Move {
@@ -1272,6 +1388,8 @@ impl Inner {
                 extra,
             } => {
                 self.known.insert(id.clone());
+                self.live.saw(&id, &name, &path, &times, now_ms());
+                self.live.mates(&id, &extra, now_ms());
                 self.tell(
                     json!({"t": "peer", "id": id, "name": name, "path": path, "times": times,
                     "seq": seq, "extra": extra}),
@@ -1279,6 +1397,7 @@ impl Inner {
             }
             Heard::Left(id) => {
                 self.known.remove(&id);
+                self.live.left(&id);
                 self.tell(json!({"t": "left", "id": id}));
             }
         }
@@ -1373,14 +1492,17 @@ impl Inner {
 
     fn compare(&mut self, time: u64, now: u64) {
         let apart = time.abs_diff(now);
-        if !self.solo || time == 0 || apart < CLOCK_MS {
+        let shift = SHIFT.load(Ordering::Relaxed);
+        if !self.solo || time == 0 || apart < CLOCK_MS && shift == self.shift {
             return;
         }
         if let Some((lan, _)) = &mut self.lan {
             lan.renew();
         }
         self.room.new_time();
-        SHIFT.store(time as i64 - own_ms() as i64, Ordering::Relaxed);
+        self.live.clear();
+        self.shift = time as i64 - own_ms() as i64;
+        SHIFT.store(self.shift, Ordering::Relaxed);
         self.begun = time;
         self.album_at = 0;
         self.shown = None;
@@ -1479,6 +1601,27 @@ impl Inner {
         }
         self.resend_at = self.resend_at.min(next);
         self.settled.insert(item);
+    }
+
+    fn look_for_place(&mut self, now: u64) {
+        let Some(seek) = &self.seek else {
+            return;
+        };
+        let hopeless = self.dial.is_empty() || !self.trouble.is_empty();
+        if hopeless || seek.since.elapsed() >= PLACE_WAIT {
+            self.placed(None);
+        } else if let Some((lan, socket)) = &self.lan {
+            if let Some((to, bytes)) = lan.place(seek.ask, now) {
+                let _ = socket.send_to(&bytes, to);
+            }
+        }
+    }
+
+    fn placed(&mut self, told: Option<Place>) {
+        if let Some(seek) = self.seek.take() {
+            let at = told.or(seek.own).map(|place| place.at);
+            self.tell(json!({"t": "place", "at": at, "server": told.is_some()}));
+        }
     }
 
     fn sweep(&mut self, now: u64) {
@@ -1818,33 +1961,219 @@ mod tests {
         assert!(old.join("player.key").exists());
     }
 
+    fn server(seed: u8) -> u16 {
+        let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let port = socket.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            lan::serve(
+                &socket,
+                Lan::new(SigningKey::from_bytes(&[seed; 32]), "w", 9, false),
+                crate::tally::Tally::default(),
+                crate::desk::Desk::default(),
+                now_ms,
+            )
+        });
+        port
+    }
+
+    fn alone() -> lan::Config {
+        lan::Config {
+            bind: ([127, 0, 0, 1], 0).into(),
+            span: 1,
+            hello: vec![],
+            loopback: false,
+        }
+    }
+
+    fn sit(name: &str) -> (Arc<Session>, Receiver<Packet>) {
+        let (network, sent) = channel();
+        let organiser = wire::public_hex(&organiser());
+        let session = Session::start(hunt(), organiser, name, &folder(name), network).unwrap();
+        session.nearby(alone()).unwrap();
+        (session, sent)
+    }
+
+    fn until(what: &str, mut holds: impl FnMut() -> bool) {
+        let end = std::time::Instant::now() + Duration::from_secs(20);
+        while !holds() {
+            assert!(std::time::Instant::now() < end, "{what}");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    fn step(player: &Player, x: f32) {
+        let at = json!([x, 0.1, 2.0, 0.5, 0, 2.0]);
+        player.session.from_game(&json!({"t": "pos", "at": at}));
+    }
+
+    fn shown(view: &Value) -> Vec<&str> {
+        let all = view["players"].as_array().unwrap();
+        all.iter().filter_map(|one| one["name"].as_str()).collect()
+    }
+
+    fn player_at(hub: &str, name: &str) -> Player {
+        let player = join(name, &folder(name));
+        player.session.nearby(alone()).unwrap();
+        player.session.dial(hub);
+        assert_eq!(wait(&player.game, "near")["server"], true);
+        player
+    }
+
+    #[test]
+    fn a_watcher_sees_movement_chat_and_goodbye_and_nobody_sees_the_watcher() {
+        let hub = format!("127.0.0.1:{}", server(11));
+        let a = player_at(&hub, "live-ada");
+        let (map, unsent) = sit("live-map");
+        map.dial(&hub);
+        assert_eq!(map.live(0, 30)["state"], "connecting");
+        until("connected", || map.live(0, 30)["state"] == "connected");
+        let (mut since, mut path, mut x) = (0, Vec::new(), 0.0);
+        until("movement", || {
+            x += 0.1;
+            step(&a, x);
+            let view = map.live(since, 30);
+            assert!(view["n"].as_u64().unwrap() >= since);
+            since = view["n"].as_u64().unwrap();
+            for one in view["players"].as_array().unwrap() {
+                assert_eq!(one["id"], lock(&a.session.inner).room.me());
+                assert_eq!((&one["me"], &one["agent"]), (&json!(false), &json!(false)));
+                path.extend(one["path"].as_array().unwrap().clone());
+            }
+            path.len() >= 10
+        });
+        let xs: Vec<f64> = path.iter().map(|one| one[1].as_f64().unwrap()).collect();
+        let times: Vec<u64> = path.iter().map(|one| one[0].as_u64().unwrap()).collect();
+        assert!(xs.windows(2).all(|pair| pair[0] < pair[1]), "{xs:?}");
+        assert!(times.windows(2).all(|pair| pair[0] < pair[1]), "{times:?}");
+        assert!(times.last().unwrap().abs_diff(now_ms()) < 1_000);
+        a.session.from_game(&json!({"t": "chat", "text": "hello"}));
+        let mut heard = Vec::new();
+        until("chat", || {
+            let view = map.live(since, 30);
+            since = view["n"].as_u64().unwrap();
+            heard.extend(view["says"].as_array().unwrap().clone());
+            !heard.is_empty()
+        });
+        std::thread::sleep(Duration::from_millis(600));
+        heard.extend(map.live(since, 30)["says"].as_array().unwrap().clone());
+        assert_eq!(heard.len(), 1, "one line is told once");
+        assert_eq!(
+            (&heard[0]["text"], &heard[0]["name"]),
+            (&json!("hello"), &json!("live-ada"))
+        );
+        step(&a, x);
+        assert_eq!(a.session.summary()["near"], 0);
+        assert_eq!(a.session.summary()["peers"], 0);
+        a.session.detach();
+        until("goodbye", || map.live(since, 30)["players"] == json!([]));
+        let seen: Vec<Value> = a.game.try_iter().collect();
+        assert!(seen
+            .iter()
+            .all(|one| one["t"] != "peer" && one["t"] != "left"));
+        assert!(unsent.try_recv().is_err(), "the map sends no message");
+    }
+
+    #[test]
+    fn the_map_stays_live_after_the_game_and_sleeps_when_it_is_closed() {
+        let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let (front, back) = (socket.local_addr().unwrap(), server(12));
+        let count = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let counted = Arc::clone(&count);
+        std::thread::spawn(move || {
+            let (mut buffer, mut home) = ([0u8; 2048], None);
+            let back: SocketAddr = ([127, 0, 0, 1], back).into();
+            while let Ok((size, from)) = socket.recv_from(&mut buffer) {
+                if from == back {
+                    let _ = home.map(|home| socket.send_to(&buffer[..size], home));
+                } else {
+                    home = Some(from);
+                    counted.fetch_add(1, Ordering::Relaxed);
+                    let _ = socket.send_to(&buffer[..size], back);
+                }
+            }
+        });
+        let b = player_at(&format!("127.0.0.1:{back}"), "after-bruno");
+        let (map, _unsent) = sit("after-map");
+        map.dial(&front.to_string());
+        until("connected", || map.live(0, 30)["state"] == "connected");
+        let me = lock(&map.inner).room.me();
+        let (game, heard) = channel();
+        map.attach(game);
+        let a = Player {
+            session: Arc::clone(&map),
+            game: heard,
+            network: channel().1,
+        };
+        assert_eq!(wait(&a.game, "welcome")["me"], me);
+        let mut x = 0.0;
+        until("both on the map while playing", || {
+            x += 0.1;
+            step(&a, x);
+            step(&b, x + 50.0);
+            shown(&map.live(0, 30)).len() == 2
+        });
+        let view = map.live(0, 30);
+        let own = view["players"].as_array().unwrap();
+        assert!(own.iter().any(|one| one["id"] == me && one["me"] == true));
+        assert_eq!(wait(&b.game, "peer")["id"], me);
+        map.detach();
+        assert_eq!(wait(&b.game, "left")["id"], me);
+        let since = map.live(0, 30)["n"].as_u64().unwrap();
+        let mut moved = 0;
+        until("the other still moves", || {
+            x += 0.1;
+            step(&b, x + 50.0);
+            let view = map.live(since, 30);
+            assert_eq!(shown(&view), ["after-bruno"]);
+            moved = view["players"][0]["path"].as_array().unwrap().len();
+            moved >= 10
+        });
+        assert!(b.game.try_iter().all(|one| one["t"] != "peer"));
+        std::thread::sleep(crate::live::WATCH + Duration::from_millis(500));
+        let quiet = count.load(Ordering::Relaxed);
+        std::thread::sleep(Duration::from_millis(2_500));
+        assert_eq!(count.load(Ordering::Relaxed), quiet, "the map is closed");
+        until("the map opens again", || {
+            x += 0.1;
+            step(&b, x + 50.0);
+            shown(&map.live(0, 30)) == ["after-bruno"]
+        });
+    }
+
+    #[test]
+    fn a_new_address_clears_the_map_and_moves_it_to_the_other_server() {
+        let (one, two) = (server(13), server(14));
+        let (one, two) = (format!("127.0.0.1:{one}"), format!("127.0.0.1:{two}"));
+        let (a, b) = (player_at(&one, "move-ada"), player_at(&two, "move-bruno"));
+        let (map, _unsent) = sit("move-map");
+        for (hub, name) in [(&one, "move-ada"), (&two, "move-bruno"), (&one, "move-ada")] {
+            map.dial(hub);
+            let view = map.live(0, 30);
+            assert_eq!(view["players"], json!([]));
+            assert_eq!(view["state"], "connecting");
+            let mut x = 0.0;
+            until(name, || {
+                x += 0.1;
+                step(&a, x);
+                step(&b, x);
+                let view = map.live(0, 30);
+                assert!(shown(&view).iter().all(|one| *one == name));
+                !shown(&view).is_empty()
+            });
+        }
+        map.dial("nowhere.invalid");
+        until("no answer", || map.live(0, 30)["state"] == "no answer");
+    }
+
     #[test]
     fn two_players_who_cannot_reach_each_other_meet_through_a_server() {
         let (a, b) = (
             join("Ada", &folder("hub-a")),
             join("Bruno", &folder("hub-b")),
         );
-        let world = lock(&a.session.inner).room.world.clone();
-        let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
-        let hub = format!("udp://localhost:{}/", socket.local_addr().unwrap().port());
-        let key = ed25519_dalek::SigningKey::from_bytes(&[9; 32]);
-        std::thread::spawn(move || {
-            lan::serve(
-                &socket,
-                Lan::new(key, &world, 9, false),
-                crate::tally::Tally::default(),
-                crate::desk::Desk::default(),
-                now_ms,
-            )
-        });
+        let hub = format!("udp://localhost:{}/", server(9));
         for player in [&a, &b] {
-            let config = lan::Config {
-                bind: ([127, 0, 0, 1], 0).into(),
-                span: 1,
-                hello: vec![],
-                loopback: false,
-            };
-            player.session.nearby(config).unwrap();
+            player.session.nearby(alone()).unwrap();
             player.session.dial(&hub);
             assert_eq!(wait(&player.game, "near")["server"], true);
         }
@@ -1870,7 +2199,7 @@ mod tests {
     }
 
     #[test]
-    fn the_server_judges_claims_without_a_chain_and_passes_voices_to_those_nearby() {
+    fn the_server_judges_claims_without_a_chain() {
         let (a, b, far) = (
             join("Ada", &folder("desk-a")),
             join("Bruno", &folder("desk-b")),
@@ -1948,15 +2277,6 @@ mod tests {
             .network
             .try_iter()
             .all(|one| !one.topic.contains("claims")));
-        for player in [&a, &b, &far] {
-            player.game.try_iter().for_each(drop);
-        }
-        a.session
-            .from_game(&json!({"t": "voice", "n": 4, "data": "QUJD"}));
-        let voice = wait(&b.game, "voice");
-        assert_eq!((&voice["n"], &voice["data"]), (&json!(4), &json!("QUJD")));
-        std::thread::sleep(Duration::from_millis(300));
-        assert!(far.game.try_iter().all(|one| one["t"] != "voice"));
     }
 
     #[test]
@@ -2365,7 +2685,15 @@ mod tests {
             .judge_with(answer(), vec![], wrong, never, 0, 6, None)
             .is_err());
         b.session
-            .judge_with(answer(), vec![side], organiser(), Box::new(call), 0, 6, None)
+            .judge_with(
+                answer(),
+                vec![side],
+                organiser(),
+                Box::new(call),
+                0,
+                6,
+                None,
+            )
             .unwrap();
         let packet = b.network.recv_timeout(Duration::from_secs(20)).unwrap();
         a.session.from_network(&packet.topic, &packet.bytes, true);

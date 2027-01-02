@@ -3,7 +3,7 @@ extends Node3D
 const KEYS := {
 	"forward": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
 	"jump": [KEY_SPACE], "run": [KEY_SHIFT], "inspect": [KEY_E], "notebook": [KEY_TAB], "talk": [KEY_T, KEY_ENTER], "lamp": [KEY_F], "pick": [KEY_Q], "claim": [KEY_C], "low": [KEY_C], "wave": [KEY_G], "dance": [KEY_B],
-	"voice": [KEY_V], "party": [KEY_M], "call0": [KEY_1], "call1": [KEY_2], "call2": [KEY_3], "call3": [KEY_4],
+	"colour": [KEY_V], "party": [KEY_M], "call0": [KEY_1], "call1": [KEY_2], "call2": [KEY_3], "call3": [KEY_4],
 }
 
 const STATES := {"worked": "worked, not claimed", "sent": "claim sent", "empty": "not a treasure", "treasure": "a treasure"}
@@ -69,6 +69,7 @@ var stones: Stones
 var mcp: Mcp
 var me := "me"
 var mate: Mate
+var resume: Resume
 var lessons: Lessons
 var since_told := 0.0
 
@@ -93,6 +94,16 @@ func first_picture() -> void:
 	clock("sixty")
 
 
+static func sweep(folder: String) -> void:
+	if not DirAccess.dir_exists_absolute(folder):
+		return
+	for inner in DirAccess.get_directories_at(folder):
+		sweep(folder.path_join(inner))
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	DirAccess.remove_absolute(folder)
+
+
 func _ready() -> void:
 	clock("engine")
 	Shapes.baking = argument("run") == "bake"
@@ -105,6 +116,7 @@ func _ready() -> void:
 		add_child(load("res://scripts/%s.gd" % argument("run")).new())
 		return
 	settings = Settings.new(not argument("shots") and not argument("run"))
+	sweep("user://voice")
 	Look.mode = argument("look", "baked")
 	look = Look.new()
 	add_child(look)
@@ -153,7 +165,6 @@ func _ready() -> void:
 	crew = Crew.new()
 	add_child(crew)
 	crew.joined.connect(func(who: String) -> void:
-		Mouth.wake(self)
 		hud.add_line("", "%s is in the factory" % who, false)
 		remember("%s, another player, is in the factory now." % who))
 	crew.departed.connect(func(who: String) -> void:
@@ -305,13 +316,17 @@ func _ready() -> void:
 	clock("ready")
 	first_picture()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "leaps", "watts", "locals", "limbs", "clothes", "blend", "clues", "fetch", "holes", "pilot", "lamps", "gang", "scrolls", "aims", "told", "graffiti", "trailer", "footage", "whispers"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay", "escort", "acts", "voyage", "pair", "ware", "fun", "dig", "games", "carnival", "hush", "survey", "leaps", "watts", "locals", "limbs", "clothes", "blend", "clues", "holes", "pilot", "lamps", "gang", "scrolls", "aims", "told", "graffiti", "trailer", "footage", "pace", "comeback"]:
 		if DisplayServer.get_name() == "headless":
 			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
 		node.main = self
 		add_child(node)
 	else:
+		if link and (settings.values.toured or argument("agent")):
+			resume = Resume.new()
+			resume.main = self
+			add_child(resume)
 		open_menu(true)
 
 
@@ -365,8 +380,6 @@ func on_setting(key: String, value: Variant) -> void:
 			player.turning = value
 		"volume":
 			AudioServer.set_bus_volume_db(0, linear_to_db(maxf(value, 0.0001)))
-		"speech":
-			Voice.on = value
 		"bubbles":
 			Bubbles.stay = Bubbles.STAYS[clampi(value, 0, Bubbles.STAYS.size() - 1)]
 		"fullscreen":
@@ -609,6 +622,9 @@ func on_message(message: Dictionary) -> void:
 			direct = int(message.get("n", 0))
 			served = bool(message.get("server", false))
 			hud.network.text = network()
+		"place":
+			if resume:
+				resume.hear(message)
 		"feat":
 			feats.hear(message)
 		"work", "done", "sent":
@@ -654,8 +670,6 @@ func on_message(message: Dictionary) -> void:
 			remember("%s, another player, says: %s" % [String(message.get("who", "?")).left(24), String(message.get("text", "")).left(240)])
 		"peer":
 			crew.hear(message)
-		"voice":
-			talk.hear(message)
 		"trouble":
 			hud.announce(String(message.text).left(200))
 			hud.toast_left = 14.0
@@ -721,12 +735,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		paint.shift(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
 	elif event is InputEventPanGesture:
 		paint.slide(event.delta.y)
-	elif event.is_action_pressed("voice"):
-		paint.tapped = Time.get_ticks_msec()
-	elif event.is_action_released("voice"):
-		if Time.get_ticks_msec() - paint.tapped < Paint.TAP:
-			paint.shift(-1 if Input.is_key_pressed(KEY_SHIFT) else 1)
-		paint.tapped = -Paint.TAP
+	elif event.is_action_pressed("colour"):
+		paint.shift(-1 if Input.is_key_pressed(KEY_SHIFT) else 1)
 	elif event.is_action_pressed("claim") and player.inspecting and opened.type == "item":
 		claim([opened.id])
 	elif event.is_action_pressed("wave"):

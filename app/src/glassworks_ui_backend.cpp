@@ -36,6 +36,11 @@ QString GlassworksUiBackend::dial(QString address)
     return modules().glassworks_core.dial(address);
 }
 
+QString GlassworksUiBackend::live(qulonglong since)
+{
+    return modules().glassworks_core.live(since);
+}
+
 QString GlassworksUiBackend::wake()
 {
     const auto saved = nodeSettings();

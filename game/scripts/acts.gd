@@ -178,7 +178,6 @@ func run() -> void:
 	check("she answers and the others hear it", main.stones.news.any(func(one: Dictionary) -> bool: return one.k == "line" and one.n == 0), main.stones.news)
 	main.stones.hear({"k": "line", "who": "lena", "n": 40.0}, "x")
 	main.stones.hear({"k": "line", "who": "nobody", "n": 1.0}, "x")
-	check("players do not take her voice", Voice.free_slot(5) != 5, Voice.pins)
 	print("ACTS %s" % ("OK" if failures == 0 else "FAILED %d" % failures))
 	get_tree().quit(1 if failures else 0)
 

@@ -1,4 +1,5 @@
 use crate::desk::Desk;
+use crate::places::{Place, Places};
 use crate::room::NAME_MAX_CHARS;
 use crate::tally::Tally;
 use crate::wire::{self, Sample};
@@ -34,8 +35,6 @@ const SERVED_PER_S: f64 = 400.0;
 const FRESH_MS: u64 = 120_000;
 const SEEN_MS: u64 = 10_000;
 const RULES_MS: u64 = 4_000;
-pub const EARSHOT: f64 = 45.0;
-pub const VOICE_MAX: usize = 900;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "lowercase")]
@@ -98,11 +97,14 @@ pub enum Frame {
         sid: u64,
         text: String,
     },
-    Voice {
+    Place {
         sid: u64,
-        seq: u64,
-        n: u64,
-        data: String,
+        ask: u64,
+    },
+    Placed {
+        sid: u64,
+        ask: u64,
+        place: Option<Place>,
     },
 }
 
@@ -147,10 +149,13 @@ pub enum Event {
         server: String,
         text: String,
     },
-    Voice {
+    Place {
         id: String,
-        n: u64,
-        data: String,
+        ask: u64,
+    },
+    Placed {
+        ask: u64,
+        place: Option<Place>,
     },
 }
 
@@ -317,6 +322,20 @@ pub fn serve(
             }
             if let Some(Event::Pos { id, at, .. }) = &event {
                 tally.saw(id, at, now);
+                if let Some(places) = &mut lan.places {
+                    places.saw(id, at, now);
+                }
+            }
+            if let (Some(Event::Bye { id, .. }), Some(places)) = (&event, &mut lan.places) {
+                places.left(id);
+            }
+            if let (Some(Event::Place { id, ask }), Some(places)) = (&event, &lan.places) {
+                let answer = Frame::Placed {
+                    sid: lan.sid,
+                    ask: *ask,
+                    place: places.before(id),
+                };
+                let _ = socket.send_to(&lan.frame(&answer), from);
             }
             if let Some(Event::Vouch { id, feat, at }) = &event {
                 let seen = tally.vouch(&lan.key, &lan.world, id, feat, *at, now);
@@ -345,13 +364,6 @@ pub fn serve(
                     }
                 }
             }
-            if let Some(Event::Voice { id, .. }) = &event {
-                for (other, to) in lan.others_named(id, now) {
-                    if tally.apart(id, &other).is_some_and(|far| far < EARSHOT) {
-                        let _ = socket.send_to(bytes, to);
-                    }
-                }
-            }
             if let Some(Event::Pos { id, .. } | Event::Bye { id, .. } | Event::Say { id, .. }) =
                 event
             {
@@ -363,6 +375,9 @@ pub fn serve(
         if now.saturating_sub(ticked) >= 100 {
             ticked = now;
             tally.save(now);
+            if let Some(places) = &mut lan.places {
+                places.tick(now);
+            }
             for (to, bytes) in lan.tick(now).1 {
                 let _ = socket.send_to(&bytes, to);
             }
@@ -470,6 +485,7 @@ pub struct Lan {
     sid: u64,
     loopback: bool,
     active: bool,
+    quiet: bool,
     hello_at: u64,
     hellos: u32,
     greet_seq: u64,
@@ -482,6 +498,7 @@ pub struct Lan {
     open: bool,
     hub: Option<SocketAddr>,
     through: BTreeMap<String, (u64, u64)>,
+    places: Option<Places>,
 }
 
 pub type Out = Vec<(SocketAddr, Vec<u8>)>;
@@ -496,6 +513,7 @@ impl Lan {
             sid,
             loopback,
             active: false,
+            quiet: false,
             hello_at: 0,
             hellos: 0,
             greet_seq: 0,
@@ -511,7 +529,13 @@ impl Lan {
             open: false,
             hub: None,
             through: BTreeMap::new(),
+            places: None,
         }
+    }
+
+    pub fn keeping(mut self, places: Places) -> Self {
+        self.places = Some(places);
+        self
     }
 
     pub fn befriend<'a>(&mut self, list: impl IntoIterator<Item = &'a str>) -> Vec<String> {
@@ -546,6 +570,9 @@ impl Lan {
     }
 
     pub fn far(&self) -> Vec<Ipv4Addr> {
+        if self.quiet {
+            return Vec::new();
+        }
         let told = self.told.keys().filter(|ip| !self.friends.contains(ip));
         self.friends.iter().chain(told).copied().collect()
     }
@@ -591,13 +618,6 @@ impl Lan {
             .collect()
     }
 
-    fn others_named(&self, id: &str, now: u64) -> Vec<(String, SocketAddr)> {
-        self.live(now)
-            .filter(|(other, _)| *other != id)
-            .map(|(other, mate)| (other.clone(), mate.addr))
-            .collect()
-    }
-
     fn verdict(&self, text: &[u8]) -> Vec<u8> {
         self.frame(&Frame::Verdict {
             sid: self.sid,
@@ -614,14 +634,9 @@ impl Lan {
         Some((hub, self.frame(&frame)))
     }
 
-    pub fn voice(&self, seq: u64, n: u64, data: &str, now: u64) -> Out {
-        let frame = Frame::Voice {
-            sid: self.sid,
-            seq,
-            n,
-            data: data.to_owned(),
-        };
-        self.to_all(&frame, now)
+    pub fn place(&self, ask: u64, now: u64) -> Option<(SocketAddr, Vec<u8>)> {
+        let hub = self.hub.filter(|_| self.served(now))?;
+        Some((hub, self.frame(&Frame::Place { sid: self.sid, ask })))
     }
 
     fn introduce(&self, now: u64) -> Out {
@@ -653,8 +668,20 @@ impl Lan {
 
     pub fn wake(&mut self, active: bool) {
         self.active = active;
+        self.quiet = false;
         self.hellos = 0;
         self.hello_at = 0;
+    }
+
+    pub fn watch(&mut self) {
+        self.wake(true);
+        self.quiet = true;
+        let hub = self.hub;
+        self.mates.retain(|_, mate| Some(mate.addr) == hub);
+    }
+
+    pub fn quiet(&self) -> bool {
+        self.quiet
     }
 
     fn frame(&self, frame: &Frame) -> Vec<u8> {
@@ -733,7 +760,8 @@ impl Lan {
         if self.hub == Some(from) || self.open && from.ip().is_loopback() {
             return self.all.take(now, ALL_PER_S, ALL_PER_S);
         }
-        if !self.allowed(from)
+        if self.quiet
+            || !self.allowed(from)
             || !self.gates.contains_key(&from.ip()) && self.gates.len() >= GATES_MAX
         {
             return false;
@@ -938,15 +966,13 @@ impl Lan {
                 let known = self.open && self.sure(&id, from, sid);
                 (out, known.then_some(Event::Claim { id, text }))
             }
-            Frame::Voice { sid, seq, n, data } => {
-                let good = data.len() <= VOICE_MAX;
-                if let Some(mate) = self.known(&id, from, sid, seq) {
-                    mate.heard = now;
-                    mate.pos_seq = seq;
-                } else if !self.relayed(&id, from, seq, now) {
-                    return (out, None);
-                }
-                (out, good.then_some(Event::Voice { id, n, data }))
+            Frame::Place { sid, ask } => {
+                let known = self.open && self.sure(&id, from, sid);
+                (out, known.then_some(Event::Place { id, ask }))
+            }
+            Frame::Placed { sid, ask, place } => {
+                let known = self.hub == Some(from) && self.sure(&id, from, sid);
+                (out, known.then_some(Event::Placed { ask, place }))
             }
             Frame::Bye { sid, seq } => {
                 if self.known(&id, from, sid, seq).is_some() {
@@ -1043,6 +1069,7 @@ impl Lan {
             self.loopback,
         );
         fresh.active = self.active;
+        fresh.quiet = self.quiet;
         fresh.open = self.open;
         fresh.hub = self.hub;
         fresh.friends = std::mem::take(&mut self.friends);
@@ -1103,6 +1130,22 @@ mod tests {
         let quiet = pass(addr(2), a, sealed, now);
         assert!(quiet.is_empty());
         answer.into_iter().map(|(_, bytes)| bytes).collect()
+    }
+
+    #[test]
+    fn voice_packets_of_older_games_are_ignored() {
+        let (mut a, mut b) = (lan(1), lan(2));
+        shake(&mut a, &mut b, T);
+        let old = serde_json::json!({"t": "voice", "sid": a.sid, "seq": T, "n": 1, "data": "QUJD"})
+            .to_string();
+        let mut bytes = a.frame(&Frame::Bye { sid: a.sid, seq: T });
+        let key = SigningKey::from_bytes(&[1; 32]);
+        let digest = wire::tagged(DOMAIN, &[b"w", old.as_bytes()]);
+        bytes.truncate(44);
+        bytes.extend(key.sign(&digest).to_bytes());
+        bytes.extend(old.as_bytes());
+        assert_eq!(b.hear(addr(1), &bytes, T), (vec![], None));
+        assert!(b.reaches(&id(&a), T));
     }
 
     #[test]

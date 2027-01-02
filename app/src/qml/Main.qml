@@ -17,7 +17,9 @@ Rectangle {
     property var chain: null
     property string refusal: ""
     property var feats: null
-    property bool exploring: false
+    property string tab: "overview"
+    readonly property bool exploring: tab === "explorer"
+    readonly property bool mapping: tab === "map"
     property string opened: ""
     property var log: []
     property var people: []
@@ -222,9 +224,47 @@ Rectangle {
         font.pixelSize: 12
     }
 
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+        visible: root.mapping
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.margins: 12
+            spacing: 16
+
+            Item {
+                id: tabsAbove
+                implicitWidth: tabs.implicitWidth
+                implicitHeight: tabs.implicitHeight
+            }
+            LogosText {
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                horizontalAlignment: Text.AlignRight
+                color: "#d8d2bf"
+                text: root.complaint || root.status
+            }
+            Item {
+                id: playAbove
+                implicitWidth: 180
+                implicitHeight: play.implicitHeight
+            }
+        }
+        LiveMap {
+            objectName: "map"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            face: Theme.typography.publicSans
+            ask: root.ready ? (since, done, fail) => logos.watch(root.backend.live(since), done, fail) : null
+        }
+    }
+
     Flickable {
         id: page
         anchors.fill: parent
+        visible: !root.mapping
         contentWidth: width
         contentHeight: Math.max(height, columns.implicitHeight + 64)
         boundsBehavior: Flickable.StopAtBounds
@@ -292,13 +332,21 @@ Rectangle {
                         text: root.complaint
                     }
                 }
-                LogosButton {
-                    objectName: "play"
-                    Layout.preferredWidth: 180
-                    text: "Play"
-                    variant: LogosButton.Variant.Primary
-                    enabled: root.ready
-                    onClicked: root.dial(() => logos.watch(root.backend.play(), value => root.status = value, error => root.status = error))
+                Item {
+                    id: playBeside
+                    implicitWidth: 180
+                    implicitHeight: play.implicitHeight
+
+                    LogosButton {
+                        id: play
+                        objectName: "play"
+                        parent: root.mapping ? playAbove : playBeside
+                        anchors.fill: parent
+                        text: "Play"
+                        variant: LogosButton.Variant.Primary
+                        enabled: root.ready
+                        onClicked: root.dial(() => logos.watch(root.backend.play(), value => root.status = value, error => root.status = error))
+                    }
                 }
                 LogosText {
                     objectName: "status"
@@ -328,22 +376,27 @@ Rectangle {
                 Layout.alignment: Qt.AlignTop | (root.wide ? Qt.AlignRight : Qt.AlignLeft)
                 spacing: 16
 
-                RowLayout {
-                    spacing: 8
+                Item {
+                    id: tabsBeside
+                    implicitWidth: tabs.implicitWidth
+                    implicitHeight: tabs.implicitHeight
 
-                    LogosButton {
-                        objectName: "overviewTab"
-                        Layout.preferredWidth: 130
-                        text: "Overview"
-                        variant: root.exploring ? LogosButton.Variant.Secondary : LogosButton.Variant.Primary
-                        onClicked: root.exploring = false
-                    }
-                    LogosButton {
-                        objectName: "explorerTab"
-                        Layout.preferredWidth: 130
-                        text: "Explorer"
-                        variant: root.exploring ? LogosButton.Variant.Primary : LogosButton.Variant.Secondary
-                        onClicked: root.exploring = true
+                    RowLayout {
+                        id: tabs
+                        parent: root.mapping ? tabsAbove : tabsBeside
+                        spacing: 8
+
+                        Repeater {
+                            model: [["overview", "Overview"], ["explorer", "Explorer"], ["map", "Map"]]
+                            LogosButton {
+                                required property var modelData
+                                objectName: `${modelData[0]}Tab`
+                                Layout.preferredWidth: 130
+                                text: modelData[1]
+                                variant: root.tab === modelData[0] ? LogosButton.Variant.Primary : LogosButton.Variant.Secondary
+                                onClicked: root.tab = modelData[0]
+                            }
+                        }
                     }
                 }
 

@@ -33,7 +33,6 @@ func run() -> void:
 		var offered: String = folk.offer(Sight.of(player)).get("text", "")
 		check("one can talk to %s" % id, offered == "Talk to %s" % one.about.name, offered)
 		Speech.of(one.mouth, id).hush()
-		Speech.of(one.mouth, id).voice.busy = false
 		folk.talk(id)
 		check("%s answers" % id, one.told == 1, one.told)
 	for id: String in ["bald", "quiff"]:
@@ -78,7 +77,6 @@ func run() -> void:
 	main.guests.tell_her()
 	check("she goes home", main.guests.home and main.guests.cat.global_position.distance_to(folk.cast.reader.form.global_position) < 1.5 and main.guests.cat.global_position.distance_to(before) > 5.0, main.guests.cat.global_position)
 	folk.cast.reader.mouth.get_node("Speech").hush()
-	folk.cast.reader.mouth.get_node("Speech").voice.busy = false
 	var told: int = folk.cast.reader.told
 	folk.talk("reader")
 	check("and the reader is happy", folk.cast.reader.later == 1 and folk.line("reader", Folk.THEN).begins_with("You found her"), folk.cast.reader.later)
@@ -88,9 +86,8 @@ func run() -> void:
 	check("then she slips out to another place", not main.guests.home and main.guests.rounds == 1 and main.guests.perch != 0, main.guests.perch)
 	check("and there is a hint for every place", folk.cast.reader.about.where.size() == Guests.PERCHES.size(), folk.cast.reader.about.where.size())
 	folk.cast.reader.mouth.get_node("Speech").hush()
-	folk.cast.reader.mouth.get_node("Speech").voice.busy = false
 	folk.talk("reader")
-	check("the reader knows where", folk.cast.reader.mouth.get_node("Speech").voice.queue.any(func(one: Dictionary) -> bool: return one.text in folk.line("reader", Folk.WHERE + main.guests.perch)) and folk.cast.reader.told == told, folk.cast.reader.told)
+	check("the reader knows where", folk.cast.reader.mouth.get_node("Speech").notes.any(func(one: Speech.Bubble) -> bool: return one.text in folk.line("reader", Folk.WHERE + main.guests.perch)) and folk.cast.reader.told == told, folk.cast.reader.told)
 	for i in Guests.PERCHES.size():
 		main.guests.home = false
 		main.guests.perch = i
@@ -103,7 +100,6 @@ func run() -> void:
 	main.power.put("on_2", 1)
 	await ticks(5)
 	folk.cast.mustache.mouth.get_node("Speech").hush()
-	folk.cast.mustache.mouth.get_node("Speech").voice.busy = false
 	folk.talk("mustache")
 	check("with power he syncs", main.makers.running and folk.cast.mustache.later == 1 and folk.line("mustache", Folk.THEN).begins_with("It hums"), folk.cast.mustache.later)
 	check("others hear the same line", folk.line("mustache", Folk.THEN + 6) == folk.line("mustache", Folk.THEN), "")

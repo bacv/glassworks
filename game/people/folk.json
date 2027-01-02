@@ -2,7 +2,6 @@
  {
   "id": "lena",
   "name": "Lena",
-  "voice": 5,
   "at": [
    -33.25,
    0.0,
@@ -47,7 +46,6 @@
  {
   "id": "sefa",
   "name": "Sefa",
-  "voice": 3,
   "at": [
    730.95,
    1.8,
@@ -93,7 +91,6 @@
  {
   "id": "mg",
   "name": "MG",
-  "voice": 7,
   "at": [
    711.5,
    0.2,
@@ -137,8 +134,6 @@
  {
   "id": "mustache",
   "name": "the guy with the mustache",
-  "voice": 1,
-  "tone": 1.0,
   "at": [
    -26.4,
    3.9,
@@ -193,8 +188,6 @@
  {
   "id": "bald",
   "name": "the bald guy",
-  "voice": 4,
-  "tone": 0.88,
   "at": [
    90.02,
    0.04,
@@ -242,8 +235,6 @@
  {
   "id": "quiff",
   "name": "the guy with nice hair",
-  "voice": 1,
-  "tone": 1.1,
   "size": 0.91,
   "at": [
    90.78,
@@ -291,8 +282,6 @@
  {
   "id": "specs",
   "name": "the guy with the specs",
-  "voice": 1,
-  "tone": 0.96,
   "at": [
    75.12,
    0.0,
@@ -336,8 +325,6 @@
  {
   "id": "types",
   "name": "the type safety guy",
-  "voice": 1,
-  "tone": 1.05,
   "at": [
    54.12,
    8.145,
@@ -379,8 +366,6 @@
  {
   "id": "zones",
   "name": "the zone builder",
-  "voice": 1,
-  "tone": 1.01,
   "at": [
    40.2,
    0.0,
@@ -423,8 +408,6 @@
  {
   "id": "cucumber",
   "name": "the database guy",
-  "voice": 1,
-  "tone": 0.92,
   "at": [
    58.1,
    0.0,
@@ -472,8 +455,6 @@
  {
   "id": "review",
   "name": "the reviewer",
-  "voice": 1,
-  "tone": 0.86,
   "at": [
    28.6,
    0.0,
@@ -516,8 +497,6 @@
  {
   "id": "sorcerer",
   "name": "the ZK sorcerer",
-  "voice": 1,
-  "tone": 0.89,
   "at": [
    42.2,
    0.0,
@@ -560,8 +539,6 @@
  {
   "id": "redhat",
   "name": "the guy in the red hat",
-  "voice": 1,
-  "tone": 1.12,
   "at": [
    34.0,
    0.0,
@@ -607,8 +584,6 @@
  {
   "id": "reader",
   "name": "the one with the book",
-  "voice": 1,
-  "tone": 0.98,
   "at": [
    78.8,
    0.0,
@@ -667,8 +642,6 @@
  {
   "id": "chair",
   "name": "Chair",
-  "voice": 1,
-  "tone": 1.08,
   "at": [
    24.75,
    0.0,

@@ -9,5 +9,6 @@ public:
     QString play() override;
     QString refresh() override;
     QString dial(QString address) override;
+    QString live(qulonglong since) override;
     QString wake() override;
 };

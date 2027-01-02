@@ -149,6 +149,7 @@ pub(crate) fn notes_of(
 pub(crate) fn cost(
     tx: &Value,
     notes: &BTreeMap<String, u64>,
+    limit: u64,
 ) -> Result<(u64, Vec<String>), Refused> {
     let transfer = &tx["mantle_tx"]["ops"][1]["payload"];
     let mut spent = 0u64;
@@ -168,8 +169,8 @@ pub(crate) fn cost(
         .filter_map(|output| output["value"].as_u64())
         .fold(0u64, u64::saturating_add);
     let fee = spent.checked_sub(back).ok_or("the fee makes no sense")?;
-    if fee > MAX_FEE {
-        return Err(format!("the fee would be {fee}, more than {MAX_FEE}").into());
+    if fee > limit {
+        return Err(format!("the fee would be {fee}, more than {limit}").into());
     }
     Ok((fee, inputs))
 }
@@ -318,7 +319,7 @@ impl Payer {
                 }
             })?;
         let tx = post.sign(&funded)?;
-        let (fee, inputs) = cost(&tx, &notes)?;
+        let (fee, inputs) = cost(&tx, &notes, MAX_FEE)?;
         let hash = tx_hash(&tx["mantle_tx"]).map(hex::encode);
         self.paid.insert(
             item.to_owned(),

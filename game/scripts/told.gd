@@ -4,7 +4,6 @@ extends "res://scripts/lamps.gd"
 func run() -> void:
 	await ticks(60)
 	var tale: Tale = main.tale
-	Voice.on = false
 	for stop: Array in Tale.STOPS:
 		for line: String in stop[2]:
 			check("short enough to read: %s" % line.left(24), line.length() <= 100, line.length())

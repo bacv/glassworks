@@ -59,7 +59,6 @@ func run() -> void:
 	main.hud.visible = false
 	for id: String in main.folk.cast:
 		main.folk.cast[id].hailed = true
-	Voice.on = false
 	Bubbles.over(self).visible = true
 	get_window().content_scale_factor = maxf(1.0, get_window().size.y / 720.0)
 	if main.argument("best"):

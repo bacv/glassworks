@@ -24,6 +24,14 @@
 "United States Web Design System, https://github.com/uswds/public-sans. SIL Open Font License 1.1"
 ],
 [
+"Desk screens",
+"drawn for this game by tools/desks.py; the hill is an own drawing, no Microsoft picture. CC0 1.0"
+],
+[
+"Lettering on the desk screens, DejaVu Sans Mono and Public Sans",
+"https://dejavu-fonts.github.io and https://github.com/uswds/public-sans. Bitstream Vera licence and SIL Open Font License 1.1"
+],
+[
 "Bench Vice 01",
 "Yann Kervran, Antanas Kep, Poly Haven, https://polyhaven.com/a/bench_vice_01. CC0 1.0"
 ],
@@ -150,14 +158,6 @@
 [
 "Lettering in the graffiti and notes",
 "DejaVu Sans Bold, drawn into the textures. Bitstream Vera licence, free to use and embed"
-],
-[
-"Natural voice: Kokoro 82M v1.0, voices Heart, Emma and George, with its word list",
-"https://huggingface.co/hexgrad/Kokoro-82M, converted by sherpa-onnx, fetched by flake.nix. Apache 2.0"
-],
-[
-"Speech engine sherpa-onnx 2.0.4 with ONNX Runtime",
-"https://github.com/k2-fsa/sherpa-onnx. Apache 2.0, MIT"
 ],
 [
 "Godot 4.8",

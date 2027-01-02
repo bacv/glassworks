@@ -13,6 +13,8 @@ const CLEAR := ["panes", "glass"]
 const PLAIN := "res://shaders/plain/"
 const COPIED := [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]
 
+static var lamped := {}
+
 var main: Node3D
 var look: Look
 var pieces: Array[MeshInstance3D] = []
@@ -21,6 +23,8 @@ var swapped := {}
 var blocker: OccluderInstance3D
 var small := {}
 var near := 1.0
+var plainly := false
+var lit := false
 
 
 func _ready() -> void:
@@ -43,8 +47,31 @@ func use(sparing: bool, plain: bool) -> void:
 		take_up(look.environment.sky.sky_material)
 		for node: GeometryInstance3D in main.find_children("*", "GeometryInstance3D", true, false):
 			gather(node)
+	plainly = plain
+	dress()
+
+
+func dress() -> void:
+	lit = main.player != null and main.player.lamp.visible
 	for material: ShaderMaterial in swapped:
-		material.shader = swapped[material][1 if plain else 0]
+		var shader: Shader = swapped[material][0 if not plainly else (2 if lit else 1)]
+		if material.shader != shader:
+			material.shader = shader
+
+
+func _process(_delta: float) -> void:
+	if plainly and main.player and main.player.lamp.visible != lit:
+		dress()
+
+
+static func lamplit(shader: Shader) -> Shader:
+	if not shader.code.contains("#ifdef LAMP"):
+		return shader
+	if not lamped.has(shader):
+		var made := Shader.new()
+		made.code = shader.code.replace("\n#include \"../", "\n#define LAMP\n#include \"res://shaders/")
+		lamped[shader] = made
+	return lamped[shader]
 
 
 func thin(share: float) -> void:
@@ -92,7 +119,7 @@ func take_up(material: Material) -> void:
 		var path: String = material.shader.resource_path
 		var simple := PLAIN + path.get_file()
 		if path.get_base_dir() == "res://shaders" and ResourceLoader.exists(simple):
-			swapped[material] = [material.shader, load(simple)]
+			swapped[material] = [material.shader, load(simple), lamplit(load(simple))]
 
 
 func block() -> void:

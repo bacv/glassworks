@@ -24,6 +24,7 @@ const LIMITS := ["None", "60", "30"]
 const STEPS := [0, 7, 10, 16]
 const ATLAS := [512, 1024, 2048, 4096]
 const FAR := [70.0, 140.0, 260.0]
+const PLAIN_LIGHT := 0.93
 const SLOW := 1.0 / 27.0
 const FAST := 1.0 / 52.0
 
@@ -83,6 +84,9 @@ func put(one: Dictionary) -> void:
 	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if one.edges == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 	view.msaa_3d = Viewport.MSAA_2X if one.edges == 2 else Viewport.MSAA_DISABLED
 	look.environment.glow_enabled = one.shine > 0
+	look.environment.tonemap_mode = Environment.TONE_MAPPER_REINHARDT if one.detail == 0 else Environment.TONE_MAPPER_AGX
+	look.softer = PLAIN_LIGHT if one.detail == 0 else 1.0
+	look.environment.tonemap_exposure = look.exposure * look.softer
 	RenderingServer.global_shader_parameter_set("mirror", [0.0, 12.0, 22.0][one.shine])
 	RenderingServer.directional_shadow_atlas_set_size(ATLAS[one.shadow], true)
 	look.sun.shadow_enabled = one.shadow > 0

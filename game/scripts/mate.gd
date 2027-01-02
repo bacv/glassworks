@@ -16,7 +16,6 @@ var main: Node3D
 var called := "Robin"
 var body: Body
 var tag: Label3D
-var voice: Voice
 var speech: Speech
 var view: SubViewport
 var eye: Camera3D
@@ -66,7 +65,6 @@ func _ready() -> void:
 	tag.modulate = Color(0.62, 0.92, 1.0)
 	add_child(tag)
 	speech = Speech.of(body, main.me + "+")
-	voice = speech.voice
 	map = NavigationServer3D.map_create()
 	NavigationServer3D.map_set_cell_size(map, 0.15)
 	NavigationServer3D.map_set_cell_height(map, 0.05)

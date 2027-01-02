@@ -74,14 +74,7 @@ func colours() -> void:
 		await key(false)
 		await get_tree().process_frame
 		seen[main.paint.held] = true
-	check("sixteen taps on V go through every colour", seen.size() == Paint.WHEEL.size() and main.paint.held == Paint.WHEEL[0], seen.size())
-	await key(true)
-	var since := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - since < 400:
-		await get_tree().process_frame
-	await key(false)
-	await ticks(2)
-	check("holding V keeps the colour", main.paint.held == Paint.WHEEL[0], main.paint.held)
+	check("sixteen presses of V go through every colour", seen.size() == Paint.WHEEL.size() and main.paint.held == Paint.WHEEL[0], seen.size())
 	var pan := InputEventPanGesture.new()
 	pan.delta = Vector2(0, 0.3)
 	for i in 4:

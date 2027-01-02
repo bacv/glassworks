@@ -1,7 +1,7 @@
 {
   "name": "glassworks_ui",
   "display_name": "Glassworks",
-  "version": "0.4.32",
+  "version": "0.4.33",
   "author": "lns:glassworks",
   "type": "ui_qml",
   "interface": "universal",

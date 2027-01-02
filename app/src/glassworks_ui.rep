@@ -3,5 +3,6 @@ class GlassworksUi
     SLOT(QString play())
     SLOT(QString refresh())
     SLOT(QString dial(QString address))
+    SLOT(QString live(qulonglong since))
     SLOT(QString wake())
 }

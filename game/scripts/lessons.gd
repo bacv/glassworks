@@ -27,8 +27,7 @@ const ALL := [
 	["dance", "Press B to dance. There is a radio on a crate in the Furnace Hall: press E there to change the tune. Everybody near hears it."],
 	["ball", "In the meadow in the east is a football pitch with two goals. Walk or run into the ball to kick it. The first side with five goals wins. You can kick it too: use 'ball'."],
 	["cart", "A mine cart runs in a circle through the tunnel. Press E to climb in, W to pump, S to brake and E to get off. It takes three."],
-	["talk", "Press T, type and press Enter to talk. You hear it, and so does everyone in the factory."],
-	["voice", "Hold V to speak with your own voice. Only players who stand near hear it."],
+	["talk", "Press T, type and press Enter to talk. Everyone in the factory can read it."],
 	["call", "Press 1 to whistle, 2 to shout, 3 to laugh and 4 to clap. Players nearby hear it."],
 	["claim", "After a thing is worked, press C on its sheet, or open the notebook with Tab and tick what to claim: some, all or none. Every claim costs gas. Only a claim shows whether it was a treasure."],
 ]

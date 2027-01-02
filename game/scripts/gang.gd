@@ -85,43 +85,8 @@ func poles() -> void:
 	await ticks(20)
 
 
-func voices() -> void:
+func calls() -> void:
 	var talk: Talk = main.talk
-	talk.driven = true
-	talk.open(true)
-	wire.sent = []
-	var sound := PackedVector2Array()
-	for i in 48000:
-		sound.append(Vector2.ONE * (0.4 * sin(TAU * 220.0 * i / 48000.0) + 0.2 * sin(TAU * 900.0 * i / 48000.0)))
-	var began := Time.get_ticks_usec()
-	talk.take(sound, 48000.0)
-	var cost := (Time.get_ticks_usec() - began) / 1000.0
-	var frames := wire.sent.filter(func(one: Dictionary) -> bool: return one.t == "voice")
-	check("a second of speech is sent in small packets", frames.size() == 16 and frames.all(func(one: Dictionary) -> bool: return one.data.length() < 900), [frames.size(), frames[0].data.length(), "%.1f ms" % cost])
-	var error := 0.0
-	var power := 0.0
-	var n := 0
-	for f in range(2, frames.size()):
-		var back := Talk.unpack(Marshalls.base64_to_raw(frames[f].data))
-		for i in back.size():
-			var t := float(f * Talk.FRAME + i) / Talk.RATE
-			var best := INF
-			for shift: float in [0.0, 0.5, 1.0]:
-				var s := t + shift * 0.75 / 12000.0
-				best = minf(best, absf(back[i].x - (0.4 * sin(TAU * 220.0 * s) + 0.2 * sin(TAU * 900.0 * s))))
-			error += best * best
-			power += 0.1
-			n += 1
-	check("and sounds the same on the other side", 10.0 * log(power / error) / log(10.0) > 18.0, "%.1f dB" % (10.0 * log(power / error) / log(10.0)))
-	for one: Dictionary in frames.slice(0, 6):
-		talk.hear({"id": OTHER, "n": one.n, "data": one.data})
-	await ticks(4)
-	check("a player nearby is heard", talk.speakers.has(OTHER) and talk.speakers[OTHER].player.playing and talk.talking(OTHER), talk.speakers.keys())
-	talk.hear({"id": OTHER, "n": "x", "data": 4})
-	talk.hear({"id": OTHER, "n": 99, "data": "AAAA"})
-	talk.open(false)
-	await ticks(90)
-	check("and stops", not talk.speakers[OTHER].player.playing, "")
 	main.stones.news = []
 	talk.call_out(0)
 	talk.call_out(1)
@@ -236,7 +201,7 @@ func run() -> void:
 	main.link = wire
 	await ticks(30)
 	main.open_menu(false)
-	await voices()
+	await calls()
 	await race()
 	await hide()
 	await poles()

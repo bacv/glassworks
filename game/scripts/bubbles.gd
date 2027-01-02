@@ -16,7 +16,6 @@ const STAYS := [5, 10, 20, 30, 60, 120]
 
 static var stay := 30.0
 static var here := Vector3.INF
-static var reading := false
 static var blocked: Array[Rect2] = []
 static var count := 0
 
@@ -113,7 +112,7 @@ func choose_sides(camera: Camera3D, feet: Dictionary, delta: float) -> void:
 		var off: float = feet[one].x - middle
 		if one.side == 0.0 or absf(off) > TURN:
 			one.turn_to(-1.0 if off >= 0.0 else 1.0)
-		if newest == null or one.all()[-1].born > newest.all()[-1].born:
+		if newest == null or one.notes[-1].born > newest.notes[-1].born:
 			newest = one
 	if mine:
 		mine.turn_to(-newest.side if newest else -1.0)
@@ -151,7 +150,7 @@ func _process(delta: float) -> void:
 	var list := []
 	var feet := {}
 	for one: Speech in shown:
-		var notes := one.all()
+		var notes := one.notes
 		if notes.is_empty():
 			continue
 		var top: Vector3 = one.crown(camera)
@@ -176,13 +175,13 @@ func _process(delta: float) -> void:
 	var blocks := {}
 	for one: Speech in feet:
 		var wide := 0.0
-		for note in one.all():
+		for note in one.notes:
 			wide = maxf(wide, note.full + 22.0)
 		blocks[one] = wide
 		one.span = wide if one.span == INF else lerpf(one.span, wide, 1.0 - exp(-delta * 12.0))
 		var left: float = feet[one].x - wide / 2.0
 		shifts[one] = clampf(left, EDGE, maxf(EDGE, screen.x - wide - EDGE)) - left
-		var last: Speech.Bubble = one.all()[-1]
+		var last: Speech.Bubble = one.notes[-1]
 		var size := Vector2(last.full + 22.0, last.words.custom_minimum_size.y + 11.0)
 		shifts[one] += aside(Rect2(Vector2(start_of(feet[one].x, wide, size.x, one.swing) + shifts[one], feet[one].y - size.y), size))
 		one.slide = shifts[one] if one.slide == INF else lerpf(one.slide, shifts[one], 1.0 - exp(-delta * 12.0))

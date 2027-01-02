@@ -28,7 +28,6 @@ var back_in := 0.0
 
 
 func _ready() -> void:
-	Voice.pin("explorer", 8)
 	line = Curve2D.new()
 	line.bake_interval = 0.25
 	for i in ROUTE.size():

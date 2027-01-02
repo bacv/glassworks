@@ -25,7 +25,6 @@ const STOPS := [
 
 var main: Node3D
 var eye: Camera3D
-var voice: Voice
 var canvas: CanvasLayer
 var bars: Array[ColorRect] = []
 var cover: ColorRect
@@ -58,12 +57,6 @@ func _ready() -> void:
 	glow.position = Vector3(0.5, 0.5, 0.2)
 	glow.visible = false
 	eye.add_child(glow)
-	voice = Voice.new()
-	eye.add_child(voice)
-	voice.position = Vector3(0, 0, -0.8)
-	voice.natural = Voice.GEORGE
-	voice.tone = 0.97
-	voice.began.connect(show_line)
 	canvas = CanvasLayer.new()
 	canvas.layer = 6
 	canvas.visible = false
@@ -264,10 +257,6 @@ func strike(id: int, where: Vector3) -> void:
 		main.stones.news.append({"k": "pane", "id": id, "at": main.stones.cut(where), "speed": main.stones.cut(Vector3(0, 0.4, 7.0)), "one": true})
 
 
-func show_line(_whole: String, _seconds: float, _from: float, _to: float) -> void:
-	words.text = String(voice.line.get("part", "")).strip_edges()
-
-
 func fade(to: float) -> void:
 	var tween := create_tween()
 	tween.tween_property(cover, "color:a", to, DARK * (0.4 if hurry else 1.0))
@@ -305,19 +294,11 @@ func play() -> void:
 		for line: String in stop[2]:
 			if not playing or hurry:
 				break
-			voice.say(line, true)
-			if not Voice.on:
-				words.text = line
-			while playing and not hurry and (voice.busy or not voice.queue.is_empty()):
-				await get_tree().process_frame
-			await wait(LINGER)
+			words.text = line
+			await wait(line.length() / PACE + LINGER)
 		if not playing:
 			break
 		await fade(1.0)
-		voice.queue.clear()
-		voice.speaker.stop()
-		while voice.busy:
-			await get_tree().process_frame
 	stop_now()
 
 
@@ -331,8 +312,6 @@ func wait(seconds: float) -> void:
 func stop_now() -> void:
 	playing = false
 	at_stop = ""
-	voice.queue.clear()
-	voice.speaker.stop()
 	canvas.visible = false
 	glow.visible = false
 	main.hud.visible = true

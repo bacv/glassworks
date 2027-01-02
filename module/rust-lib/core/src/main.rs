@@ -2,7 +2,7 @@ use ed25519_dalek::SigningKey;
 use glassworks_net::hunt::{self, Answer, Hunt};
 use glassworks_net::post::Post;
 use glassworks_net::wire::{self, PowParams};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::time::Instant;
 
 type Failure = Box<dyn std::error::Error>;
@@ -16,7 +16,8 @@ const USAGE: &str = "usage:
   glassworks-cli fund <channel-seed-hex> <wallet-public-hex> <claim-file> <max-fee>   (prints the request for wallet_fund_tx)
   glassworks-cli sign <channel-seed-hex> <wallet-public-hex> <claim-file>   (reply of wallet_fund_tx on stdin, prints the transaction)
   glassworks-cli near <hunt-file> <store-dir> <name> <seconds> <per-second> <feed-ms>   (walks in a circle and measures what arrives over the local network)
-  glassworks-cli serve <hunt-file> <address:port> [folder]   (passes positions on between the players of this hunt; the folder keeps its key, what it saw, and with answer.json the claims)
+  glassworks-cli serve <hunt-file> <address:port> [folder]   (passes positions on between the players of this hunt; the folder keeps its key, what it saw, where the players were, and with answer.json the claims)
+  glassworks-cli album <world> <organiser-seed-file> <server-public-hex> <pages-per-day>   (one JSON line in, answers and questions to the node out)
   glassworks-cli claims <folder of the server> on|off   (claims without a blockchain, works while the server runs)";
 
 fn key(hex_seed: &str) -> Result<SigningKey, Failure> {
@@ -40,6 +41,56 @@ fn pow(mem: &str, steps: &str) -> Result<PowParams, Failure> {
         mem_kib: mem.parse()?,
         steps: steps.parse()?,
     })
+}
+
+fn album(world: &str, organiser: SigningKey, server: &str, per_day: usize) -> Result<(), Failure> {
+    use glassworks_net::album::Album;
+    use serde_json::{json, Value};
+    let say = |line: &Value| {
+        let mut out = std::io::stdout().lock();
+        let _ = writeln!(out, "{line}").and_then(|()| out.flush());
+    };
+    let texts = |pages: Vec<Vec<u8>>| -> Vec<String> {
+        let text = |page: Vec<u8>| String::from_utf8_lossy(&page).into_owned();
+        pages.into_iter().map(text).collect()
+    };
+    let mut album = Album::new(world, organiser, server, per_day);
+    say(&json!({"channel": album.channel()}));
+    let mut line = String::new();
+    while std::io::stdin().read_line(&mut line)? > 0 {
+        let word: Value = serde_json::from_str(&line)?;
+        line.clear();
+        let (mut fee, mut trouble, mut again) = (None, None, Vec::new());
+        if let Some(text) = word["hear"].as_str() {
+            again = album.hear(text.as_bytes());
+        } else if let (Some(text), Some(slot)) = (word["found"].as_str(), word["slot"].as_u64()) {
+            album.found(&hex::decode(text)?, slot);
+        } else if word["step"] == true {
+            let ask = |method: &str, args: Value| -> Result<Value, String> {
+                say(&json!({"ask": method, "args": args}));
+                let mut reply = String::new();
+                std::io::stdin()
+                    .read_line(&mut reply)
+                    .map_err(|error| error.to_string())?;
+                let reply: Value =
+                    serde_json::from_str(&reply).map_err(|error| error.to_string())?;
+                match reply["err"].as_str() {
+                    Some(why) => Err(why.to_owned()),
+                    None => Ok(reply["ok"].clone()),
+                }
+            };
+            match album.step(&ask) {
+                Ok(paid) => fee = paid,
+                Err(why) => trouble = Some(why),
+            }
+        }
+        again.extend(album.news());
+        let (written, waiting) = album.count();
+        say(
+            &json!({"done": {"fee": fee, "trouble": trouble, "written": written, "waiting": waiting, "tell": texts(again)}}),
+        );
+    }
+    Ok(())
 }
 
 fn near(
@@ -226,7 +277,7 @@ fn main() -> Result<(), Failure> {
             println!("{}", post.sign(&funded)?);
         }
         ["serve", file, bind, folder @ ..] if folder.len() < 2 => {
-            use glassworks_net::{desk::Desk, lan, session, tally::Tally};
+            use glassworks_net::{desk::Desk, lan, places::Places, session, tally::Tally};
             let folder = folder.first().map(std::path::Path::new);
             let (hunt, _) = session::open_hunt(&std::fs::read_to_string(file)?)
                 .ok_or("the hunt file is not signed by its organiser")?;
@@ -257,11 +308,17 @@ fn main() -> Result<(), Failure> {
             );
             lan::serve(
                 &socket,
-                lan::Lan::new(own, &hunt.world, sid, false),
+                lan::Lan::new(own, &hunt.world, sid, false).keeping(Places::open(
+                    folder.map(|folder| folder.join("places.json")),
+                )),
                 Tally::open(folder.map(|folder| folder.join("seen.json"))),
                 desk,
                 session::now_ms,
             )?;
+        }
+        ["album", world, seed, server, per_day] => {
+            let organiser = key(&claim_text(seed)?)?;
+            album(world, organiser, server, per_day.parse()?)?;
         }
         ["claims", folder, word @ ("on" | "off")] => {
             glassworks_net::desk::switch(folder.as_ref(), *word == "on")?;

@@ -1,5 +1,5 @@
 use crate::feats;
-use crate::pay::{cost, notes_of, number, richest, Refused, MAX_FEE};
+use crate::pay::{cost, notes_of, number, richest, Refused};
 use crate::post::Post;
 use crate::wire::{self, Body};
 use ed25519_dalek::SigningKey;
@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeSet, VecDeque};
 
 pub const PAGE: usize = 6;
+pub const PAGE_FEE: u64 = 150_000;
 pub const NAME_MAX: usize = 24;
 pub const LEAST_SECS: u64 = 60;
 const WAITING: usize = 2_000;
@@ -214,12 +215,16 @@ impl Album {
         let written = &self.written;
         self.waiting.retain(|one| !written.contains(&one.id()));
         let landed = |sent: &Sent| sent.lines.iter().all(|one| written.contains(&one.id()));
-        if self.sent.as_ref().is_some_and(landed) {
+        let ours = self.sent.as_ref().is_some_and(landed);
+        if ours {
             self.sent = None;
             self.fresh.push(bytes.to_vec());
         }
         if !self.pages.iter().any(|(_, page)| page == bytes) {
             self.pages.push((slot, bytes.to_vec()));
+            if !ours {
+                self.paid.push_back(slot);
+            }
         }
         true
     }
@@ -267,10 +272,10 @@ impl Album {
         let notes = notes_of(ask, &wallet)?;
         let funded = ask(
             "wallet_fund_tx",
-            json!([post.fund_request(MAX_FEE).to_string()]),
+            json!([post.fund_request(PAGE_FEE).to_string()]),
         )?;
         let tx = post.sign(&funded)?;
-        let (fee, _) = cost(&tx, &notes).map_err(Refused::why)?;
+        let (fee, _) = cost(&tx, &notes, PAGE_FEE).map_err(Refused::why)?;
         self.waiting.drain(..lines.len());
         self.paid.push_back(now);
         let tx = tx.to_string();
@@ -410,5 +415,18 @@ mod tests {
         album.hear(&ask(3, &[line(3, "oops", 90)]));
         *slot.borrow_mut() = 5_000;
         assert_eq!(album.step(&node).unwrap(), None, "two pages a day at most");
+
+        let mut again = self::album();
+        for (slot, page) in &album.pages {
+            again.found(page, *slot);
+        }
+        again.found(&ask(9, &[line(4, "oops", 90)]), 4_000);
+        again.hear(&ask(3, &[line(3, "oops", 90)]));
+        assert_eq!(again.count().1, 1);
+        assert_eq!(
+            again.step(&node).unwrap(),
+            None,
+            "a restart does not reset the day"
+        );
     }
 }

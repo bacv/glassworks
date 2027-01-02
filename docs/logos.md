@@ -163,6 +163,9 @@ Code: `core/src/album.rs`, `tally.rs`, `feats.rs`.
 
 `judge.json` switches it on: `"album": {"server": "<public key of the game server>", "per_day": 50}`. Without it nothing is posted.
 `glassworks-cli serve <hunt> <address> <folder>` keeps the key of the server and its counts in the folder. The key is printed at the start.
+A page may cost up to 150000 (`PAGE_FEE`). Storage has a price per byte: at 21 a full page of 3.1 kB costs about 82000, at 1 about 4000.
+`glassworks-cli album <world> <organiser file> <server key> <pages per day>` does the same for a judge without a wallet node: one JSON line in,
+questions to the node and results out. What was written is read from the chain, so a restart neither pays twice nor resets the daily limit.
 Run on a local chain (`tests/live_album.rs`): two pages in one channel, fees 2535 and 2042, read back.
 
 #### Judge inside the game module

@@ -190,6 +190,22 @@ mod tests {
     }
 
     #[test]
+    fn every_feat_has_its_picture() {
+        let pictures =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../app/src/qml/feats");
+        if !pictures.exists() {
+            return;
+        }
+        let missing: Vec<&String> = BOOK
+            .feats
+            .iter()
+            .map(|one| &one.id)
+            .filter(|id| !pictures.join(format!("{id}.png")).exists())
+            .collect();
+        assert!(missing.is_empty(), "no picture for {missing:?}");
+    }
+
+    #[test]
     fn a_feat_is_earned_once_and_survives_a_restart() {
         let dir = folder("once");
         let mut feats = Feats::open(&dir);

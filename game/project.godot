@@ -43,4 +43,3 @@ occlusion_culling/use_occlusion_culling=false
 
 [audio]
 
-driver/enable_input=true

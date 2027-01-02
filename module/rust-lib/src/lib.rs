@@ -6,13 +6,12 @@ use ed25519_dalek::SigningKey;
 use glassworks_net::feats::Feats;
 use glassworks_net::game::Game;
 use glassworks_net::judge::DEPTH;
-use glassworks_net::lan;
-use glassworks_net::session::{self, Session};
+use glassworks_net::session::{self, Packet, Session};
 use glassworks_net::watch::Watch;
-use glassworks_net::wire;
+use glassworks_net::{engine, lan, live, wire};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::mpsc::channel;
+use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
 
 pub trait GlassworksCoreModule: Send + 'static {
@@ -20,6 +19,7 @@ pub trait GlassworksCoreModule: Send + 'static {
     fn status(&mut self) -> String;
     fn quit(&mut self) -> bool;
     fn dial(&mut self, address: String) -> String;
+    fn live(&mut self, since: u64) -> String;
     fn judge(&mut self, folder: String) -> String;
     fn wake(&mut self, config: String, deployment: String) -> String;
     fn on_context_ready(&mut self, _context: &RustModuleContext) {}
@@ -36,6 +36,7 @@ const SERVER: &str = "glassworks.voo.fm";
 struct GlassworksCore {
     address: Option<String>,
     session: Option<Arc<Session>>,
+    packets: Option<Receiver<Packet>>,
     game: Option<Game>,
     watch: Option<Arc<Watch>>,
     me: Option<String>,
@@ -58,14 +59,13 @@ fn command(module: &Path, store: &Path) -> Result<Command, String> {
     let mut command = Command::new(engine);
     command
         .env_remove("LD_LIBRARY_PATH")
-        .env_remove("LD_PRELOAD")
-        .env_remove("GLASSWORKS_VOICE");
+        .env_remove("LD_PRELOAD");
     if let Some(path) = std::env::var_os("GLASSWORKS_LIBRARY_PATH") {
         command.env("LD_LIBRARY_PATH", path);
     }
-    let folder = glassworks_net::engine::data().map(|data| glassworks_net::engine::folder(&data));
-    if folder.is_some_and(|folder| glassworks_net::engine::opengl(&folder, false)) {
-        command.args(glassworks_net::engine::OPENGL);
+    let folder = engine::data().map(|data| engine::folder(&data));
+    if folder.is_some_and(|folder| engine::opengl(&folder, false)) {
+        command.args(engine::OPENGL);
     }
     command.arg("--");
     if let Ok(extra) = std::env::var("GLASSWORKS_GAME_ARGS") {
@@ -136,7 +136,7 @@ impl GlassworksCore {
     }
 
     fn try_judge(&mut self, folder: &str) -> Result<(), String> {
-        let session = self.session()?;
+        let session = self.online()?;
         referee(&session, Path::new(folder.trim()))?;
         let context = context().ok_or("the module has no context yet")?;
         let file = Path::new(&context.instance_persistence_path).join("judge.txt");
@@ -200,6 +200,18 @@ impl GlassworksCore {
         if std::env::var_os("GLASSWORKS_FRIENDS").is_none() {
             session.dial(&self.address());
         }
+        self.packets = Some(packets);
+        self.session = Some(Arc::clone(&session));
+        Ok(session)
+    }
+
+    fn online(&mut self) -> Result<Arc<Session>, String> {
+        let session = self.session()?;
+        let context = context().ok_or("the module has no context yet")?;
+        let Some(packets) = self.packets.take() else {
+            return Ok(session);
+        };
+        let store = Path::new(&context.instance_persistence_path);
         if let Ok(folder) = std::fs::read_to_string(store.join("judge.txt")) {
             if let Err(error) = referee(&session, Path::new(folder.trim())) {
                 eprintln!("glassworks_core: cannot judge: {error}");
@@ -211,7 +223,6 @@ impl GlassworksCore {
                 joined.link(&format!("offline: {error}"));
             }
         });
-        self.session = Some(Arc::clone(&session));
         Ok(session)
     }
 
@@ -219,7 +230,7 @@ impl GlassworksCore {
         if self.game.as_mut().is_some_and(|game| game.exit().is_none()) {
             return Ok("already running");
         }
-        let session = self.session()?;
+        let session = self.online()?;
         let context = context().ok_or("the module has no context yet")?;
         let module = Path::new(&context.module_path);
         self.game = Some(
@@ -247,7 +258,8 @@ impl GlassworksCoreModule for GlassworksCore {
                 (None, None) => "starting".to_owned(),
             },
         };
-        let hunt = self.session.as_ref().map(|s| s.summary());
+        let hunt = self.session.as_ref().filter(|_| self.packets.is_none());
+        let hunt = hunt.map(|s| s.summary());
         let feats = match (&self.session, context()) {
             (Some(session), _) => session.feats(),
             (None, Some(context)) => {
@@ -278,6 +290,16 @@ impl GlassworksCoreModule for GlassworksCore {
 
     fn dial(&mut self, address: String) -> String {
         self.try_dial(&address).err().unwrap_or_default()
+    }
+
+    fn live(&mut self, since: u64) -> String {
+        let folder = engine::data().map(|data| engine::folder(&data));
+        let stay = engine::stay(&folder.unwrap_or_default());
+        match self.session() {
+            Ok(session) => session.live(since, stay),
+            Err(_) => live::nobody(session::now_ms(), stay),
+        }
+        .to_string()
     }
 
     fn judge(&mut self, folder: String) -> String {

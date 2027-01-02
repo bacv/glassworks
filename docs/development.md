@@ -45,10 +45,6 @@ Anything small that all players should see the same way is one call: `main.toys.
 `turn` changes it for everybody, and `change(value, loud)` shows it. Players who join later get the value by themselves, with `loud` false.
 `main.toys.spot(at, text, do)` puts an E prompt on a point or a node. See `under.gd` and `play.gd` for examples.
 
-## Voices
-
-Unknown words, names and numbers are read by simple English rules in `game/scripts/phonemes.gd`. `nix build .#voice` rebuilds the voice files; `game/world/voice.json` names the published ones.
-
 ## Test
 
 | | |
@@ -61,12 +57,12 @@ Unknown words, names and numbers are read by simple English rules in `game/scrip
 | `godot --headless --path game --fixed-fps 60 -- --run=acts` | sitting, breaking chairs, painting, talking to Lena, and what other players hear of it |
 | `godot --headless --path game --fixed-fps 60 -- --run=ware` | bottles and other glass: pick up, put down, throw, break, and what other players hear of it |
 | `godot --headless --path game --fixed-fps 60 -- --run=fun` | spray widths, the explorer, pigeons, the bell, waving, and what counts for achievements |
-| `godot --headless --path game --max-fps 60 -- --run=chatter` | voices, speech bubbles, echo and steps of others; needs real time, so never `--fixed-fps` |
+| `godot --headless --path game --max-fps 60 -- --run=chatter` | speech bubbles, chat and steps of others; needs real time, so never `--fixed-fps` |
 | `tools/under.py build DIR`, `tools/under_light.py blank DIR game/tunnel`, `--run=survey --out=DIR`, `tools/under_light.py bake DIR game/tunnel`, `--run=survey --pack=1` | rebuild the tunnel after a change to `game/tunnel/plan.json` or its lamps, about two minutes |
 | `godot --headless --path game --fixed-fps 60 -- --run=dig` | the tunnel, every room reached on foot, its secret, rods, furballs, the beam plate, the arcade machine, glass animals, and the agent down there |
 | `godot --headless --path game --fixed-fps 60 -- --run=games` | football pitch and matches, pigeon loft, the explorer and the golden owl, radio, dancing, whistle, swing, phone, slab and the blue box |
 | `godot --headless --path game --fixed-fps 60 -- --run=carnival` | mine cart, crystal cave and its tune, cardboard boxes, flying plates, rockets, big heads |
-| `GLASSWORKS_MOUTH=<voice folder> godot --headless --path game --max-fps 60 -- --run=hush` | others move their legs whenever they move, and the natural voice comes back after a crash, a hang or a slow spell |
+| `godot --headless --path game --max-fps 60 -- --run=hush` | others move their legs whenever they move; needs real time |
 | `godot --headless --path game --fixed-fps 60 -- --run=voyage` | the way to the dunes and back, seats and ladder there, and the agent on the same way |
 | `tools/pair.sh` | two players on one machine: chairs, paint, sitting, Lena and the dunes as the other one sees them |
 | `godot --path game -- --run=hands` | plays with real key presses and mouse moves, needs a display |

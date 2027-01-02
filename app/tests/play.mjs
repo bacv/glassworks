@@ -83,6 +83,19 @@ test("the explorer opens and says something about the channel", async (app) => {
   await app.click("Overview");
 });
 
+test("the map opens and keeps Play in reach", async (app) => {
+  await app.click("Map");
+  const map = await object(app, "map");
+  const play = await object(app, "play");
+  await app.waitFor(async () => {
+    if (await read(app, map, "visible") !== "true" || Number(await read(app, map, "width")) < 300) throw new Error("the map is not open");
+    if (await read(app, play, "visible") !== "true") throw new Error("Play is out of reach");
+  }, { timeout: 10000, interval: 500, description: "the map to open" });
+  const shot = await app.screenshot();
+  if (process.env.MAP_SHOT) writeFileSync(process.env.MAP_SHOT, Buffer.from(shot.image, "base64"));
+  await app.click("Overview");
+});
+
 test("the page shows its cover", async (app) => {
   const shot = await app.screenshot();
   if (process.env.SHOT) writeFileSync(process.env.SHOT, Buffer.from(shot.image, "base64"));

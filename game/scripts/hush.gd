@@ -1,57 +1,8 @@
 extends "res://scripts/dig.gd"
 
 
-func until(ready_when: Callable, seconds: float) -> bool:
-	var end := Time.get_ticks_msec() + seconds * 1000.0
-	while Time.get_ticks_msec() < end:
-		if ready_when.call():
-			return true
-		await get_tree().process_frame
-	return false
-
-
-func spoken(text: String, seconds: float) -> bool:
-	var got := []
-	var path := OS.get_user_data_dir().path_join("hush-%d.wav" % Time.get_ticks_msec())
-	Mouth.one.ask(3, text, path, func(fine: bool) -> void: got.append(fine))
-	await until(func() -> bool: return not got.is_empty(), seconds)
-	return not got.is_empty() and got[0]
-
-
 func run() -> void:
 	await gait()
-	await until(func() -> bool: return is_instance_valid(Mouth.one) and Mouth.one.state in ["ready", "missing"], 60.0)
-	if not is_instance_valid(Mouth.one) or Mouth.one.state == "missing":
-		print("no voice here, that part is skipped")
-	else:
-		var mouth := Mouth.one
-		Mouth.patience = 60.0
-		check("speaks", await spoken("Hello there.", 60.0), mouth.state)
-		var first := mouth.pid
-		var got := []
-		mouth.ask(3, "This line is cut off in the middle and has to be said again.", OS.get_user_data_dir().path_join("hush-cut.wav"), func(fine: bool) -> void: got.append(fine))
-		OS.kill(first)
-		check("a line survives a crash", await until(func() -> bool: return not got.is_empty(), 60.0) and got[0], [got, mouth.state])
-		check("with a new helper", mouth.pid != first and mouth.pid > 0, [first, mouth.pid])
-		first = mouth.pid
-		OS.execute("kill", ["-STOP", str(first)])
-		Mouth.patience = 3.0
-		await spoken("Nobody hears this.", 5.0)
-		await spoken("Nor this.", 5.0)
-		Mouth.patience = 60.0
-		check("a stuck helper is replaced", await until(func() -> bool: return mouth.state == "ready" and mouth.pid != first and mouth.pid > 0, 60.0), [mouth.state, first, mouth.pid])
-		check("and speaks again", await spoken("Here I am again.", 60.0), mouth.state)
-		mouth.state = "slow"
-		mouth.again = 0.5
-		check("a slow spell passes", await until(func() -> bool: return mouth.state == "ready", 5.0), mouth.state)
-		for i in Mouth.CRASHES + 1:
-			mouth.crashes = i
-			mouth.state = "ready"
-		mouth.crashes = Mouth.CRASHES
-		OS.kill(mouth.pid)
-		check("gives up after many crashes", await until(func() -> bool: return mouth.state == "broken", 10.0), mouth.state)
-		mouth.again = 0.5
-		check("but tries again later", await until(func() -> bool: return mouth.state == "ready", 60.0), mouth.state)
 	print("HUSH %s" % ("OK" if failures == 0 else "FAILED %d" % failures))
 	get_tree().quit(1 if failures else 0)
 

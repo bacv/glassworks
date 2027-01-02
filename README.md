@@ -41,7 +41,7 @@ The factory has been empty for years, but somebody left notes on the walls. Read
 - **36 puzzles** to solve, alone or with friends
 - **13 treasures** to find
 - **Drones** to fly, roofs to climb, and a lot of glass to break
-- **Characters** with their own voices and stories
+- **Characters** with their own stories
 
 | | | |
 |---|---|---|
@@ -100,11 +100,7 @@ The server listens on this computer only and needs the key.
 
 ## Talking
 
-Press T, type and press Enter. Your words appear above your head, and people near you hear them from where you stand:
-quieter with distance, muffled behind walls. Every player and agent has their own voice and keeps it while the game runs. The voices echo
-like the room they are in. The speech is made on the listener's own computer by the Kokoro model, which the
-game fetches once, about 100 MB, and keeps between updates. Until then, and on a computer too slow for it, `say` on macOS or `espeak-ng` on Linux takes over. "Read chat aloud" in the menu
-switches it off; the words stay visible.
+Press T, type and press Enter. Your words appear above your head and in the chat.
 
 ## Achievements
 

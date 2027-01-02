@@ -32,9 +32,6 @@ func add(one: Dictionary) -> void:
 	var mouth := Node3D.new()
 	mouth.position.y = {"sit": -0.38, "lounge": -0.80, "inspect": -0.45}.get(one.state, 0.0)
 	form.add_child(mouth)
-	Voice.pin(one.id, int(one.voice))
-	if one.has("tone"):
-		Voice.tones[one.id] = float(one.tone)
 	cast[one.id] = {"form": form, "mouth": mouth, "about": one, "told": 0, "later": 0, "hailed": not one.has("hail")}
 
 

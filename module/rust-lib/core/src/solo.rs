@@ -26,7 +26,7 @@ fn first_settings(data: &Path) -> std::io::Result<()> {
     }
     std::fs::create_dir_all(&folder)?;
     let level = u8::from(cfg!(target_arch = "x86_64"));
-    std::fs::write(file, format!("[game]\n\ngraphics={level}\nspeech=false\n"))
+    std::fs::write(file, format!("[game]\n\ngraphics={level}\n"))
 }
 
 fn command(here: &Path, args: &[String], opengl: bool) -> Command {
